@@ -20,12 +20,17 @@ def category_photo_path(instance, filename):
 
 
 class CategoryQuerySet(models.QuerySet):
-    def parents(self):
-        return self.alias(
+    def with_parent_usage(self):
+        return self.annotate(
             is_used_as_parent=models.Exists(
                 self.model.objects.filter(parent_id=models.OuterRef("pk"))
             )
-        ).filter(models.Q(is_parent_category=True) | models.Q(is_used_as_parent=True))
+        )
+
+    def parents(self):
+        return self.with_parent_usage().filter(
+            models.Q(is_parent_category=True) | models.Q(is_used_as_parent=True)
+        )
 
     def delete(self):
         with transaction.atomic():
@@ -234,7 +239,10 @@ class ProductQuerySet(models.QuerySet):
             selling_stock=Coalesce(models.Subquery(variants.values("available")[:1]), Decimal(0))
         )
 
-    def visible(self):
+    def visible(self, *, category_ids=None):
+        visible = self.filter(is_active=True, variants__is_active=True).distinct()
+        if category_ids is not None:
+            return visible.filter(category_id__in=category_ids)
         # Evaluate the category hierarchy without a fixed depth limit.
         parents = dict(Category.objects.values_list("pk", "parent_id"))
         inactive = set(Category.objects.filter(is_active=False).values_list("pk", flat=True))
@@ -247,12 +255,7 @@ class ProductQuerySet(models.QuerySet):
                     break
                 seen.add(current)
                 current = parents.get(current)
-        return (
-            self.filter(is_active=True)
-            .filter(models.Q(variants__is_active=True))
-            .exclude(category_id__in=hidden)
-            .distinct()
-        )
+        return visible.exclude(category_id__in=hidden)
 
 
 class Product(AttributedModel):

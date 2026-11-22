@@ -541,6 +541,7 @@ class AdminOrdersTests(TestCase):
             landmark="Corrected landmark",
             postal_code="54000",
         )
+        data = {key: value for key, value in data.items() if value is not None}
         self.assertEqual(self.client.post(url, data).status_code, 302)
         self.order.refresh_from_db()
         self.assertEqual(self.order.address["address"], "99 Corrected Street")

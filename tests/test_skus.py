@@ -512,7 +512,7 @@ class SkuMigrationTests(TransactionTestCase):
         )
         MigrationExecutor(connection).migrate(self.after)
         self.assertIsNotNone(SkuIdentifier.objects.get(code="alias").ordered_at)
-        Order.objects.get(pk=order.pk).delete()
+        self.apps.get_model("checkout", "Order").objects.get(pk=order.pk).delete()
         owner = get_user_model().objects.create_superuser("legacy-order-owner")
         with self.assertRaises(IntegrityError), transaction.atomic():
             with connection.cursor() as cursor:

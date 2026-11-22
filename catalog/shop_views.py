@@ -18,8 +18,7 @@ def shop(request):
         category = entry["category"]
         roots[category.pk] = roots[category.parent_id] if category.parent_id else category
     products = (
-        Product.objects.visible()
-        .filter(category_id__in=roots)
+        Product.objects.visible(category_ids=roots)
         .with_selling_price()
         .select_related("category")
         .prefetch_related(VARIANTS_WITH_STOCK)

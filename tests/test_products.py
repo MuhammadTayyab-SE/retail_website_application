@@ -775,7 +775,8 @@ class ProductTests(TestCase):
         self.assertContains(response, "Photo priority")
         self.assertContains(response, "reorder(card, Number(event.target.value))")
         self.assertContains(response, "new DataTransfer()")
-        self.assertContains(response, "requestAnimationFrame(initializeProductGallery)")
+        self.assertContains(response, "globalThis.initializeProductGalleries")
+        self.assertContains(response, 'data-editor-panel="photos"')
         self.assertContains(response, "has-pending-photo")
 
     def test_existing_product_photo_is_rendered_in_edit_gallery_without_duplicate_title(self):

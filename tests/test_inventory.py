@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, connections, transaction
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 
+from access.models import Role, WorkerProfile
 from catalog.inventory import record_stock_movement, set_stock_threshold, stock_quantity
 from catalog.models import Category, InventoryBalance, Product, ProductVariant, StockMovement
 from tests.catalog_fixtures import create_product
@@ -43,12 +44,16 @@ class StockMovementTests(TestCase):
         )
         cls.variant = cls.product.default_variant
         cls.clerk = get_user_model().objects.create_user(username="stock-clerk")
-        cls.adjuster = get_user_model().objects.create_user(username="stock-adjuster")
-        cls.adjuster.user_permissions.add(
+        cls.adjuster = get_user_model().objects.create_user(
+            username="stock-adjuster", is_staff=True
+        )
+        role = Role.objects.create(name="Stock adjuster")
+        role.permissions.add(
             Permission.objects.get(
                 codename="adjust_variant_stock", content_type__app_label="catalog"
             )
         )
+        WorkerProfile.objects.create(user=cls.adjuster, role=role)
 
     def move(self, kind, amount, key, *, actor=None, reason="Stock test"):
         movement, _created = record_stock_movement(

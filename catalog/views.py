@@ -17,7 +17,11 @@ def home02(request):
     categories = storefront_categories()
     category_ids = {entry["category"].pk for entry in categories}
     top_categories = [entry for entry in categories if entry["category"].parent_id is None]
-    parent_category_ids = set(Category.objects.parents().values_list("pk", flat=True))
+    parent_category_ids = {
+        entry["category"].pk
+        for entry in categories
+        if entry["category"].is_parent_category or entry["category"].is_used_as_parent
+    }
     product_categories = [
         entry for entry in categories if entry["category"].pk not in parent_category_ids
     ]
@@ -27,9 +31,7 @@ def home02(request):
         root_categories[category.pk] = (
             root_categories[category.parent_id] if category.parent_id else category
         )
-    catalog_products = (
-        Product.objects.visible().filter(category_id__in=category_ids).select_related("category")
-    )
+    catalog_products = Product.objects.visible(category_ids=category_ids).select_related("category")
     counts = {
         row["category_id"]: row["total"]
         for row in catalog_products.order_by()
@@ -149,7 +151,7 @@ def catalogue_redirect(request):
 def storefront_categories():
     """Return active, reachable categories, including their breadcrumb paths."""
     children = {}
-    for category in Category.objects.all():
+    for category in Category.objects.with_parent_usage():
         children.setdefault(category.parent_id, []).append(category)
     visible, seen = [], set()
     stack = [(category, []) for category in reversed(children.get(None, []))]

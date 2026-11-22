@@ -350,9 +350,10 @@ class CheckoutTests(TestCase):
         ]
         stock = self.quote(combined).json()["items"]
         self.assertEqual([item["stock"] for item in stock], ["2", "5"])
-        items.append(
-            {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 5}
-        )
+        default_id = f"live-{self.product.pk}:{self.product.default_variant.pk}"
+        items.append({"id": default_id, "quantity": 5})
+        self.assertEqual(self.quote(items).status_code, 200)
+        items[-1]["quantity"] = 6
         self.assertEqual(self.quote(items).status_code, 400)
 
     def test_variant_lines_deduct_once_per_variant_and_bulk_insert_order_lines(self):
