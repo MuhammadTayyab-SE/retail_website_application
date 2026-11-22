@@ -1,13 +1,14 @@
 (() => {
-function initializeProductGallery() {
-  const group = document.getElementById('photos-group');
+function initializeProductGallery(root) {
+  const group = root.querySelector('[data-product-gallery-group], #photos-group');
   if (!group || group.dataset.productGalleryReady !== undefined) return;
   group.dataset.productGalleryReady = '';
-  const picker = document.getElementById('product-photo-picker');
+  const prefix = group.id.replace(/-group$/, '');
+  const picker = root.querySelector('[data-product-gallery-picker], #product-photo-picker');
   const editable = Boolean(picker);
   const urls = new Map();
   const fieldset = group.querySelector('fieldset');
-  const emptyState = document.getElementById('product-photo-empty');
+  const emptyState = root.querySelector('[data-product-gallery-empty], #product-photo-empty');
 
   function forms() {
     return Array.from(group.querySelectorAll('.inline-related:not(.empty-form)'))
@@ -69,7 +70,7 @@ function initializeProductGallery() {
     applyOrder(list);
   }
   function applyOrder(list) {
-    const anchor = group.querySelector('.empty-form') || null;
+    const anchor = group.querySelector('[data-photo-template], .empty-form') || null;
     list.forEach(item => fieldset.insertBefore(item, anchor));
     normalize();
   }
@@ -136,8 +137,19 @@ function initializeProductGallery() {
   function addFile(file) {
     let card = emptyCard();
     if (!card) {
-      group.querySelector('.add-row a')?.click();
-      card = emptyCard();
+      const total = group.querySelector('input[name$="-TOTAL_FORMS"]');
+      const maximum = group.querySelector('input[name$="-MAX_NUM_FORMS"]');
+      const index = Number(total?.value);
+      const template = group.querySelector('[data-photo-template]');
+      const empty = group.querySelector('.empty-form');
+      if (!total || index >= Number(maximum?.value || 1000) || (!template && !empty)) return;
+      const markup = document.createElement('template');
+      markup.innerHTML = (template?.innerHTML ?? empty.outerHTML).replaceAll('__prefix__', String(index));
+      card = markup.content.firstElementChild;
+      card.classList.remove('empty-form');
+      if (card.id === prefix + '-empty') card.id = prefix + '-' + index;
+      fieldset.insertBefore(card, template ?? empty);
+      total.value = String(index + 1);
     }
     const input = card?.querySelector('input[type="file"]');
     if (!input) return;
@@ -164,7 +176,7 @@ function initializeProductGallery() {
     normalize();
   });
   document.addEventListener('formset:added', event => {
-    if (event.detail?.formsetName === 'photos') decorate(event.target);
+    if (event.detail?.formsetName === prefix) decorate(event.target);
   });
   group.querySelectorAll('.inline-related:not(.empty-form)').forEach(decorate);
   const sorted = forms().sort((a, b) =>
@@ -174,9 +186,13 @@ function initializeProductGallery() {
   else normalize();
   group.closest('form')?.addEventListener('submit', normalize);
 }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(initializeProductGallery));
-  } else {
-    requestAnimationFrame(initializeProductGallery);
+  globalThis.initializeProductGalleries = function (root) {
+    if (root.matches?.('[data-product-gallery-root]')) initializeProductGallery(root);
+    root.querySelectorAll('[data-product-gallery-root]').forEach(initializeProductGallery);
+  };
+  if (!document.querySelector('[data-product-editor]')) {
+    const initialize = () => requestAnimationFrame(() => initializeProductGallery(document));
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize);
+    else initialize();
   }
 })();

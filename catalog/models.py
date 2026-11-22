@@ -263,6 +263,7 @@ class Product(AttributedModel):
         Brand, on_delete=models.PROTECT, related_name="products", null=True, blank=True
     )
     is_active = models.BooleanField(default=True)
+    is_featured = models.BooleanField("Featured product", default=False)
     objects = ProductQuerySet.as_manager()
 
     class Meta:

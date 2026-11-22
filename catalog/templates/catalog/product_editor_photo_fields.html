@@ -1,0 +1,8 @@
+<div class="inline-related">
+  {% for field in photo_form.hidden_fields %}{{ field }}{% endfor %}
+  {% if photo_form.instance.pk and photo_form.instance.image %}<img class="product-photo-thumb" src="{% url 'product-photo' photo_form.instance.pk %}" alt="{{ photo_form.instance.alt_text }}" data-primary="{% if photo_form.instance.is_primary %}true{% else %}false{% endif %}">{% endif %}
+  {% if editable %}
+  {{ photo_form.non_field_errors }}
+  {% for field in photo_form.visible_fields %}<div class="form-row field-{{ field.name }}">{{ field.errors }}{{ field.label_tag }}{{ field }}</div>{% endfor %}
+  {% endif %}
+</div>

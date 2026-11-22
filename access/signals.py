@@ -28,6 +28,7 @@ AUDITED_FIELDS = {
     "sku",
     "variant",
     "is_default",
+    "is_featured",
     "barcode",
     "inventory_unit",
     "package_content",

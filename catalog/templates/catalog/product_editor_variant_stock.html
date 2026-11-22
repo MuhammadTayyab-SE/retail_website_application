@@ -1,0 +1,16 @@
+<div class="variant-fields">
+{% if editable %}
+  {% for field in form.visible_fields %}
+    {% if field.name == "is_active" or field.name == "opening_stock" or field.name == "low_stock_threshold" %}
+    <div class="variant-field">{{ field.errors }}{{ field.label_tag }}{{ field }}{% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}</div>
+    {% endif %}
+  {% endfor %}
+{% else %}
+  <p>{% if form.instance.is_active %}Active{% else %}Inactive{% endif %}</p>
+{% endif %}
+{% if form.instance.pk %}
+  <p>Available {{ form.instance.available_stock|floatformat:"-2" }} {{ form.instance.inventory_unit }}</p>
+  {% if can_view_stock_history %}<a href="{% url 'admin:catalog_stock_history' form.instance.pk %}">Stock history</a>{% endif %}
+  {% if can_adjust_variant_stock %}<a href="{% url 'admin:catalog_stock_adjustment' form.instance.pk %}">Adjust stock</a>{% endif %}
+{% endif %}
+</div>

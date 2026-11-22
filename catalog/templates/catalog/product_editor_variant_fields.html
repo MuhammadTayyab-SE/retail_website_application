@@ -1,0 +1,11 @@
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{{ form.non_field_errors }}
+<div class="variant-fields">
+{% for field in form.visible_fields %}
+  {% if field.name != "opening_stock" and field.name != "low_stock_threshold" and field.name != "is_active" %}
+  <div class="variant-field{% if field.name == 'description' or field.name == 'attributes' %} variant-field-wide{% endif %}">
+    {{ field.errors }}{{ field.label_tag }}{{ field }}{% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+  </div>
+  {% endif %}
+{% endfor %}
+</div>

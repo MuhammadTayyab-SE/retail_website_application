@@ -837,15 +837,15 @@ body.retail-admin {
 .product-photo-readonly-heading { margin:24px 0 8px; }
 .product-photo-empty { margin:14px 0 0; padding:20px; border:1px solid var(--border); border-radius:10px; color:var(--muted); text-align:center; font-size:12px; background:#f8fafc; }
 .product-photo-empty[hidden] { display:none; }
-.retail-admin.retail-product-form #photos-group { padding:0; border:0; margin:16px 0 0; overflow:visible; }
-.retail-admin.retail-product-form #photos-group > fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; border:0; }
-.retail-admin.retail-product-form #photos-group .inline-heading,.retail-admin.retail-product-form #photos-group .add-row,.retail-admin.retail-product-form #photos-group .empty-form { display:none; }
-.retail-admin.retail-product-form #photos-group .inline-related { position:relative; min-width:0; margin:0; padding:12px; border:1px solid var(--border); border-radius:12px; background:white; overflow:hidden; }
-.retail-admin.retail-product-form #photos-group .inline-related.is-photo-placeholder { display:none; }
-.retail-admin.retail-product-form #photos-group .inline-related.is-showcase { border-color:#6ee7b7; box-shadow:0 0 0 2px #d1fae5; }
-.retail-admin.retail-product-form #photos-group .inline-related > h3 { display:none; }
-.retail-admin.retail-product-form #photos-group .field-preview,.retail-admin.retail-product-form #photos-group .field-image,.retail-admin.retail-product-form #photos-group .field-position,.retail-admin.retail-product-form #photos-group .delete { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip-path:inset(50%)!important; white-space:nowrap!important; border:0!important; }
-.retail-admin.retail-product-form #photos-group .product-photo-thumb,.retail-admin.retail-product-form #photos-group .product-upload-preview { display:block; width:100%; height:180px; margin:0; border:0; border-radius:8px; background:var(--page-bg); object-fit:contain; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) { padding:0; border:0; margin:16px 0 0; overflow:visible; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) > fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; border:0; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .inline-heading,.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .add-row,.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .empty-form { display:none; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .inline-related { position:relative; min-width:0; margin:0; padding:12px; border:1px solid var(--border); border-radius:12px; background:white; overflow:hidden; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .inline-related.is-photo-placeholder { display:none; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .inline-related.is-showcase { border-color:#6ee7b7; box-shadow:0 0 0 2px #d1fae5; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .inline-related > h3 { display:none; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .field-preview,.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .field-image,.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .field-position,.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .delete { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip-path:inset(50%)!important; white-space:nowrap!important; border:0!important; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .product-photo-thumb,.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .product-upload-preview { display:block; width:100%; height:180px; margin:0; border:0; border-radius:8px; background:var(--page-bg); object-fit:contain; }
 .product-photo-card-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-height:34px; margin-top:10px; }
 .product-showcase-badge { padding:5px 9px; border-radius:20px; background:var(--selected); color:#065f46; font-size:11px; font-weight:650; }
 .product-photo-text-button,.product-photo-delete { padding:5px 0; border:0; background:transparent; color:var(--accent); font-size:11px; font-weight:650; }
@@ -855,11 +855,11 @@ body.retail-admin {
 .product-photo-order { display:flex; gap:4px; }
 .product-photo-order button { min-height:30px; padding:4px 8px; border:1px solid var(--border); border-radius:7px; background:white; color:var(--text); font-size:11px; }
 .product-photo-order button:hover { border-color:var(--accent); color:var(--accent); }
-.retail-admin.retail-product-form #photos-group .field-alt_text { margin:10px 0 0; }
-.retail-admin.retail-product-form #photos-group .field-alt_text label { font-size:11px; color:var(--muted); }
-.retail-admin.retail-product-form #photos-group .field-alt_text input { min-height:38px; padding:8px 10px; font-size:12px; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .field-alt_text { margin:10px 0 0; }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .field-alt_text label { font-size:11px; color:var(--muted); }
+.retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) .field-alt_text input { min-height:38px; padding:8px 10px; font-size:12px; }
 @media(max-width:600px) {
  .product-photo-uploader { align-items:stretch; flex-direction:column; }
  .product-photo-picker { align-self:stretch; text-align:center; }
- .retail-admin.retail-product-form #photos-group > fieldset { grid-template-columns:minmax(0,1fr); }
+ .retail-admin.retail-product-form :is(#photos-group,[data-product-gallery-group]) > fieldset { grid-template-columns:minmax(0,1fr); }
 }

@@ -13,7 +13,13 @@ from django.utils.html import format_html
 
 from access.audit import record
 from catalog.admin_widgets import PlainRelatedChoicesMixin
-from catalog.forms import ProductForm, ProductPhotoForm, VariantForm, VariantPhotoFormSet
+from catalog.forms import (
+    ProductEditorVariantFormSet,
+    ProductForm,
+    ProductPhotoForm,
+    VariantForm,
+    VariantPhotoFormSet,
+)
 from catalog.inventory import VARIANTS_WITH_STOCK, record_stock_movement, stock_quantity
 from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
 from catalog.skus import SKU_LOCK
@@ -61,6 +67,36 @@ class PhotoInline(admin.StackedInline):
 
     def has_delete_permission(self, request, obj=None):
         return self.has_change_permission(request, obj)
+
+
+class ProductVariantsInline(admin.StackedInline):
+    model = ProductVariant
+    form = VariantForm
+    formset = ProductEditorVariantFormSet
+    extra = 0
+    max_num = 24
+
+    def get_formset(self, request, obj=None, **kwargs):
+        return super().get_formset(request, obj, validate_max=True, absolute_max=24, **kwargs)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(is_default=False)
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm("catalog.view_product") or request.user.has_perm(
+            "catalog.change_product"
+        )
+
+    def has_add_permission(self, request, obj=None):
+        return request.user.has_perm(
+            "catalog.add_product" if obj is None else "catalog.change_product"
+        )
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.has_perm("catalog.change_product")
+
+    def has_delete_permission(self, request, obj=None):
+        return self.has_add_permission(request, obj)
 
 
 class ProductAdminBase(PlainRelatedChoicesMixin, admin.ModelAdmin):
@@ -149,32 +185,42 @@ class ProductAdmin(ProductAdminBase):
     list_select_related = ["category", "brand"]
     fieldsets = [
         (
-            "Product details",
+            "Basic Info",
+            {"fields": ["name", ("parent_category", "category"), "brand", "description"]},
+        ),
+        (
+            "Variants",
             {
                 "fields": [
-                    "name",
-                    ("category", "sku"),
-                    "brand",
-                    "regular_price",
-                    "low_stock_threshold",
-                    "cost",
-                    "unit",
+                    "sku",
+                    ("unit", "package_content"),
                     "barcode",
-                    "package_content",
-                    "description",
-                    "is_active",
-                    "is_on_sale",
-                    "sale_price",
+                    ("cost", "regular_price"),
+                    ("is_on_sale", "sale_price"),
                 ]
             },
-        )
+        ),
+        (
+            "Availability",
+            {"fields": [("is_active", "variant_is_active"), "is_featured", "low_stock_threshold"]},
+        ),
     ]
 
     def get_fieldsets(self, request, obj=None):
         if obj is not None:
             return self.fieldsets
-        title, options = self.fieldsets[0]
-        return [(title, {**options, "fields": [*options["fields"], "opening_stock"]})]
+        title, options = self.fieldsets[-1]
+        return [
+            *self.fieldsets[:-1],
+            (title, {**options, "fields": [*options["fields"], "opening_stock"]}),
+        ]
+
+    def parent_category(self, obj):
+        return obj.category.parent
+
+    @admin.display(boolean=True, description="Active default variant")
+    def variant_is_active(self, obj):
+        return obj.default_variant.is_active
 
     @admin.display(description="SKU")
     def sku(self, obj):
@@ -215,16 +261,29 @@ class ProductAdmin(ProductAdminBase):
         inline = PhotoInline(ProductVariant, self.admin_site)
         if not inline.has_add_permission(request, obj):
             inline.max_num = 0
-        return [inline]
+        inlines = [inline]
+        if (
+            request.method != "POST"
+            or "product_editor" in request.POST
+            or "variants-TOTAL_FORMS" in request.POST
+        ):
+            variants = ProductVariantsInline(Product, self.admin_site)
+            if variants.has_view_permission(request, obj) or variants.has_add_permission(
+                request, obj
+            ):
+                inlines.append(variants)
+        return inlines
 
     def get_formsets_with_inlines(self, request, obj=None):
         variant = obj.default_variant if obj and obj.pk else None
         for inline in self.get_inline_instances(request, obj):
-            yield inline.get_formset(request, variant), inline
+            parent = variant if isinstance(inline, PhotoInline) else obj
+            yield inline.get_formset(request, parent), inline
 
     def get_formset_kwargs(self, request, obj, inline, prefix):
-        variant = obj.default_variant if obj.pk else ProductVariant(product=obj, is_default=True)
-        return super().get_formset_kwargs(request, variant, inline, prefix)
+        if isinstance(inline, PhotoInline):
+            obj = obj.default_variant if obj.pk else ProductVariant(product=obj, is_default=True)
+        return super().get_formset_kwargs(request, obj, inline, prefix)
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
@@ -232,10 +291,21 @@ class ProductAdmin(ProductAdminBase):
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         context = {
+            "can_adjust_variant_stock": request.user.has_perm("catalog.adjust_variant_stock"),
+            "can_view_stock_history": request.user.has_perm("catalog.view_inventorybalance")
+            or request.user.has_perm("catalog.adjust_variant_stock"),
             "can_edit_variants": self.has_change_permission(request),
             **(extra_context or {}),
         }
-        return super().changeform_view(request, object_id, form_url, context)
+        request.product_editor_uploads = []
+        try:
+            return super().changeform_view(request, object_id, form_url, context)
+        except Exception:
+            # Storage writes precede the SQL insert. Only remove uploads rolled back with the form.
+            for storage, name in request.product_editor_uploads:
+                if not ProductPhoto.objects.filter(image=name).exists():
+                    storage.delete(name)
+            raise
 
     def get_object(self, request, object_id, from_field=None):
         obj = super().get_object(request, object_id, from_field)
@@ -337,18 +407,50 @@ class ProductAdmin(ProductAdminBase):
             },
         )
 
+    def save_photos(self, formset, variant, request):
+        formset.instance = variant
+        instances = formset.save(commit=False)
+        for photo in formset.deleted_objects:
+            photo.delete()
+        for photo in instances:
+            photo.variant = variant
+            upload = photo.image and not photo.image._committed
+            try:
+                photo.save()
+            finally:
+                if upload and photo.image._committed and hasattr(request, "product_editor_uploads"):
+                    request.product_editor_uploads.append((photo.image.storage, photo.image.name))
+        formset.save_m2m()
+
     def save_formset(self, request, form, formset, change):
         if formset.model is ProductPhoto:
-            formset.instance = form.variant
-            instances = formset.save(commit=False)
-            for photo in formset.deleted_objects:
-                photo.delete()
-            for photo in instances:
-                photo.variant = formset.instance
-                photo.save()
-            formset.save_m2m()
-        else:
+            self.save_photos(formset, form.variant, request)
+            return
+        if formset.model is not ProductVariant:
             super().save_formset(request, form, formset, change)
+            return
+        formset.new_objects = []
+        formset.changed_objects = []
+        formset.deleted_objects = []
+        for variant_form in formset.forms:
+            if not variant_form.cleaned_data:
+                continue
+            variant = variant_form.instance
+            if variant_form.cleaned_data.get("DELETE"):
+                if variant.pk:
+                    formset.deleted_objects.append(variant)
+                    variant.delete()
+                continue
+            creating = variant.pk is None
+            if creating or variant_form.has_changed():
+                variant.product = formset.instance
+                variant_form.save()
+                variant_form.save_stock_settings(variant, creating=creating, actor=request.user)
+                if creating:
+                    formset.new_objects.append(variant)
+                else:
+                    formset.changed_objects.append((variant, variant_form.changed_data))
+            self.save_photos(variant_form.photo_forms, variant, request)
 
     @transaction.atomic
     def variant_view(self, request, object_id, variant_id=None):
@@ -391,13 +493,7 @@ class ProductAdmin(ProductAdminBase):
                 creating = variant.pk is None
                 form.save()
                 form.save_stock_settings(variant, creating=creating, actor=request.user)
-                instances = photos.save(commit=False)
-                for photo in photos.deleted_objects:
-                    photo.delete()
-                for photo in instances:
-                    photo.variant = variant
-                    photo.save()
-                photos.save_m2m()
+                self.save_photos(photos, variant, request)
                 self.message_user(request, "Variant saved.", messages.SUCCESS)
                 return HttpResponseRedirect(
                     reverse("admin:catalog_product_variant_change", args=[product.pk, variant.pk])
