@@ -34,7 +34,12 @@
   function viewOption(id) {
     const option = data.options.find(item => item.id === id) || data.options[0];
     document.querySelector('#product-price').textContent = money(option.price);
-    document.querySelector('#product-regular-price').textContent = money(option.regular_price);
+    const regular = document.querySelector('#product-regular-price');
+    regular.textContent = money(option.regular_price);
+    regular.hidden = !option.is_on_sale;
+    const discount = document.querySelector('#product-discount');
+    discount.textContent = `-${option.discount}%`;
+    discount.hidden = !option.is_on_sale;
     document.querySelector('#product-description').textContent = option.description || 'No description available.';
     document.querySelector('#product-sku').textContent = option.sku || '—';
     document.querySelector('#product-unit').textContent = option.unit;

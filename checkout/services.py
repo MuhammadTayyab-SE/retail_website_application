@@ -70,8 +70,8 @@ def priced_items(items, *, lock=False):
         if stock_quantities[product_id] > product.quantity:
             raise CheckoutError(f"Only {product.quantity} units of {product.name} are available.")
         variant.product = product
-        price = variant.sale_price
-        regular = variant.price if variant.price is not None else product.price
+        price = variant.selling_price
+        regular = variant.regular_price
         photo = variant.primary_photo
         lines.append(
             {

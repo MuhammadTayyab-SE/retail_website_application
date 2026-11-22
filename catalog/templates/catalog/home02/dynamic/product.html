@@ -1,4 +1,4 @@
-<div class="rtsb-col-grid {% if variant == 'featured' %}rtsb-col-full rtsb-slide-item swiper-slide{% else %}even-grid-item{% endif %} rtsb-product product type-product {% if product.quantity %}instock{% else %}outofstock{% endif %} {% if product.is_on_sale %}sale{% endif %}"
+<div class="rtsb-col-grid {% if variant == 'featured' %}rtsb-col-full rtsb-slide-item swiper-slide{% else %}even-grid-item{% endif %} rtsb-product product type-product {% if product.quantity %}instock{% else %}outofstock{% endif %} {% if product.display_variant.is_on_sale %}sale{% endif %}"
      data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}" data-category-id="{{ product.homepage_category.pk }}">
   {% if variant == 'featured' %}
   {% include 'catalog/home02/dynamic/featured-card.html' %}

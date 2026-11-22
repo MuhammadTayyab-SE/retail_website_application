@@ -33,10 +33,10 @@ def fixture():
         category=category,
         sku="CHECKOUT-MILK",
         unit="each",
-        price=Decimal("100.00"),
+        regular_price=Decimal("100.00"),
         quantity=5,
         is_on_sale=True,
-        discount_percentage=25,
+        sale_price="75.00",
     )
     policy = DeliveryPolicy.objects.create(
         enabled=True,
@@ -158,7 +158,8 @@ class CheckoutTests(TestCase):
         self.assertIsNone(order.user_id)
         self.product.refresh_from_db()
         self.assertEqual(self.product.quantity, 3)
-        Product.objects.filter(pk=self.product.pk).update(name="Changed name", price=500)
+        Product.objects.filter(pk=self.product.pk).update(name="Changed name")
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(regular_price=500)
         line = order.items.get()
         self.assertEqual(line.name, "Checkout milk")
         self.assertEqual(line.unit_price, Decimal("75.00"))
@@ -227,7 +228,10 @@ class CheckoutTests(TestCase):
         Product.objects.filter(pk=self.product.pk).update(quantity=1)
         self.assertEqual(self.place(payload).status_code, 409)
         self.assertFalse(Order.objects.exists())
-        Product.objects.filter(pk=self.product.pk).update(quantity=5, price=200)
+        Product.objects.filter(pk=self.product.pk).update(quantity=5)
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(
+            regular_price=200, sale_price=150
+        )
         self.assertEqual(self.place(payload).status_code, 409)
         self.assertFalse(Order.objects.exists())
         self.product.refresh_from_db()
@@ -242,11 +246,16 @@ class CheckoutTests(TestCase):
 
     def test_variant_prices_and_aggregate_product_stock(self):
         variant = ProductVariant.objects.create(
-            product=self.product, sku="CHECKOUT-LARGE", price=Decimal("120")
+            product=self.product,
+            sku="CHECKOUT-LARGE",
+            regular_price=Decimal("120"),
+            sale_price=Decimal("90"),
+            is_on_sale=True,
         )
         items = [{"id": f"live-{self.product.pk}:{variant.pk}", "quantity": 2}]
         quote = self.quote(items).json()
         self.assertEqual(quote["subtotal"], "180.00")
+        self.assertEqual(quote["items"][0]["regular_price"], "120.00")
         combined = items + [
             {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}
         ]
@@ -259,7 +268,11 @@ class CheckoutTests(TestCase):
 
     def test_variant_lines_share_one_stock_update_and_one_line_insert(self):
         variant = ProductVariant.objects.create(
-            product=self.product, sku="CHECKOUT-LARGE", price=Decimal("120")
+            product=self.product,
+            sku="CHECKOUT-LARGE",
+            regular_price=Decimal("120"),
+            sale_price=Decimal("90"),
+            is_on_sale=True,
         )
         items = self.items + [{"id": f"live-{self.product.pk}:{variant.pk}", "quantity": 1}]
         lines = priced_items(items)
@@ -304,8 +317,9 @@ class CheckoutTests(TestCase):
             delivery_radius_km=10,
             distance_verification="manual",
         )
-        Product.objects.filter(pk=self.product.pk).update(
-            price=1000, is_on_sale=False, discount_percentage=None, quantity=10
+        Product.objects.filter(pk=self.product.pk).update(quantity=10)
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(
+            regular_price=1000, is_on_sale=False
         )
         below = self.quote(
             [{"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}]
@@ -329,7 +343,11 @@ class CheckoutTests(TestCase):
 
     def test_order_failure_rolls_back_lines_and_stock(self):
         second = create_product(
-            name="Second milk", category=self.product.category, unit="each", price=10, quantity=5
+            name="Second milk",
+            category=self.product.category,
+            unit="each",
+            regular_price=10,
+            quantity=5,
         )
         items = self.items + [
             {"id": f"live-{second.pk}:{second.default_variant.pk}", "quantity": 1}

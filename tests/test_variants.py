@@ -32,7 +32,7 @@ class VariantTests(TestCase):
         self.owner = get_user_model().objects.create_superuser("variant-owner")
         self.category = Category.objects.create(name="Variants")
         self.product = Product.objects.create(
-            name="Milk", category=self.category, price="125", quantity=9
+            name="Milk", category=self.category, regular_price="125", quantity=9
         )
         self.variant = self.product.default_variant
 
@@ -41,7 +41,7 @@ class VariantTests(TestCase):
             "name": "Fresh product",
             "category": self.category.pk,
             "unit": "each",
-            "price": "125",
+            "regular_price": "125",
             "quantity": 9,
             "is_active": "on",
             "photos-TOTAL_FORMS": 0,
@@ -185,6 +185,7 @@ class VariantTests(TestCase):
         url = reverse("admin:catalog_product_variant_change", args=[self.product.pk, other.pk])
         payload = {
             "sku": other.sku,
+            "regular_price": "120.00",
             "inventory_unit": "each",
             "package_content": "500 ml",
             "is_active": "on",
@@ -227,6 +228,7 @@ class VariantTests(TestCase):
         url = reverse("admin:catalog_product_variant_change", args=[self.product.pk, other.pk])
         payload = {
             "sku": other.sku,
+            "regular_price": "120.00",
             "is_default": "on",
             "inventory_unit": "each",
             "is_active": "on",

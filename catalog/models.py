@@ -4,7 +4,7 @@ from uuid import uuid4
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import connection, models, transaction
-from django.db.models.functions import Cast, Lower, Round, Trim
+from django.db.models.functions import Lower, Trim
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
@@ -208,32 +208,18 @@ def delete_brand_logo(sender, instance, using, **kwargs):
         transaction.on_commit(lambda: storage.delete(name), using=using)
 
 
-def discount_multiplier(percentage):
-    """Shared arithmetic for Python prices and PostgreSQL price expressions."""
-    return (Decimal(100) - percentage) / Decimal(100)
-
-
 class ProductQuerySet(models.QuerySet):
     def with_selling_price(self):
-        price_field = models.DecimalField(max_digits=12, decimal_places=2)
-        return self.annotate(
+        variants = ProductVariant.objects.filter(product_id=models.OuterRef("pk"), is_active=True)
+        variants = variants.annotate(
             selling_price=models.Case(
-                models.When(
-                    is_on_sale=True,
-                    discount_percentage__isnull=False,
-                    then=Round(
-                        models.F("price")
-                        # Numeric division preserves fractional discount multipliers in PostgreSQL.
-                        * discount_multiplier(
-                            Cast("discount_percentage", output_field=price_field)
-                        ),
-                        precision=2,
-                        output_field=price_field,
-                    ),
-                ),
-                default=models.F("price"),
-                output_field=price_field,
+                models.When(is_on_sale=True, then=models.F("sale_price")),
+                default=models.F("regular_price"),
             )
+        )
+        return self.annotate(
+            selling_price=models.Subquery(variants.values("selling_price")[:1]),
+            display_on_sale=models.Subquery(variants.values("is_on_sale")[:1]),
         )
 
     def visible(self):
@@ -259,22 +245,7 @@ class ProductQuerySet(models.QuerySet):
 
 class Product(AttributedModel):
     name = models.CharField(max_length=200)
-    price = models.DecimalField(
-        "Price (PKR)",
-        max_digits=12,
-        decimal_places=2,
-        default=0,
-        validators=[MinValueValidator(0)],
-    )
     quantity = models.PositiveIntegerField("Available quantity", default=0)
-    is_on_sale = models.BooleanField("Active on sale", default=False)
-    discount_percentage = models.PositiveSmallIntegerField(
-        "Discount percentage",
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(100)],
-        help_text="Enter a percentage from 1 to 100.",
-    )
     description = models.TextField(blank=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     brand = models.ForeignKey(
@@ -287,20 +258,6 @@ class Product(AttributedModel):
         ordering = ["name", "pk"]
         permissions = [("override_sku", "Can override or correct a SKU before its first order")]
         constraints = [
-            models.CheckConstraint(
-                condition=models.Q(price__gte=0), name="product_price_nonnegative"
-            ),
-            models.CheckConstraint(
-                condition=(
-                    models.Q(is_on_sale=False, discount_percentage__isnull=True)
-                    | models.Q(
-                        is_on_sale=True,
-                        discount_percentage__gte=1,
-                        discount_percentage__lte=100,
-                    )
-                ),
-                name="product_sale_discount_consistent",
-            ),
             models.CheckConstraint(condition=~models.Q(name=""), name="product_name_not_empty"),
         ]
 
@@ -314,13 +271,6 @@ class Product(AttributedModel):
     @property
     def display_variant(self):
         return next((variant for variant in self.variants.all() if variant.is_active), None)
-
-    @property
-    def sale_price(self):
-        if not self.is_on_sale or self.discount_percentage is None:
-            return self.price
-        multiplier = discount_multiplier(self.discount_percentage)
-        return (self.price * multiplier).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     @property
     def is_effectively_active(self):
@@ -360,12 +310,6 @@ class Product(AttributedModel):
             raise ValidationError({"name": "Enter a product name."})
         if self.category_id and Category.objects.parents().filter(pk=self.category_id).exists():
             raise ValidationError({"category": "Choose a category, rather than a parent category."})
-        if self.is_on_sale and self.discount_percentage is None:
-            raise ValidationError(
-                {"discount_percentage": "Enter the percentage discount for this sale."}
-            )
-        if not self.is_on_sale:
-            self.discount_percentage = None
 
     def save(self, *args, **kwargs):
         if kwargs.get("update_fields") is not None and not kwargs["update_fields"]:
@@ -410,15 +354,30 @@ class ProductVariant(AttributedModel):
     barcode = models.CharField(max_length=100, blank=True)
     inventory_unit = models.CharField(max_length=5, choices=Unit.choices, default=Unit.EACH)
     package_content = models.CharField(max_length=100, blank=True)
-    price = models.DecimalField(
-        "Price (PKR)",
+    regular_price = models.DecimalField(
+        "Regular price (PKR)",
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+        validators=[MinValueValidator(0)],
+    )
+    cost = models.DecimalField(
+        "Cost (PKR)",
         max_digits=12,
         decimal_places=2,
         null=True,
         blank=True,
         validators=[MinValueValidator(0)],
-        help_text="Leave blank to use the product price.",
     )
+    sale_price = models.DecimalField(
+        "Sale price (PKR)",
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    is_on_sale = models.BooleanField("Active on sale", default=False)
     description = models.TextField(
         blank=True, help_text="Leave blank to use the product description."
     )
@@ -440,8 +399,13 @@ class ProductVariant(AttributedModel):
                 name="variant_inventory_unit_valid",
             ),
             models.CheckConstraint(
-                condition=models.Q(price__isnull=True) | models.Q(price__gte=0),
-                name="variant_price_nonnegative",
+                condition=models.Q(regular_price__gte=0, cost__gte=0, sale_price__gte=0),
+                name="variant_prices_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_on_sale=False)
+                | models.Q(sale_price__isnull=False, sale_price__lt=models.F("regular_price")),
+                name="variant_active_sale_valid",
             ),
             models.UniqueConstraint(
                 Lower(Trim("sku")), name="product_variant_sku_normalized_unique"
@@ -470,16 +434,35 @@ class ProductVariant(AttributedModel):
         return next((photo for photo in self.photos.all() if photo.is_primary), None)
 
     @property
-    def sale_price(self):
-        price = self.product.price if self.price is None else self.price
-        if not self.product.is_on_sale or self.product.discount_percentage is None:
-            return price
-        return (price * discount_multiplier(self.product.discount_percentage)).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
+    def selling_price(self):
+        return self.sale_price if self.is_on_sale else self.regular_price
+
+    @property
+    def discount_percentage(self):
+        if self.is_on_sale:
+            discount = (self.regular_price - self.sale_price) * 100 / self.regular_price
+            return (
+                format(discount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
+                .rstrip("0")
+                .rstrip(".")
+            )
+        return None
 
     def clean(self):
         super().clean()
+        if self.is_on_sale and (
+            self.sale_price is None
+            or (
+                isinstance(self.regular_price, Decimal)
+                and isinstance(self.sale_price, Decimal)
+                and self.regular_price.is_finite()
+                and self.sale_price.is_finite()
+                and self.sale_price >= self.regular_price
+            )
+        ):
+            raise ValidationError(
+                {"sale_price": "Enter a sale price lower than the regular price."}
+            )
         self.sku = self.sku.strip().upper()
         if (not self.sku and not self._state.adding) or (self.sku and not self.sku.isprintable()):
             raise ValidationError({"sku": "Enter a non-empty printable SKU."})

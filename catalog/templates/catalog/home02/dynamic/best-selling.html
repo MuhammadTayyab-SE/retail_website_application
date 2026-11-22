@@ -1,5 +1,5 @@
 {% for product in best_selling_products %}
-<div class="rtsb-col-grid even-grid-item rtsb-product rtsb-product-list product type-product {% if product.quantity %}instock{% else %}outofstock{% endif %} {% if product.is_on_sale %}sale{% endif %}" data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}">
+<div class="rtsb-col-grid even-grid-item rtsb-product rtsb-product-list product type-product {% if product.quantity %}instock{% else %}outofstock{% endif %} {% if product.display_variant.is_on_sale %}sale{% endif %}" data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}">
   <div class="rtsb-item-default rtsb-list-item">
     <div class="rtsb-product-img"><figure>
       <a href="{% url 'product-detail' product.pk %}" class="rtsb-img-link" data-product-page aria-label="View {{ product.name }}">

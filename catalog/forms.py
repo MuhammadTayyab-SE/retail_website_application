@@ -92,6 +92,17 @@ class ProductForm(forms.ModelForm):
         help_text="For example, 500 ml or a pack of 6.",
     )
 
+    regular_price = forms.DecimalField(
+        label="Regular price (PKR)", min_value=0, max_digits=12, decimal_places=2
+    )
+    cost = forms.DecimalField(
+        label="Cost (PKR)", min_value=0, max_digits=12, decimal_places=2, required=False
+    )
+    sale_price = forms.DecimalField(
+        label="Sale price (PKR)", min_value=0, max_digits=12, decimal_places=2, required=False
+    )
+    is_on_sale = forms.BooleanField(label="Active on sale", required=False)
+
     class Meta:
         model = Product
         fields = [
@@ -100,10 +111,11 @@ class ProductForm(forms.ModelForm):
             "unit",
             "barcode",
             "package_content",
-            "price",
+            "regular_price",
+            "cost",
+            "sale_price",
             "quantity",
             "is_on_sale",
-            "discount_percentage",
             "description",
             "category",
             "brand",
@@ -112,11 +124,7 @@ class ProductForm(forms.ModelForm):
         labels = {"name": "Product name", "unit": "Selling unit"}
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
-            "price": forms.NumberInput(attrs={"min": 0, "step": "0.01"}),
             "quantity": forms.NumberInput(attrs={"min": 0, "step": 1}),
-            "discount_percentage": forms.NumberInput(
-                attrs={"min": 1, "max": 100, "step": 1, "inputmode": "numeric"}
-            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -132,6 +140,10 @@ class ProductForm(forms.ModelForm):
             "unit": self.variant.inventory_unit,
             "barcode": self.variant.barcode,
             "package_content": self.variant.package_content,
+            "regular_price": self.variant.regular_price,
+            "cost": self.variant.cost,
+            "sale_price": self.variant.sale_price,
+            "is_on_sale": self.variant.is_on_sale,
         }.items():
             self.initial.setdefault(name, value)
         if "category" in self.fields:
@@ -162,13 +174,6 @@ class ProductForm(forms.ModelForm):
                     )
                     break
                 current = current.parent
-        if cleaned.get("is_on_sale"):
-            if cleaned.get("discount_percentage") is None:
-                self.add_error(
-                    "discount_percentage", "Enter the percentage discount for this sale."
-                )
-        else:
-            cleaned["discount_percentage"] = None
         return cleaned
 
     def _post_clean(self):
@@ -180,6 +185,10 @@ class ProductForm(forms.ModelForm):
             ("unit", "inventory_unit"),
             ("barcode", "barcode"),
             ("package_content", "package_content"),
+            ("regular_price", "regular_price"),
+            ("cost", "cost"),
+            ("sale_price", "sale_price"),
+            ("is_on_sale", "is_on_sale"),
         ):
             setattr(self.variant, field, self.cleaned_data[form_name])
         try:
@@ -199,6 +208,10 @@ class ProductForm(forms.ModelForm):
                 "inventory_unit": self.variant.inventory_unit,
                 "barcode": self.variant.barcode,
                 "package_content": self.variant.package_content,
+                "regular_price": self.variant.regular_price,
+                "cost": self.variant.cost,
+                "sale_price": self.variant.sale_price,
+                "is_on_sale": self.variant.is_on_sale,
             }
         if commit:
             from django.db import transaction
@@ -226,6 +239,10 @@ class VariantForm(forms.ModelForm):
             "barcode",
             "inventory_unit",
             "package_content",
+            "regular_price",
+            "cost",
+            "sale_price",
+            "is_on_sale",
             "attributes",
             "description",
             "is_active",

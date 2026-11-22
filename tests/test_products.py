@@ -62,7 +62,7 @@ class ProductTests(TestCase):
             "is_active": "on",
             "sku": " new-1 ",
             "unit": "each",
-            "price": "320.50",
+            "regular_price": "320.50",
             "quantity": "48",
             "photos-TOTAL_FORMS": "0",
             "photos-INITIAL_FORMS": "0",
@@ -82,7 +82,7 @@ class ProductTests(TestCase):
         self.assertEqual(product.variants.filter(is_default=True).count(), 1)
         self.assertEqual(product.default_variant.sku, "NEW-1")
         self.assertEqual(product.default_variant.inventory_unit, "each")
-        self.assertEqual(str(product.price), "320.50")
+        self.assertEqual(str(product.default_variant.regular_price), "320.50")
         self.assertEqual(product.quantity, 48)
         self.assertEqual(product.created_by, self.owner)
         self.assertTrue(
@@ -148,7 +148,12 @@ class ProductTests(TestCase):
 
     def test_inventory_rejects_negative_price_and_invalid_quantity(self):
         self.client.force_login(self.owner)
-        for changes in [{"price": "-0.01"}, {"quantity": "-1"}, {"quantity": "1.5"}]:
+        for changes in [
+            {"regular_price": "-0.01"},
+            {"cost": "-0.01"},
+            {"quantity": "-1"},
+            {"quantity": "1.5"},
+        ]:
             with self.subTest(changes=changes):
                 response = self.client.post(
                     reverse("admin:catalog_product_add"), self.product_data(**changes)
@@ -156,48 +161,60 @@ class ProductTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertFalse(Product.objects.filter(name="New product").exists())
 
-    def test_sale_requires_valid_discount_and_clears_it_when_disabled(self):
+    def test_active_sale_requires_lower_price_and_keeps_dormant_price(self):
         self.client.force_login(self.owner)
         add_url = reverse("admin:catalog_product_add")
-        for discount in ["", "0", "101", "1.5"]:
-            with self.subTest(discount=discount):
+        for sale_price in ["", "-1", "320.50", "321.00", "17.001"]:
+            with self.subTest(sale_price=sale_price):
                 response = self.client.post(
-                    add_url,
-                    self.product_data(
-                        is_on_sale="on",
-                        discount_percentage=discount,
-                    ),
+                    add_url, self.product_data(is_on_sale="on", sale_price=sale_price)
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertFalse(Product.objects.filter(name="New product").exists())
 
         response = self.client.post(
-            add_url,
-            self.product_data(is_on_sale="on", discount_percentage="25"),
+            add_url, self.product_data(is_on_sale="on", sale_price="240.38", cost="150.00")
         )
         self.assertEqual(response.status_code, 302)
-        product = Product.objects.get(name="New product")
-        self.assertTrue(product.is_on_sale)
-        self.assertEqual(product.discount_percentage, 25)
+        variant = Product.objects.get(name="New product").default_variant
+        self.assertTrue(variant.is_on_sale)
+        self.assertEqual(str(variant.cost), "150.00")
+        self.assertEqual(str(variant.selling_price), "240.38")
 
-        product.is_on_sale = False
-        product.save()
-        self.assertIsNone(product.discount_percentage)
+        variant.is_on_sale = False
+        variant.save()
+        self.assertEqual(str(variant.sale_price), "240.38")
+        self.assertEqual(str(variant.selling_price), "320.50")
 
-    def test_sale_control_is_conditional_and_inventory_shows_discount_tag(self):
-        self.product.is_on_sale = True
-        self.product.discount_percentage = 20
-        self.product.price = "999.99"
-        self.product.save()
+    def test_variant_price_constraints_apply_to_direct_database_writes(self):
+        variant = ProductVariant.objects.filter(pk=self.variant.pk)
+        for values in [
+            {"regular_price": -1},
+            {"cost": -1},
+            {"sale_price": -1},
+            {"is_on_sale": True},
+            {"regular_price": 10, "sale_price": 10, "is_on_sale": True},
+        ]:
+            with (
+                self.subTest(values=values),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                variant.update(**values)
+
+    def test_variant_sale_prices_and_inventory_tag(self):
+        variant = self.product.default_variant
+        variant.is_on_sale = True
+        variant.regular_price = "999.99"
+        variant.sale_price = "799.99"
+        variant.save()
         self.client.force_login(self.owner)
 
         form_response = self.client.get(
             reverse("admin:catalog_product_change", args=[self.product.pk])
         )
         self.assertContains(form_response, 'id="id_is_on_sale"')
-        self.assertContains(form_response, 'id="id_discount_percentage"')
-        self.assertContains(form_response, "discountRow.hidden = !enabled")
-        self.assertContains(form_response, "discountInput.required = enabled")
+        self.assertContains(form_response, 'id="id_sale_price"')
 
         list_response = self.client.get(reverse("admin:catalog_product_changelist"))
         self.assertContains(list_response, 'class="product-sale-tag"')
@@ -230,15 +247,15 @@ class ProductTests(TestCase):
                 category=self.category.pk,
                 sku=self.product.default_variant.sku,
                 unit=self.product.default_variant.inventory_unit,
-                price="500.00",
+                regular_price="500.00",
                 quantity="8",
                 is_on_sale="on",
-                discount_percentage="20",
+                sale_price="400.00",
             ),
         )
         self.assertEqual(response.status_code, 302, response.context and response.context["errors"])
         event = AuditEvent.objects.filter(
-            module="catalog.product", action="update", target_id=str(self.product.pk)
+            module="catalog.productvariant", action="update", target_id=str(self.variant.pk)
         ).latest("pk")
         self.assertEqual(event.details["subject_name"], "Milk")
         self.assertEqual(
@@ -247,7 +264,7 @@ class ProductTests(TestCase):
         history = self.client.get(history_url)
         self.assertContains(history, "COMPLETE RECORD HISTORY")
         self.assertContains(history, "Started sale for Product")
-        self.assertContains(history, "Discount Percentage")
+        self.assertContains(history, "Sale Price")
         self.assertContains(history, "owner")
 
         self.client.force_login(self.worker)
@@ -426,11 +443,13 @@ class ProductTests(TestCase):
         )
 
     def test_staff_catalog_matches_reference_grid_and_filters_products(self):
-        self.product.price = "500.00"
         self.product.quantity = 8
-        self.product.is_on_sale = True
-        self.product.discount_percentage = 20
         self.product.save()
+        variant = self.product.default_variant
+        variant.regular_price = "500.00"
+        variant.sale_price = "400.00"
+        variant.is_on_sale = True
+        variant.save()
         photo = create_photo(
             product=self.product,
             image=photo_file("catalog.png"),
@@ -886,9 +905,11 @@ class ProductTests(TestCase):
             )
 
     def test_dashboard_and_navigation_show_products_without_variant_pages(self):
-        self.product.is_on_sale = True
-        self.product.discount_percentage = 20
-        self.product.save()
+        variant = self.product.default_variant
+        variant.regular_price = "500.00"
+        variant.sale_price = "400.00"
+        variant.is_on_sale = True
+        variant.save()
         for user in [self.owner, self.worker]:
             self.client.force_login(user)
             response = self.client.get(reverse("admin:index"))

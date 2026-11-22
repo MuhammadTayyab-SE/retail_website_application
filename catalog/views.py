@@ -69,13 +69,15 @@ def home02(request):
     page = Paginator(products, 24).get_page(request.GET.get("page"))
     featured = list(page)
     trending = list(products.order_by(F("created_at").desc(nulls_last=True), "-pk")[:6])
-    sale_products = list(products.filter(is_on_sale=True)[:7])
+    sale_products = list(products.with_selling_price().filter(display_on_sale=True)[:7])
     # Sales history is not recorded yet; use a stable live-catalog fallback.
     best_selling_products = list(products.order_by("name", "pk")[:5])
     banner_products = list(
         catalog_products.filter(
             variants__is_default=True, variants__is_active=True, variants__photos__is_primary=True
-        ).order_by("-is_on_sale", F("created_at").desc(nulls_last=True), "-pk")[:2]
+        )
+        .with_selling_price()
+        .order_by("-display_on_sale", F("created_at").desc(nulls_last=True), "-pk")[:2]
     )
     hero_products = list(
         catalog_products.filter(

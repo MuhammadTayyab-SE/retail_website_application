@@ -17,11 +17,19 @@ class VariantMigrationTests(TransactionTestCase):
 
     def tearDown(self):
         executor = MigrationExecutor(connection)
-        state = self.after if self.after[0] in executor.loader.applied_migrations else self.before
+        state = next(
+            (
+                [node]
+                for node in (executor.loader.graph.leaf_nodes("catalog")[0], self.after[0])
+                if node in executor.loader.applied_migrations
+            ),
+            self.before,
+        )
         executor.loader.project_state(state).apps.get_model(
             "catalog", "Product"
         ).objects.all().delete()
-        MigrationExecutor(connection).migrate(self.after)
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
 
     def test_populated_catalog_is_rejected_without_deleting_or_mapping_records(self):
         category = self.apps.get_model("catalog", "Category").objects.create(name="Old catalog")
@@ -47,6 +55,8 @@ class VariantMigrationTests(TransactionTestCase):
         MigrationExecutor(connection).migrate(self.after)
         self.assertTrue(SkuIdentifier.objects.filter(code="retired").exists())
         category = self.apps.get_model("catalog", "Category").objects.create(name="New catalog")
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
         product = Product.objects.create(name="New product", category_id=category.pk)
         self.assertEqual(product.default_variant.sku, "SKU-000124")
         for field in ("sku", "unit"):

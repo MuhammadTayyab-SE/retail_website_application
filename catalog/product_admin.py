@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
+from django.db.models import Exists, OuterRef
 from django.http import HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
@@ -109,12 +110,37 @@ class ProductAdminBase(PlainRelatedChoicesMixin, admin.ModelAdmin):
         return super().delete_view(request, object_id, extra_context)
 
 
+class DefaultVariantSaleFilter(admin.SimpleListFilter):
+    title = "sale"
+    parameter_name = "is_on_sale__exact"
+
+    def lookups(self, request, model_admin):
+        return [("1", "On sale"), ("0", "Regular price")]
+
+    def queryset(self, request, queryset):
+        if self.value() not in {"0", "1"}:
+            return queryset
+        return queryset.filter(
+            Exists(
+                ProductVariant.objects.filter(
+                    product_id=OuterRef("pk"), is_default=True, is_on_sale=self.value() == "1"
+                )
+            )
+        )
+
+
 @admin.register(Product, site=site)
 class ProductAdmin(ProductAdminBase):
     form = ProductForm
     list_display = ["name", "sku", "category", "is_active"]
     search_fields = ["name", "description", "variants__sku", "variants__barcode"]
-    list_filter = ["is_active", "is_on_sale", "category", "variants__inventory_unit", "brand"]
+    list_filter = [
+        "is_active",
+        DefaultVariantSaleFilter,
+        "category",
+        "variants__inventory_unit",
+        "brand",
+    ]
     list_select_related = ["category", "brand"]
     fieldsets = [
         (
@@ -124,14 +150,15 @@ class ProductAdmin(ProductAdminBase):
                     "name",
                     ("category", "sku"),
                     "brand",
-                    ("price", "quantity"),
+                    ("regular_price", "quantity"),
+                    "cost",
                     "unit",
                     "barcode",
                     "package_content",
                     "description",
                     "is_active",
                     "is_on_sale",
-                    "discount_percentage",
+                    "sale_price",
                 ]
             },
         )

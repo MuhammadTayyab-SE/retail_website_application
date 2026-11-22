@@ -33,8 +33,10 @@ def product_detail(request, pk):
                 "sku": variant.sku,
                 "label": variant.label,
                 "unit": variant.get_inventory_unit_display(),
-                "price": str(variant.sale_price),
-                "regular_price": str(product.price if variant.price is None else variant.price),
+                "price": str(variant.selling_price),
+                "regular_price": str(variant.regular_price),
+                "is_on_sale": variant.is_on_sale,
+                "discount": str(variant.discount_percentage) if variant.is_on_sale else "",
                 "description": variant.description or product.description,
             }
         )

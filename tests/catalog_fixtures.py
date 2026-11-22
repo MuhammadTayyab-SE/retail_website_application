@@ -3,13 +3,28 @@
 from catalog.models import Product, ProductPhoto
 
 
-def new_product(*, sku="", unit="each", barcode="", package_content="", **fields):
+def new_product(
+    *,
+    sku="",
+    unit="each",
+    barcode="",
+    package_content="",
+    regular_price=0,
+    cost=None,
+    sale_price=None,
+    is_on_sale=False,
+    **fields,
+):
     product = Product(**fields)
     product._default_variant_initial = {
         "sku": sku,
         "inventory_unit": unit,
         "barcode": barcode,
         "package_content": package_content,
+        "regular_price": regular_price,
+        "cost": cost,
+        "sale_price": sale_price,
+        "is_on_sale": is_on_sale,
     }
     return product
 

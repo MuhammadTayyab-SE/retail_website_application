@@ -55,7 +55,7 @@ def shop(request):
         if values["max_price"] is not None:
             products = products.filter(selling_price__lte=values["max_price"])
         if values["sale"]:
-            products = products.filter(is_on_sale=values["sale"] == "sale")
+            products = products.filter(display_on_sale=values["sale"] == "sale")
         if values["stock"] == "in":
             products = products.filter(quantity__gt=0)
         elif values["stock"] == "out":

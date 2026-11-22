@@ -11,4 +11,4 @@
 {% endblock %}
 {% block after_field_sets %}{% if original %}{% include "catalog/variant_list.html" %}{% endif %}{% endblock %}
 {% block submit_buttons_bottom %}<div class="product-form-actions{% if change and has_delete_permission %} has-delete{% endif %}">{% if change and has_delete_permission %}<a class="retail-button danger deletelink category-delete-link" href="{% url opts|admin_urlname:'delete' original.pk|admin_urlquote %}">Delete</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">{% if has_change_permission or add %}Cancel{% else %}Close{% endif %}</a>{% if has_change_permission or add %}<button type="submit" name="_save" class="retail-button">Save changes</button>{% endif %}</div>{% endblock %}
-{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script>{% include "catalog/product_sale_script.html" %}</script>{% endblock %}
+{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script>{% endblock %}
