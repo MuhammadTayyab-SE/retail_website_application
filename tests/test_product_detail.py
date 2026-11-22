@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from catalog.models import Category, ProductVariant
-from tests.catalog_fixtures import create_photo, create_product
+from tests.catalog_fixtures import create_photo, create_product, set_variant_stock
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
@@ -18,7 +18,7 @@ class ProductDetailTests(TestCase):
             category=self.category,
             unit="kg",
             regular_price=Decimal("100.01"),
-            quantity=5,
+            stock=5,
             description="Fresh apples",
             is_on_sale=True,
             sale_price="50.01",
@@ -79,8 +79,7 @@ class ProductDetailTests(TestCase):
 
     def test_simple_out_of_stock_product_and_inactive_category(self):
         self.variant.delete()
-        self.product.quantity = 0
-        self.product.save()
+        set_variant_stock(self.product.default_variant, 0)
         response = self.client.get(self.url)
         self.assertFalse(response.context["has_variants"])
         self.assertEqual(response.context["selected_option"]["price"], "50.01")

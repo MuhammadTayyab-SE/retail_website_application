@@ -1,5 +1,6 @@
 import tempfile
 from io import BytesIO
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -13,8 +14,9 @@ from PIL import Image
 
 from access.models import AuditEvent, Role, WorkerProfile
 from catalog.forms import ProductPhotoForm
-from catalog.models import Category, Product, ProductPhoto, ProductVariant
-from tests.catalog_fixtures import create_photo, create_product
+from catalog.inventory import set_stock_threshold
+from catalog.models import Category, Product, ProductPhoto, ProductVariant, StockMovement
+from tests.catalog_fixtures import create_photo, create_product, set_variant_stock
 
 
 def photo_file(name="photo.png", image_format="PNG"):
@@ -63,7 +65,6 @@ class ProductTests(TestCase):
             "sku": " new-1 ",
             "unit": "each",
             "regular_price": "320.50",
-            "quantity": "48",
             "photos-TOTAL_FORMS": "0",
             "photos-INITIAL_FORMS": "0",
             "photos-MIN_NUM_FORMS": "0",
@@ -73,7 +74,9 @@ class ProductTests(TestCase):
 
     def test_create_product_with_unit_sku_and_attribution(self):
         self.client.force_login(self.owner)
-        data = self.product_data(created_by=self.worker.pk, updated_by=self.worker.pk)
+        data = self.product_data(
+            opening_stock="48", created_by=self.worker.pk, updated_by=self.worker.pk
+        )
         response = self.client.post(reverse("admin:catalog_product_add"), data)
         self.assertEqual(
             response.status_code, 302, response.context and response.context.get("errors")
@@ -83,7 +86,7 @@ class ProductTests(TestCase):
         self.assertEqual(product.default_variant.sku, "NEW-1")
         self.assertEqual(product.default_variant.inventory_unit, "each")
         self.assertEqual(str(product.default_variant.regular_price), "320.50")
-        self.assertEqual(product.quantity, 48)
+        self.assertEqual(product.default_variant.available_stock, 48)
         self.assertEqual(product.created_by, self.owner)
         self.assertTrue(
             AuditEvent.objects.filter(module="catalog.product", action="create").exists()
@@ -151,8 +154,8 @@ class ProductTests(TestCase):
         for changes in [
             {"regular_price": "-0.01"},
             {"cost": "-0.01"},
-            {"quantity": "-1"},
-            {"quantity": "1.5"},
+            {"opening_stock": "-1"},
+            {"opening_stock": "1.5"},
         ]:
             with self.subTest(changes=changes):
                 response = self.client.post(
@@ -248,7 +251,6 @@ class ProductTests(TestCase):
                 sku=self.product.default_variant.sku,
                 unit=self.product.default_variant.inventory_unit,
                 regular_price="500.00",
-                quantity="8",
                 is_on_sale="on",
                 sale_price="400.00",
             ),
@@ -281,12 +283,13 @@ class ProductTests(TestCase):
             (12, False, "Inactive"),
         ]:
             with self.subTest(quantity=quantity, active=active):
-                self.product.quantity = quantity
+                set_variant_stock(self.product.default_variant, quantity)
+                set_stock_threshold(self.product.default_variant, 10)
                 self.product.is_active = active
                 self.product.save()
                 response = self.client.get(url)
                 self.assertContains(response, f">{label}</span>")
-                self.assertContains(response, f"{quantity} units")
+                self.assertContains(response, f"{quantity} each")
 
     def test_receive_stock_checks_permissions_validates_and_records_changes(self):
         url = reverse("admin:catalog_product_stock", args=[self.product.pk])
@@ -298,41 +301,83 @@ class ProductTests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'name="shipment_number"')
         self.assertContains(page, "Optional. Add a delivery or shipment reference")
-        for quantity in [0, -1, "1.5", 2147483648]:
-            self.assertEqual(self.client.post(url, {"quantity": quantity}).status_code, 200)
-        self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 0)
-        for quantity, shipment_number in [(5, " SHP-0042 "), (8, "")]:
+        for quantity in [0, -1, "1.5", "10000000000"]:
+            response = self.client.post(url, {"quantity": quantity, "operation_key": uuid4()})
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.product.default_variant.available_stock, 0)
+
+        data = {"quantity": 5, "shipment_number": " SHP-0042 ", "operation_key": uuid4()}
+        for _ in range(2):
             self.assertRedirects(
-                self.client.post(
-                    url,
-                    {"quantity": quantity, "shipment_number": shipment_number},
-                ),
-                reverse("admin:catalog_product_changelist"),
+                self.client.post(url, data), reverse("admin:catalog_product_changelist")
             )
-        self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 13)
-        self.assertEqual(self.product.updated_by, self.owner)
-        event = AuditEvent.objects.filter(module="catalog.product", action="update").latest("pk")
-        self.assertIn("quantity", event.details["changed_fields"])
+        self.assertRedirects(
+            self.client.post(url, {"quantity": 8, "operation_key": uuid4()}),
+            reverse("admin:catalog_product_changelist"),
+        )
+        self.assertEqual(self.product.default_variant.available_stock, 13)
         receipt = AuditEvent.objects.filter(
             module="catalog.product", action="stock_received", target_id=str(self.product.pk)
-        ).earliest("pk")
-        self.assertEqual(receipt.details["quantity_added"], 5)
-        self.assertEqual(receipt.details["new_quantity"], 5)
-        self.assertEqual(receipt.details["shipment_number"], "SHP-0042")
-        self.assertEqual(receipt.details["subject_name"], "Milk")
+        )
+        self.assertEqual(receipt.count(), 2)
+        first = receipt.earliest("pk")
+        self.assertEqual(first.details["quantity_added"], "5")
+        self.assertEqual(first.details["new_quantity"], "5")
+        self.assertEqual(first.details["shipment_number"], "SHP-0042")
+        self.assertEqual(first.details["subject_name"], "Milk")
+        self.assertEqual(first.actor_id, self.owner.pk)
+        movement = StockMovement.objects.get(operation_key=f"receipt:{data['operation_key']}")
+        self.assertEqual(movement.variant_key, self.variant.pk)
+        self.assertIn("SHP-0042", movement.reason)
 
     def test_receive_stock_cannot_overflow_existing_quantity(self):
-        self.product.quantity = 2147483647
-        self.product.save()
+        set_variant_stock(self.product.default_variant, 9999999999)
         self.client.force_login(self.owner)
         response = self.client.post(
-            reverse("admin:catalog_product_stock", args=[self.product.pk]), {"quantity": 1}
+            reverse("admin:catalog_product_stock", args=[self.product.pk]),
+            {"quantity": 1, "operation_key": uuid4()},
         )
-        self.assertContains(response, "The resulting quantity is too large.")
-        self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 2147483647)
+        self.assertContains(response, "outside its allowed limits")
+        self.assertEqual(self.product.default_variant.available_stock, 9999999999)
+
+    def test_receive_stock_requires_variant_choice_and_rejects_foreign_variants(self):
+        self.client.force_login(self.owner)
+        additional = ProductVariant.objects.create(
+            product=self.product, inventory_unit=ProductVariant.Unit.KG
+        )
+        stranger = create_product(name="Unrelated", category=self.independent)
+        url = reverse("admin:catalog_product_stock", args=[self.product.pk])
+        data = {"quantity": "1.2", "operation_key": uuid4()}
+        for forbidden in ["", stranger.default_variant.pk]:
+            self.assertEqual(self.client.post(url, {**data, "variant": forbidden}).status_code, 200)
+        self.assertFalse(StockMovement.objects.exists())
+        response = self.client.post(url, {**data, "variant": additional.pk})
+        self.assertRedirects(response, reverse("admin:catalog_product_changelist"))
+        additional.refresh_from_db()
+        self.assertEqual(str(additional.available_stock), "1.20")
+        self.assertEqual(self.product.default_variant.available_stock, 0)
+
+    def test_stock_is_entered_on_product_creation_only(self):
+        self.client.force_login(self.owner)
+        result = self.client.post(
+            reverse("admin:catalog_product_add"),
+            self.product_data(unit="kg", opening_stock="4.3", low_stock_threshold="2.1"),
+        )
+        self.assertEqual(result.status_code, 302)
+        product = Product.objects.get(name="New product")
+        variant = product.default_variant
+        self.assertEqual(str(variant.available_stock), "4.30")
+        self.assertEqual(str(variant.inventory_balance.low_stock_threshold), "2.10")
+        opening = StockMovement.objects.get(variant_key=variant.pk, kind=StockMovement.Kind.OPENING)
+        self.assertEqual(opening.actor_id, self.owner.pk)
+
+        result = self.client.post(
+            reverse("admin:catalog_product_change", args=[product.pk]),
+            self.product_data(name=product.name, sku=variant.sku, unit="kg", opening_stock="99.0"),
+        )
+        self.assertContains(result, "Opening stock can only be entered")
+        variant.refresh_from_db()
+        self.assertEqual(str(variant.available_stock), "4.30")
 
     def test_product_creation_requires_valid_variant_unit(self):
         self.client.force_login(self.owner)
@@ -443,8 +488,8 @@ class ProductTests(TestCase):
         )
 
     def test_staff_catalog_matches_reference_grid_and_filters_products(self):
-        self.product.quantity = 8
-        self.product.save()
+        set_variant_stock(self.product.default_variant, 8)
+        set_stock_threshold(self.product.default_variant, 10)
         variant = self.product.default_variant
         variant.regular_price = "500.00"
         variant.sale_price = "400.00"

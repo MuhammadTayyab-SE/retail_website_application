@@ -4,7 +4,7 @@ from uuid import uuid4
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import connection, models, transaction
-from django.db.models.functions import Lower, Round, Trim
+from django.db.models.functions import Coalesce, Lower, Round, Trim
 from django.db.models.lookups import Exact
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -223,6 +223,17 @@ class ProductQuerySet(models.QuerySet):
             display_on_sale=models.Subquery(variants.values("is_on_sale")[:1]),
         )
 
+    def with_selling_stock(self):
+        variants = ProductVariant.objects.filter(
+            product_id=models.OuterRef("pk"), is_active=True
+        ).annotate(
+            available=models.F("inventory_balance__on_hand")
+            - models.F("inventory_balance__reserved")
+        )
+        return self.alias(
+            selling_stock=Coalesce(models.Subquery(variants.values("available")[:1]), Decimal(0))
+        )
+
     def visible(self):
         # Evaluate the category hierarchy without a fixed depth limit.
         parents = dict(Category.objects.values_list("pk", "parent_id"))
@@ -246,7 +257,6 @@ class ProductQuerySet(models.QuerySet):
 
 class Product(AttributedModel):
     name = models.CharField(max_length=200)
-    quantity = models.PositiveIntegerField("Available quantity", default=0)
     description = models.TextField(blank=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     brand = models.ForeignKey(
@@ -439,6 +449,20 @@ class ProductVariant(AttributedModel):
     @property
     def primary_photo(self):
         return next((photo for photo in self.photos.all() if photo.is_primary), None)
+
+    @property
+    def available_stock(self):
+        balance = getattr(self, "inventory_balance", None)
+        return balance.available if balance is not None else Decimal(0)
+
+    @property
+    def checkout_stock(self):
+        return int(self.available_stock)
+
+    @property
+    def low_stock(self):
+        balance = getattr(self, "inventory_balance", None)
+        return balance is not None and balance.is_low_stock
 
     @property
     def selling_price(self):

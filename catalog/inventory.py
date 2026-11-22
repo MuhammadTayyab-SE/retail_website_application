@@ -2,10 +2,15 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Prefetch
 
 from catalog.models import InventoryBalance, Product, ProductVariant, StockMovement
 
 MAX_STOCK = Decimal("9999999999.99")
+VARIANTS_WITH_STOCK = Prefetch(
+    "variants",
+    queryset=ProductVariant.objects.select_related("inventory_balance").prefetch_related("photos"),
+)
 
 
 def stock_quantity(value, unit):
@@ -84,7 +89,7 @@ def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor
 
     prior = StockMovement.objects.filter(operation_key=operation_key).first()
     if prior is not None:
-        return require_matching_movement(prior)
+        return require_matching_movement(prior), False
     balance = locked_balance(variant)
     if kind == StockMovement.Kind.OPENING and balance.pk:
         raise ValidationError("Opening stock can only be recorded once for a new variant.")
@@ -106,10 +111,10 @@ def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor
         },
     )
     if not created:
-        return require_matching_movement(movement)
+        return require_matching_movement(movement), False
     balance.on_hand = after
     balance.save()
-    return movement
+    return movement, True
 
 
 @transaction.atomic

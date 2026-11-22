@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
+from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import Category, Product, ProductPhoto
 from config.admin import site
 
@@ -95,7 +96,7 @@ def home02(request):
             *banner_products,
             *hero_products,
         ],
-        "variants__photos",
+        VARIANTS_WITH_STOCK,
     )
     for product in [
         *featured,
@@ -255,7 +256,7 @@ def product_photo(request, pk):
 @require_safe
 def product_list(request):
     products = (
-        Product.objects.visible().select_related("category").prefetch_related("variants__photos")
+        Product.objects.visible().select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
     )
     return render(request, "catalog/products.html", {"products": products})
 
@@ -267,7 +268,7 @@ def catalog_view(request):
     if not product_admin.has_view_permission(request):
         raise PermissionDenied
     visible_products = Product.objects.visible()
-    products = visible_products.select_related("category").prefetch_related("variants__photos")
+    products = visible_products.select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
     query = request.GET.get("q", "").strip()
     selected_category = request.GET.get("category", "").strip()
     catalog_filter_error = ""

@@ -29,7 +29,7 @@ class ShopTests(TestCase):
             category=self.child,
             unit="kg",
             regular_price="10.01",
-            quantity=3,
+            stock=3,
             is_on_sale=True,
             sale_price="5.01",
         )
@@ -38,7 +38,7 @@ class ShopTests(TestCase):
             category=self.other,
             unit="each",
             regular_price="7.00",
-            quantity=0,
+            stock=0,
         )
 
     def test_combined_filters_use_current_discounted_price(self):

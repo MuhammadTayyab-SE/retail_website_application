@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
+from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import Product
 from catalog.views import storefront_categories
 
@@ -9,7 +10,7 @@ from catalog.views import storefront_categories
 @require_safe
 def product_detail(request, pk):
     product = get_object_or_404(
-        Product.objects.visible().select_related("category").prefetch_related("variants__photos"),
+        Product.objects.visible().select_related("category").prefetch_related(VARIANTS_WITH_STOCK),
         pk=pk,
     )
     variants = [variant for variant in product.variants.all() if variant.is_active]
@@ -37,6 +38,7 @@ def product_detail(request, pk):
                 "regular_price": str(variant.regular_price),
                 "is_on_sale": variant.is_on_sale,
                 "discount": str(variant.discount_percentage) if variant.is_on_sale else "",
+                "stock": variant.checkout_stock,
                 "description": variant.description or product.description,
             }
         )
@@ -54,6 +56,7 @@ def product_detail(request, pk):
             "selected_option": selected,
             "selected_photos": selected_photos,
             "has_variants": len(variants) > 1,
+            "has_available_variants": any(option["stock"] for option in options),
             "homepage_categories": [
                 entry for entry in categories if entry["category"].parent_id is None
             ],
@@ -62,7 +65,6 @@ def product_detail(request, pk):
                 "photos": photos,
                 "selected": selected["id"],
                 "name": product.name,
-                "stock": product.quantity,
                 "product": str(product.pk),
             },
         },

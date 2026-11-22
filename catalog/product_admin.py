@@ -1,6 +1,8 @@
+from uuid import uuid4
+
 from django import forms
 from django.contrib import admin, messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import Exists, OuterRef
 from django.http import HttpResponseBadRequest, HttpResponseRedirect
@@ -12,7 +14,8 @@ from django.utils.html import format_html
 from access.audit import record
 from catalog.admin_widgets import PlainRelatedChoicesMixin
 from catalog.forms import ProductForm, ProductPhotoForm, VariantForm, VariantPhotoFormSet
-from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant
+from catalog.inventory import VARIANTS_WITH_STOCK, record_stock_movement, stock_quantity
+from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
 from catalog.skus import SKU_LOCK
 from config.admin import site
 
@@ -75,6 +78,8 @@ class ProductAdminBase(PlainRelatedChoicesMixin, admin.ModelAdmin):
         context = {
             "title": "Inventory",
             "has_change_permission": self.has_change_permission(request),
+            "can_adjust_stock": self.has_change_permission(request)
+            and request.user.has_perm("catalog.adjust_variant_stock"),
             "has_delete_permission": self.has_delete_permission(request),
             "can_view_history": request.user.is_superuser,
             "management_filters": [
@@ -150,7 +155,8 @@ class ProductAdmin(ProductAdminBase):
                     "name",
                     ("category", "sku"),
                     "brand",
-                    ("regular_price", "quantity"),
+                    "regular_price",
+                    "low_stock_threshold",
                     "cost",
                     "unit",
                     "barcode",
@@ -163,6 +169,12 @@ class ProductAdmin(ProductAdminBase):
             },
         )
     ]
+
+    def get_fieldsets(self, request, obj=None):
+        if obj is not None:
+            return self.fieldsets
+        title, options = self.fieldsets[0]
+        return [(title, {**options, "fields": [*options["fields"], "opening_stock"]})]
 
     @admin.display(description="SKU")
     def sku(self, obj):
@@ -177,6 +189,23 @@ class ProductAdmin(ProductAdminBase):
 
     def package_content(self, obj):
         return obj.default_variant.package_content
+
+    def regular_price(self, obj):
+        return obj.default_variant.regular_price
+
+    def cost(self, obj):
+        return obj.default_variant.cost
+
+    def sale_price(self, obj):
+        return obj.default_variant.sale_price
+
+    @admin.display(boolean=True)
+    def is_on_sale(self, obj):
+        return obj.default_variant.is_on_sale
+
+    def low_stock_threshold(self, obj):
+        balance = getattr(obj.default_variant, "inventory_balance", None)
+        return balance.low_stock_threshold if balance is not None else 0
 
     def get_inline_instances(self, request, obj=None):
         if not self.has_view_or_change_permission(request, obj) and not self.has_add_permission(
@@ -199,7 +228,7 @@ class ProductAdmin(ProductAdminBase):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        form.save_variant()
+        form.save_variant(actor=request.user)
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         context = {
@@ -222,7 +251,7 @@ class ProductAdmin(ProductAdminBase):
         return super().get_form(request, obj, **kwargs)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related("variants__photos")
+        return super().get_queryset(request).prefetch_related(VARIANTS_WITH_STOCK)
 
     def get_urls(self):
         return [
@@ -245,39 +274,56 @@ class ProductAdmin(ProductAdminBase):
 
     def stock_view(self, request, object_id):
         product = get_object_or_404(self.get_queryset(request), pk=object_id)
-        if not self.has_change_permission(request, product):
+        if not self.has_change_permission(request, product) or not request.user.has_perm(
+            "catalog.adjust_variant_stock"
+        ):
             raise PermissionDenied
-        form = StockForm(request.POST if request.method == "POST" else None)
+        form = StockForm(product, request.POST if request.method == "POST" else None)
         if request.method == "POST" and form.is_valid():
-            with transaction.atomic():
-                product = Product.objects.select_for_update().get(pk=product.pk)
-                product.quantity += form.cleaned_data["quantity"]
-                if product.quantity > 2147483647:
-                    form.add_error("quantity", "The resulting quantity is too large.")
-                else:
-                    product.save()
-                    shipment_number = form.cleaned_data["shipment_number"]
-                    record(
-                        "stock_received",
-                        "catalog.product",
-                        product.pk,
-                        details={
-                            "target_name": product.name,
-                            "target_type": "Product",
-                            "subject_module": "catalog.product",
-                            "subject_id": str(product.pk),
-                            "subject_name": product.name,
-                            "quantity_added": form.cleaned_data["quantity"],
-                            "new_quantity": product.quantity,
-                            "shipment_number": shipment_number,
-                        },
-                        request=request,
+            variant = form.cleaned_data["variant"]
+            quantity = form.cleaned_data["quantity"]
+            shipment = form.cleaned_data["shipment_number"]
+            try:
+                with transaction.atomic():
+                    movement, created = record_stock_movement(
+                        variant,
+                        kind=StockMovement.Kind.ADJUSTMENT,
+                        amount=quantity,
+                        operation_key=f"receipt:{form.cleaned_data['operation_key']}",
+                        reason=f"Received stock. Shipment {shipment}"
+                        if shipment
+                        else "Received stock",
+                        actor=request.user,
                     )
-                    message = f"Added {form.cleaned_data['quantity']} units to {product.name}."
-                    if shipment_number:
-                        message += f" Shipment {shipment_number} was recorded."
-                    self.message_user(request, message, messages.SUCCESS)
-                    return HttpResponseRedirect(reverse("admin:catalog_product_changelist"))
+                    if created:
+                        record(
+                            "stock_received",
+                            "catalog.product",
+                            product.pk,
+                            details={
+                                "target_name": product.name,
+                                "target_type": "Product",
+                                "subject_module": "catalog.product",
+                                "subject_id": str(product.pk),
+                                "subject_name": product.name,
+                                "variant_id": movement.variant_key,
+                                "sku": movement.sku,
+                                "quantity_added": str(movement.amount),
+                                "new_quantity": str(movement.after),
+                                "shipment_number": shipment,
+                            },
+                            request=request,
+                        )
+            except (Product.DoesNotExist, ProductVariant.DoesNotExist):
+                form.add_error("variant", "This variant is no longer available.")
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                message = f"Added {quantity} {variant.inventory_unit} to {product.name}."
+                if shipment:
+                    message += f" Shipment {shipment} was recorded."
+                self.message_user(request, message, messages.SUCCESS)
+                return HttpResponseRedirect(reverse("admin:catalog_product_changelist"))
         return TemplateResponse(
             request,
             "admin/catalog/product/stock.html",
@@ -334,8 +380,6 @@ class ProductAdmin(ProductAdminBase):
         )
         if request.method == "POST":
             if request.POST.get("_delete") and variant.pk:
-                from django.core.exceptions import ValidationError
-
                 try:
                     variant.delete()
                     return HttpResponseRedirect(
@@ -344,7 +388,9 @@ class ProductAdmin(ProductAdminBase):
                 except ValidationError as error:
                     form.add_error(None, error)
             elif form.is_valid() and photos.is_valid():
+                creating = variant.pk is None
                 form.save()
+                form.save_stock_settings(variant, creating=creating, actor=request.user)
                 instances = photos.save(commit=False)
                 for photo in photos.deleted_objects:
                     photo.delete()
@@ -389,7 +435,11 @@ class ProductAdmin(ProductAdminBase):
 
 
 class StockForm(forms.Form):
-    quantity = forms.IntegerField(label="Quantity to add", min_value=1, max_value=2147483647)
+    quantity = forms.CharField(
+        label="Quantity to add", widget=forms.NumberInput(attrs={"min": "0.1", "step": "0.1"})
+    )
+    variant = forms.ModelChoiceField(queryset=ProductVariant.objects.none())
+    operation_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid4)
     shipment_number = forms.CharField(
         label="Shipment number",
         max_length=100,
@@ -397,6 +447,31 @@ class StockForm(forms.Form):
         help_text="Optional. Add a delivery or shipment reference for the activity log.",
         widget=forms.TextInput(attrs={"placeholder": "e.g. SHP-2026-0042"}),
     )
+
+    def __init__(self, product, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        variants = ProductVariant.objects.filter(product=product).select_related("product")
+        self.fields["variant"].queryset = variants
+        self.single_variant = variants.first() if variants.count() == 1 else None
+        if self.single_variant:
+            self.fields["variant"].required = False
+            self.fields["variant"].widget = forms.HiddenInput()
+            self.initial["variant"] = self.single_variant.pk
+
+    def clean(self):
+        cleaned = super().clean()
+        variant = cleaned.get("variant") or self.single_variant
+        if variant and "quantity" in cleaned:
+            try:
+                quantity = stock_quantity(cleaned["quantity"], variant.inventory_unit)
+                if quantity <= 0:
+                    raise ValidationError("Enter a positive received quantity.")
+            except ValidationError as error:
+                self.add_error("quantity", error)
+            else:
+                cleaned["quantity"] = quantity
+                cleaned["variant"] = variant
+        return cleaned
 
     def clean_shipment_number(self):
         shipment_number = self.cleaned_data["shipment_number"].strip()

@@ -50,7 +50,7 @@ class SkuTests(TestCase):
         self.owner = get_user_model().objects.create_superuser("sku-owner")
         self.category = Category.objects.create(name="SKU category")
         self.product = create_product(
-            name="SKU product", category=self.category, sku="LEGACY", quantity=7
+            name="SKU product", category=self.category, sku="LEGACY", stock=7
         )
         self.variant = self.product.default_variant
 
@@ -83,7 +83,9 @@ class SkuTests(TestCase):
     def test_pre_order_correction_after_stock_retains_actor_old_new_and_history(self):
         assign_sku(self.variant, actor=self.owner, code=" corrected ")
         self.variant.refresh_from_db()
-        self.assertEqual((self.variant.sku, self.product.quantity), ("CORRECTED", 7))
+        self.assertEqual(
+            (self.variant.sku, self.product.default_variant.available_stock), ("CORRECTED", 7)
+        )
         assign_sku(self.variant, actor=self.owner, code="V2")
         events = AuditEvent.objects.filter(
             action="sku_corrected", module="catalog.productvariant", target_id=str(self.variant.pk)
@@ -125,7 +127,6 @@ class SkuTests(TestCase):
             "sku": "FORGED",
             "unit": "each",
             "regular_price": 10,
-            "quantity": 7,
             "photos-TOTAL_FORMS": 0,
             "photos-INITIAL_FORMS": 0,
             "photos-MIN_NUM_FORMS": 0,
@@ -238,7 +239,7 @@ class SkuTests(TestCase):
         quote = quote_snapshot(lines, policy_totals(lines, policy, "Lahore"))
         order = place_order(items, details(), AnonymousUser(), uuid.uuid4(), quote)
         product.refresh_from_db()
-        self.assertEqual(product.quantity, 3)
+        self.assertEqual(product.default_variant.available_stock, 3)
         self.assertEqual(order.items.get().sku, "CHECKOUT-MILK")
         with self.assertRaises(ValidationError):
             assign_sku(product.default_variant, actor=self.owner, code="AFTER-ORDER")
@@ -300,7 +301,6 @@ class SkuConcurrencyTests(TransactionTestCase):
                         "sku": "ADMIN-RACE",
                         "unit": "each",
                         "regular_price": 10,
-                        "quantity": 7,
                         "photos-TOTAL_FORMS": 0,
                         "photos-INITIAL_FORMS": 0,
                         "photos-MIN_NUM_FORMS": 0,

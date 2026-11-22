@@ -51,9 +51,10 @@ class StockMovementTests(TestCase):
         )
 
     def move(self, kind, amount, key, *, actor=None, reason="Stock test"):
-        return record_stock_movement(
+        movement, _created = record_stock_movement(
             self.variant, kind=kind, amount=amount, operation_key=key, actor=actor, reason=reason
         )
+        return movement
 
     def test_opening_and_threshold_can_save_atomically(self):
         with transaction.atomic():
@@ -85,7 +86,6 @@ class StockMovementTests(TestCase):
         self.assertEqual(adjusted.actor_name, self.adjuster.username)
         self.assertEqual(InventoryBalance.objects.get(variant=self.variant).on_hand, Decimal("2"))
         self.assertEqual(StockMovement.objects.count(), 2)
-        self.assertEqual(Product.objects.get(pk=self.product.pk).quantity, 0)
 
     def test_invalid_and_unauthorized_movements_leave_balance_unchanged(self):
         self.move(StockMovement.Kind.OPENING, "1.2", "open")

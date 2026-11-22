@@ -5,11 +5,10 @@ from collections import Counter
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import F
 from django.urls import reverse
-from django.utils import timezone
 
-from catalog.models import Product, ProductVariant
+from catalog.inventory import record_stock_movement
+from catalog.models import Product, ProductVariant, StockMovement
 from checkout.models import DeliveryPolicy, Order, OrderItem
 
 
@@ -52,12 +51,12 @@ def priced_items(items, *, lock=False):
     variants_query = (
         ProductVariant.objects.filter(pk__in=variant_ids, is_active=True)
         .order_by("pk")
+        .select_related("inventory_balance")
         .prefetch_related("photos")
     )
     if lock:
-        variants_query = variants_query.select_for_update()
+        variants_query = variants_query.select_for_update(of=("self",))
     variants = {v.pk: v for v in variants_query}
-    stock_quantities = Counter()
     lines = []
     for (product_id, variant_id), quantity in quantities.items():
         product = products.get(product_id)
@@ -66,9 +65,11 @@ def priced_items(items, *, lock=False):
         variant = variants.get(variant_id)
         if not variant or variant.product_id != product_id:
             raise CheckoutError(f"An option for {product.name} is no longer available.")
-        stock_quantities[product_id] += quantity
-        if stock_quantities[product_id] > product.quantity:
-            raise CheckoutError(f"Only {product.quantity} units of {product.name} are available.")
+        stock = variant.checkout_stock
+        if quantity > stock:
+            raise CheckoutError(
+                f"Only {stock} units of {product.name} ({variant.label}) are available."
+            )
         variant.product = product
         price = variant.selling_price
         regular = variant.regular_price
@@ -83,13 +84,10 @@ def priced_items(items, *, lock=False):
                 "description": (variant.description or product.description),
                 "regular_price": regular,
                 "unit_price": price,
+                "stock": stock,
                 "line_total": price * quantity,
                 "image": reverse("public-product-photo", args=[photo.pk]) if photo else "",
             }
-        )
-    for line in lines:
-        line["stock"] = (
-            line["product"].quantity - stock_quantities[line["product"].pk] + line["quantity"]
         )
     return lines
 
@@ -260,12 +258,15 @@ def place_order(items, details, user, browser_owner, accepted_quote):
     order.save(
         update_fields=["subtotal", "delivery_fee", "tax", "total", "policy_snapshot", "status"]
     )
-    stock_quantities = Counter()
-    for line in lines:
-        stock_quantities[line["product"].pk] += line["quantity"]
-    for product_id, quantity in stock_quantities.items():
-        Product.objects.filter(pk=product_id).update(
-            quantity=F("quantity") - quantity, updated_at=timezone.now()
+    for line in sorted(lines, key=lambda line: line["variant"].pk):
+        variant = line["variant"]
+        record_stock_movement(
+            variant,
+            kind=StockMovement.Kind.ORDER,
+            amount=-line["quantity"],
+            operation_key=f"order:{order.public_id}:{variant.pk}",
+            reason=f"Order {order.public_id}",
+            actor=user if user.is_authenticated else None,
         )
     OrderItem.objects.bulk_create(
         [

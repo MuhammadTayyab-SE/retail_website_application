@@ -1,8 +1,10 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 
-from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant
+from catalog.inventory import record_stock_movement, set_stock_threshold, stock_quantity
+from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
 
 
 def validate_photo_upload(image):
@@ -76,7 +78,58 @@ class CategoryForm(forms.ModelForm):
         return validate_photo_upload(self.cleaned_data.get("photo"))
 
 
-class ProductForm(forms.ModelForm):
+class StockSettingsForm(forms.ModelForm):
+    opening_stock = forms.CharField(
+        required=False,
+        help_text="Set the initial quantity when creating the variant.",
+        widget=forms.NumberInput(attrs={"min": 0, "step": "0.1"}),
+    )
+    low_stock_threshold = forms.CharField(
+        required=False,
+        widget=forms.NumberInput(attrs={"min": 0, "step": "0.1"}),
+    )
+
+    def configure_stock_fields(self, variant):
+        if variant.pk:
+            self.fields.pop("opening_stock", None)
+            balance = getattr(variant, "inventory_balance", None)
+            self.initial.setdefault(
+                "low_stock_threshold", balance.low_stock_threshold if balance else 0
+            )
+
+    def clean_stock_fields(self, unit, cleaned):
+        if "opening_stock" not in self.fields and self.add_prefix("opening_stock") in self.data:
+            self.add_error(None, "Opening stock can only be entered when creating a variant.")
+        if not unit:
+            return
+        for field in ("opening_stock", "low_stock_threshold"):
+            value = cleaned.get(field)
+            if value:
+                try:
+                    amount = stock_quantity(value, unit)
+                    if amount < 0:
+                        raise ValidationError("Enter a nonnegative stock quantity.")
+                except ValidationError as error:
+                    self.add_error(field, error)
+                else:
+                    cleaned[field] = amount
+
+    def save_stock_settings(self, variant, *, creating, actor=None):
+        if creating:
+            record_stock_movement(
+                variant,
+                kind=StockMovement.Kind.OPENING,
+                amount=self.cleaned_data.get("opening_stock") or 0,
+                operation_key=f"opening:{variant.pk}",
+                reason="Opening stock",
+                actor=actor,
+            )
+        threshold = self.cleaned_data.get("low_stock_threshold")
+        if threshold is not None and threshold != "":
+            set_stock_threshold(variant, threshold)
+
+
+class ProductForm(StockSettingsForm):
     sku = forms.CharField(
         label="SKU",
         max_length=100,
@@ -114,7 +167,8 @@ class ProductForm(forms.ModelForm):
             "regular_price",
             "cost",
             "sale_price",
-            "quantity",
+            "opening_stock",
+            "low_stock_threshold",
             "is_on_sale",
             "description",
             "category",
@@ -124,7 +178,6 @@ class ProductForm(forms.ModelForm):
         labels = {"name": "Product name", "unit": "Selling unit"}
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
-            "quantity": forms.NumberInput(attrs={"min": 0, "step": 1}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -135,6 +188,7 @@ class ProductForm(forms.ModelForm):
             if not self._creating
             else ProductVariant(product=self.instance, is_default=True)
         )
+        self.configure_stock_fields(self.variant)
         for name, value in {
             "sku": self.variant.sku,
             "unit": self.variant.inventory_unit,
@@ -160,6 +214,7 @@ class ProductForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        self.clean_stock_fields(cleaned.get("unit"), cleaned)
         category = cleaned.get("category")
         if cleaned.get("is_active") and category:
             current = category
@@ -214,23 +269,22 @@ class ProductForm(forms.ModelForm):
                 "is_on_sale": self.variant.is_on_sale,
             }
         if commit:
-            from django.db import transaction
-
             with transaction.atomic():
                 product.save()
                 self.save_variant()
                 self.save_m2m()
         return product
 
-    def save_variant(self):
+    def save_variant(self, *, actor=None):
         if self._creating:
             self.variant = self.instance.default_variant
         else:
             self.variant.save()
+        self.save_stock_settings(self.variant, creating=self._creating, actor=actor)
         return self.variant
 
 
-class VariantForm(forms.ModelForm):
+class VariantForm(StockSettingsForm):
     class Meta:
         model = ProductVariant
         fields = [
@@ -243,6 +297,8 @@ class VariantForm(forms.ModelForm):
             "cost",
             "sale_price",
             "is_on_sale",
+            "opening_stock",
+            "low_stock_threshold",
             "attributes",
             "description",
             "is_active",
@@ -255,6 +311,15 @@ class VariantForm(forms.ModelForm):
             "sku": "Leave blank to generate a SKU for a new variant.",
             "package_content": "For example, 500 ml or a pack of 6.",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.configure_stock_fields(self.instance)
+
+    def clean(self):
+        cleaned = super().clean()
+        self.clean_stock_fields(cleaned.get("inventory_unit"), cleaned)
+        return cleaned
 
     def _post_clean(self):
         # A new blank SKU is allocated during the atomic save, not during validation.

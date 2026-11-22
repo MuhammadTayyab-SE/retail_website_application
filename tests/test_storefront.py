@@ -39,7 +39,7 @@ class StorefrontTests(TestCase):
 
     def test_price_rounding_sale_and_stock_use_existing_fields(self):
         self.product(regular_price=Decimal("10.01"), is_on_sale=True, sale_price="5.01")
-        self.product(name="Pears", regular_price=20, quantity=4)
+        self.product(name="Pears", regular_price=20, stock=4)
         response = self.client.get(reverse("home"))
         self.assertContains(response, "PKR 5.01")
         self.assertContains(response, "50% off")

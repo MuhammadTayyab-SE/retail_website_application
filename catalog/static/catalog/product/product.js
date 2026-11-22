@@ -43,6 +43,8 @@
     document.querySelector('#product-description').textContent = option.description || 'No description available.';
     document.querySelector('#product-sku').textContent = option.sku || '—';
     document.querySelector('#product-unit').textContent = option.unit;
+    document.querySelector('#product-stock-label').textContent = option.stock ? 'In stock' : 'Out of stock';
+    document.querySelector('.product-availability').classList.toggle('unavailable', !option.stock);
     document.querySelectorAll('[data-variant]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.variant === option.id));
     });
@@ -68,10 +70,13 @@
   }
 
   function selection() {
-    if (!data.stock) return [];
+    if (!data.options.some(option => option.stock)) return [];
     const rows = [...document.querySelectorAll('[data-variant-row]')];
     if (!rows.length) return [{ option: data.options[0], input: document.querySelector('#product-quantity') }];
-    return rows.filter(row => row.querySelector('input[type="checkbox"]').checked).map(row => ({
+    return rows.filter(row => {
+      const checkbox = row.querySelector('input[type="checkbox"]');
+      return checkbox.checked && !checkbox.disabled;
+    }).map(row => ({
       option: data.options.find(option => option.id === row.dataset.variantRow),
       input: row.querySelector('input[type="number"]'),
     }));
@@ -79,12 +84,15 @@
 
   function updateTotal() {
     const items = selection();
-    const valid = items.length && items.every(item => item.input.checkValidity());
+    const anyStock = data.options.some(option => option.stock);
+    const valid = items.length && items.every(item => (
+      item.option.stock && Number(item.input.value) <= item.option.stock && item.input.checkValidity()
+    ));
     const count = items.reduce((sum, item) => sum + Number(item.input.value), 0);
     const total = items.reduce((sum, item) => sum + Number(item.option.price) * Number(item.input.value), 0);
     const output = document.querySelector('#product-selection-total');
-    output.textContent = !data.stock ? '' : !items.length ? 'Select an option' : !valid ? 'Enter a valid quantity' : count > data.stock ? `Only ${data.stock} units available in total` : `${count} item${count === 1 ? '' : 's'} · ${money(total)}`;
-    document.querySelector('#product-add').disabled = !valid || count > data.stock;
+    output.textContent = !anyStock ? '' : !items.length ? 'Select an option' : !valid ? 'Enter a valid quantity' : `${count} item${count === 1 ? '' : 's'} · ${money(total)}`;
+    document.querySelector('#product-add').disabled = !valid;
   }
   document.querySelectorAll('[data-variant]').forEach(button => {
     button.addEventListener('click', () => viewOption(button.dataset.variant));
@@ -121,7 +129,7 @@
       price: Math.round(Number(item.option.regular_price) * 100),
       salePrice: item.option.price !== item.option.regular_price
         ? Math.round(Number(item.option.price) * 100) : null,
-      stock: data.stock,
+      stock: item.option.stock,
     })) }));
   });
   viewOption(data.selected);

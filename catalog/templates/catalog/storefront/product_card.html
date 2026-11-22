@@ -43,8 +43,8 @@
         </del>
       </p>
     {% endif %}
-    <p class="stock {% if not product.quantity %} unavailable {% endif %} ">
-      {% if product.quantity %}
+    <p class="stock {% if not product.display_variant.checkout_stock %} unavailable {% endif %} ">
+      {% if product.display_variant.checkout_stock %}
         <span aria-hidden="true">
           ●
         </span>

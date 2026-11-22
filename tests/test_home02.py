@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from catalog.models import Category, Product
-from tests.catalog_fixtures import create_product, new_product
+from tests.catalog_fixtures import create_product
 
 
 class Home02QARegressionTests(SimpleTestCase):
@@ -29,14 +29,16 @@ class Home02QARegressionTests(SimpleTestCase):
                 self.assertIn("snapshot.js?v=49", html)
 
     def test_cart_metadata_uses_existing_discount_and_unlocalized_prices(self):
-        product = new_product(
-            name="Milk & cream",
-            description="<b>Full cream</b>",
-            regular_price=Decimal("390.00"),
-            is_on_sale=True,
-            sale_price="195.00",
-            quantity=3,
-        )
+        product = {
+            "name": "Milk & cream",
+            "description": "<b>Full cream</b>",
+            "display_variant": {
+                "regular_price": Decimal("390.00"),
+                "is_on_sale": True,
+                "selling_price": Decimal("195.00"),
+                "checkout_stock": 3,
+            },
+        }
         with translation.override("de"):
             html = render_to_string(
                 "catalog/home02/dynamic/card-actions.html", {"product": product}
@@ -130,7 +132,7 @@ class Home02DatabaseTests(TestCase):
             regular_price=Decimal("10.01"),
             is_on_sale=True,
             sale_price="5.01",
-            quantity=0,
+            stock=0,
         )
         create_product(name="Live regular pear", category=self.category, unit="each")
         response = self.client.get(reverse("home"))

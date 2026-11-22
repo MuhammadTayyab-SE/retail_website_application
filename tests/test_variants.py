@@ -18,6 +18,7 @@ from catalog.forms import ProductForm
 from catalog.models import Category, Product, ProductPhoto, ProductVariant, SkuIdentifier
 from catalog.skus import assign_sku
 from checkout.services import CheckoutError, priced_items
+from tests.catalog_fixtures import create_product, set_variant_stock
 from tests.test_products import photo_file
 
 
@@ -31,8 +32,8 @@ class VariantTests(TestCase):
         self.addCleanup(self.override.disable)
         self.owner = get_user_model().objects.create_superuser("variant-owner")
         self.category = Category.objects.create(name="Variants")
-        self.product = Product.objects.create(
-            name="Milk", category=self.category, regular_price="125", quantity=9
+        self.product = create_product(
+            name="Milk", category=self.category, regular_price="125", stock=9
         )
         self.variant = self.product.default_variant
 
@@ -42,7 +43,7 @@ class VariantTests(TestCase):
             "category": self.category.pk,
             "unit": "each",
             "regular_price": "125",
-            "quantity": 9,
+            "opening_stock": 9,
             "is_active": "on",
             "photos-TOTAL_FORMS": 0,
             "photos-INITIAL_FORMS": 0,
@@ -170,6 +171,7 @@ class VariantTests(TestCase):
             reverse("product-detail", args=[self.product.pk]), {"variant": other.pk}
         )
         self.assertEqual(response.context["selected_photos"], [])
+        set_variant_stock(other, 1)
         lines = priced_items([{"id": f"live-{self.product.pk}:{other.pk}", "quantity": 1}])
         self.assertEqual(lines[0]["image"], "")
         self.assertEqual(lines[0]["sku"], other.sku)
@@ -177,6 +179,28 @@ class VariantTests(TestCase):
         self.assertContains(home, reverse("public-product-photo", args=[photo.pk]))
         with self.assertRaises(CheckoutError):
             priced_items([{"id": f"live-{self.product.pk}", "quantity": 1}])
+
+    def test_create_additional_variant_records_its_own_opening_balance(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            reverse("admin:catalog_product_variant_add", args=[self.product.pk]),
+            {
+                "inventory_unit": "kg",
+                "package_content": "Loose",
+                "regular_price": "120.00",
+                "opening_stock": "3.4",
+                "low_stock_threshold": "1.2",
+                "is_active": "on",
+                "attributes": "{}",
+                "photos-TOTAL_FORMS": 0,
+                "photos-INITIAL_FORMS": 0,
+            },
+        )
+        self.assertEqual(response.status_code, 302, getattr(response, "context_data", None))
+        variant = self.product.variants.get(package_content="Loose")
+        self.assertEqual(str(variant.available_stock), "3.40")
+        self.assertEqual(str(variant.inventory_balance.low_stock_threshold), "1.20")
+        self.assertEqual(self.product.default_variant.available_stock, 9)
 
     def test_variant_editor_saves_and_scopes_photo_ids(self):
         self.client.force_login(self.owner)
