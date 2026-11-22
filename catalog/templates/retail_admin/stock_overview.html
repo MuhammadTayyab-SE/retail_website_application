@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% block content_title %}<div class="retail-page-heading"><div><h1>Stock</h1></div></div>{% endblock %}
+{% block content %}
+<section class="retail-card">
+  <form method="get" class="management-toolbar" role="search">
+    <div class="management-search"><label for="stock-search">Product, variant or SKU</label><input id="stock-search" name="q" value="{{ query }}" maxlength="100" type="search"></div>
+    <div><label for="stock-filter">Status</label><select id="stock-filter" name="status">{% for value, label in filters %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button type="submit" class="retail-button">Apply</button>
+  </form>
+  <div class="retail-table-scroll"><table class="retail-category-table">
+    <thead><tr><th scope="col">Variant</th><th scope="col">SKU</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Available</th><th scope="col">Threshold</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+    {% if archived %}
+      {% for balance in page %}
+      <tr><th scope="row">{{ balance.product_name }} · {{ balance.variant_label }}</th><td>{{ balance.sku }}</td><td>{{ balance.on_hand|floatformat:"-2" }} {{ balance.inventory_unit }}</td><td>{{ balance.reserved|floatformat:"-2" }}</td><td>{{ balance.available|floatformat:"-2" }}</td><td>{{ balance.low_stock_threshold|floatformat:"-2" }}</td><td>Archived</td><td><a href="{% url 'admin:catalog_stock_history' balance.variant_key %}">History</a></td></tr>
+      {% empty %}<tr><td colspan="8">No archived variants match.</td></tr>{% endfor %}
+    {% else %}
+      {% for variant in page %}
+      <tr><th scope="row">{{ variant.product.name }} · {{ variant.label }}</th><td>{{ variant.sku }}</td><td>{{ variant.inventory_balance.on_hand|default_if_none:0|default:0|floatformat:"-2" }} {{ variant.inventory_unit }}</td><td>{{ variant.inventory_balance.reserved|default_if_none:0|default:0|floatformat:"-2" }}</td><td>{{ variant.available_stock|floatformat:"-2" }}</td><td>{{ variant.inventory_balance.low_stock_threshold|default_if_none:0|default:0|floatformat:"-2" }}</td><td>{% if not variant.available_stock %}<span class="product-stock-badge neutral">Out of stock</span>{% elif variant.low_stock %}<span class="product-stock-badge warning">Low stock</span>{% else %}<span class="product-stock-badge">In stock</span>{% endif %}</td><td><div class="category-row-actions"><a href="{% url 'admin:catalog_stock_history' variant.pk %}">History</a>{% if can_adjust_stock %}<a href="{% url 'admin:catalog_stock_adjustment' variant.pk %}">Adjust</a>{% endif %}</div></td></tr>
+      {% empty %}<tr><td colspan="8">No live variants match.</td></tr>{% endfor %}
+    {% endif %}
+    </tbody>
+  </table></div>
+  {% include "retail_admin/stock_pagination.html" %}
+</section>
+{% endblock %}

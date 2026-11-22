@@ -83,6 +83,9 @@ class RetailAdminSite(AdminSite):
             "catalog.view_product"
         ) or request.user.has_perm("catalog.change_product")
         context["can_add_products"] = request.user.has_perm("catalog.add_product")
+        context["can_view_stock"] = request.user.has_perm(
+            "catalog.view_inventorybalance"
+        ) or request.user.has_perm("catalog.adjust_variant_stock")
         context["can_view_brands"] = request.user.has_perm(
             "catalog.view_brand"
         ) or request.user.has_perm("catalog.change_brand")
@@ -124,9 +127,23 @@ class RetailAdminSite(AdminSite):
         return context
 
     def get_urls(self):
+        from catalog import stock_admin
         from checkout import admin_views
 
         return [
+            path(
+                "stock/", self.admin_view(stock_admin.stock_overview), name="catalog_stock_overview"
+            ),
+            path(
+                "stock/<int:variant_id>/history/",
+                self.admin_view(stock_admin.stock_history),
+                name="catalog_stock_history",
+            ),
+            path(
+                "stock/<int:variant_id>/adjust/",
+                self.admin_view(stock_admin.stock_adjustment),
+                name="catalog_stock_adjustment",
+            ),
             path("orders/", self.admin_view(admin_views.orders_dashboard), name="orders"),
             path(
                 "orders/export/", self.admin_view(admin_views.orders_export), name="orders-export"
