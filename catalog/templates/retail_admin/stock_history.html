@@ -2,7 +2,7 @@
 {% block content_title %}
 <div class="retail-page-heading">
   <div><h1>Stock history</h1><p>{% if variant %}{{ variant.product.name }} · {{ variant.label }} · {{ variant.sku }}{% else %}{{ archived.product_name }} · {{ archived.variant_label }} · {{ archived.sku }} · Archived{% endif %}</p></div>
-  <div class="retail-heading-actions"><a class="retail-button secondary" href="{% url 'admin:catalog_stock_overview' %}{% if archived %}?status=archived{% endif %}">Stock overview</a>{% if variant and can_adjust_stock %}<a class="retail-button" href="{% url 'admin:catalog_stock_adjustment' variant.pk %}">Adjust stock</a>{% endif %}</div>
+  <div class="retail-heading-actions"><a class="retail-button secondary" href="{% url 'admin:catalog_stock_histories' %}{% if archived %}?status=archived{% endif %}">All stock history</a>{% if variant and can_adjust_stock %}<a class="retail-button" href="{% url 'admin:catalog_stock_adjustment' variant.pk %}">Adjust stock</a>{% endif %}</div>
 </div>
 {% endblock %}
 {% block content %}

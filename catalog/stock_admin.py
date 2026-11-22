@@ -48,11 +48,15 @@ def stock_context(request, title, **context):
 
 
 @require_safe
-def stock_overview(request):
+def stock_overview(request, section="overview"):
     require_stock_view(request)
+    if section == "adjustments" and not can_adjust_stock(request.user):
+        raise PermissionDenied
+    titles = {"overview": "Stock Overview", "adjustments": "Adjustments", "history": "History"}
+    filters = STOCK_FILTERS[:-1] if section == "adjustments" else STOCK_FILTERS
     query = request.GET.get("q", "").strip()[:100]
     status = request.GET.get("status", "")
-    if status not in dict(STOCK_FILTERS):
+    if status not in dict(filters):
         status = ""
     if status == "archived":
         rows = InventoryBalance.objects.filter(variant__isnull=True).order_by("product_name", "pk")
@@ -92,10 +96,11 @@ def stock_overview(request):
         "retail_admin/stock_overview.html",
         stock_context(
             request,
-            "Stock",
+            titles[section],
+            section=section,
             page=page,
             query=query,
-            filters=STOCK_FILTERS,
+            filters=filters,
             status=status,
             archived=status == "archived",
         ),

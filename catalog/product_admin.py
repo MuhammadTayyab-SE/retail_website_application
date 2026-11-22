@@ -112,7 +112,7 @@ class ProductAdminBase(PlainRelatedChoicesMixin, admin.ModelAdmin):
         related = Category.objects.exclude(pk__in=Category.objects.parents())
         filter_name = "category__id__exact"
         context = {
-            "title": "Inventory",
+            "title": "Products",
             "has_change_permission": self.has_change_permission(request),
             "can_adjust_stock": self.has_change_permission(request)
             and request.user.has_perm("catalog.adjust_variant_stock"),

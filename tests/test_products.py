@@ -892,7 +892,9 @@ class ProductTests(TestCase):
                     else:
                         self.assertNotContains(response, delete_url)
                     stock_url = reverse("admin:catalog_product_stock", args=[obj.pk])
-                    if change or actor.is_superuser:
+                    if (
+                        change and actor.has_perm("catalog.adjust_variant_stock")
+                    ) or actor.is_superuser:
                         self.assertContains(response, stock_url)
                     else:
                         self.assertNotContains(response, stock_url)

@@ -95,6 +95,30 @@ class StockWorkspaceTests(TestCase):
             403,
         )
 
+    def test_inventory_entry_points_and_sidebar_match_role_and_active_route(self):
+        overview = self.overview()
+        adjustments = reverse("admin:catalog_stock_adjustments")
+        history = reverse("admin:catalog_stock_histories")
+        self.client.force_login(self.reader)
+        response = self.client.get(history)
+        sidebar = (
+            response.content.decode().split('<aside id="nav-sidebar"', 1)[1].split("</aside>", 1)[0]
+        )
+        self.assertIn(f'href="{overview}"', sidebar)
+        self.assertIn(f'href="{history}" aria-current="page"', sidebar)
+        self.assertNotIn(f'href="{adjustments}"', sidebar)
+        self.assertEqual(self.client.get(adjustments).status_code, 403)
+        self.assertNotContains(response, "product_editor.js")
+        self.assertNotContains(response, "Product gallery: one multi-file picker")
+        self.assertNotContains(response, "Catalog card grid")
+
+        self.client.force_login(self.adjuster)
+        response = self.client.get(adjustments, {"status": "archived"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["archived"])
+        self.assertContains(response, self.adjust())
+        self.assertContains(response, f'href="{adjustments}" aria-current="page"')
+
     def test_archived_history_keeps_recorded_values_and_allows_no_adjustment(self):
         self.client.force_login(self.adjuster)
         response = self.client.get(self.history(self.archived_id))

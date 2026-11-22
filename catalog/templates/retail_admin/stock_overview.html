@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% block content_title %}<div class="retail-page-heading"><div><h1>Stock</h1></div></div>{% endblock %}
+{% block content_title %}<div class="retail-page-heading"><div><h1>{{ title }}</h1></div></div>{% endblock %}
 {% block content %}
 <section class="retail-card">
   <form method="get" class="management-toolbar" role="search">
@@ -16,7 +16,7 @@
       {% empty %}<tr><td colspan="8">No archived variants match.</td></tr>{% endfor %}
     {% else %}
       {% for variant in page %}
-      <tr><th scope="row">{{ variant.product.name }} · {{ variant.label }}</th><td>{{ variant.sku }}</td><td>{{ variant.inventory_balance.on_hand|default_if_none:0|default:0|floatformat:"-2" }} {{ variant.inventory_unit }}</td><td>{{ variant.inventory_balance.reserved|default_if_none:0|default:0|floatformat:"-2" }}</td><td>{{ variant.available_stock|floatformat:"-2" }}</td><td>{{ variant.inventory_balance.low_stock_threshold|default_if_none:0|default:0|floatformat:"-2" }}</td><td>{% if not variant.available_stock %}<span class="product-stock-badge neutral">Out of stock</span>{% elif variant.low_stock %}<span class="product-stock-badge warning">Low stock</span>{% else %}<span class="product-stock-badge">In stock</span>{% endif %}</td><td><div class="category-row-actions"><a href="{% url 'admin:catalog_stock_history' variant.pk %}">History</a>{% if can_adjust_stock %}<a href="{% url 'admin:catalog_stock_adjustment' variant.pk %}">Adjust</a>{% endif %}</div></td></tr>
+      <tr><th scope="row">{{ variant.product.name }} · {{ variant.label }}</th><td>{{ variant.sku }}</td><td>{{ variant.inventory_balance.on_hand|default_if_none:0|default:0|floatformat:"-2" }} {{ variant.inventory_unit }}</td><td>{{ variant.inventory_balance.reserved|default_if_none:0|default:0|floatformat:"-2" }}</td><td>{{ variant.available_stock|floatformat:"-2" }}</td><td>{{ variant.inventory_balance.low_stock_threshold|default_if_none:0|default:0|floatformat:"-2" }}</td><td>{% if not variant.available_stock %}<span class="product-stock-badge neutral">Out of stock</span>{% elif variant.low_stock %}<span class="product-stock-badge warning">Low stock</span>{% else %}<span class="product-stock-badge">In stock</span>{% endif %}</td><td><div class="category-row-actions">{% if section != "adjustments" %}<a href="{% url 'admin:catalog_stock_history' variant.pk %}">History</a>{% endif %}{% if can_adjust_stock and section != "history" %}<a href="{% url 'admin:catalog_stock_adjustment' variant.pk %}">Adjust</a>{% endif %}</div></td></tr>
       {% empty %}<tr><td colspan="8">No live variants match.</td></tr>{% endfor %}
     {% endif %}
     </tbody>
