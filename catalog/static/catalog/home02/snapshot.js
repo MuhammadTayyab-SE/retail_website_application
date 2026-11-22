@@ -4,19 +4,26 @@
   const dialog = document.querySelector('#snapshot-dialog');
   const title = document.querySelector('#snapshot-dialog-title');
   const message = document.querySelector('#snapshot-dialog-message');
+  const quantities = globalThis.retailQuantity;
   const basket = new Map();
-  const basketStorageKey = 'retail-preview-basket-v1';
+  const basketStorageKey = 'retail-preview-basket-v2';
+  let staleBasket = false;
   try {
+    staleBasket = !!sessionStorage.getItem('retail-preview-basket-v1');
+    if (staleBasket) sessionStorage.removeItem('retail-preview-basket-v1');
     const saved = JSON.parse(sessionStorage.getItem(basketStorageKey) || '[]');
     if (Array.isArray(saved)) saved.forEach(record => {
       if (!Array.isArray(record) || record.length !== 2) return;
       const [id, item] = record;
-      if (typeof id !== 'string' || !item || typeof item.name !== 'string'
-        || !Number.isSafeInteger(item.quantity) || item.quantity < 1
-        || (item.stock != null && (!Number.isSafeInteger(item.stock) || item.stock < 1))
+      if (typeof id !== 'string' || !item || typeof item.name !== 'string') return;
+      const unit = item.unit ?? 'each';
+      const quantity = quantities.ticks(item.quantity, unit);
+      if (!quantity || quantity > quantities.maximum
+        || (item.stock != null && !quantities.ticks(item.stock, unit))
         || [item.price, item.salePrice].some(price => price != null
           && (!Number.isSafeInteger(price) || price < 0))) return;
-      basket.set(id, { ...item, quantity: Math.min(item.quantity, item.stock ?? Number.MAX_SAFE_INTEGER) });
+      basket.set(id, { ...item, unit, quantity: quantities.number(
+        Math.min(quantity, quantities.limit(item.stock, unit))) });
     });
   } catch { /* Storage may be blocked; the current-page preview still works. */ }
   function saveBasket() {
@@ -24,9 +31,21 @@
     catch { /* Keep the current-page basket usable when storage is unavailable. */ }
     if (typeof CustomEvent !== 'undefined') document.dispatchEvent(new CustomEvent('snapshot:basket-changed'));
   }
+  function addBasketItem(id, item) {
+    const unit = item.unit ?? 'each';
+    const amount = quantities.ticks(item.quantity, unit);
+    if (!amount) return false;
+    const current = basket.get(id);
+    const previous = quantities.ticks(current?.quantity ?? 0, unit);
+    const total = Math.min(previous + amount, quantities.limit(item.stock, unit));
+    if (total <= previous) return false;
+    basket.set(id, { ...current, ...item, unit, quantity: quantities.number(total) });
+    return true;
+  }
   const favourites = new Map();
   const comparisons = new Map();
   let statusTimer;
+  if (staleBasket) status('Your cart was updated. Add your items again from Shop.');
 
   const cartDrawer = document.querySelector('#homepage-cart-drawer');
   const floatingCart = document.querySelector('.rtsb-cart-float-inner');
@@ -89,8 +108,9 @@
       current.textContent = unitPrice == null ? 'Price unavailable' : formatCartPrice(unitPrice);
       prices.append(current);
       details.append(prices);
-      if (unitPrice == null || !Number.isSafeInteger(total + unitPrice * item.quantity)) pricesKnown = false;
-      else total += unitPrice * item.quantity;
+      const line = quantities.lineCents(unitPrice, item.quantity, item.unit);
+      if (line === null || !Number.isSafeInteger(total + line)) pricesKnown = false;
+      else total += line;
       const controls = document.createElement('div');
       controls.className = 'homepage-cart-item-controls';
       for (const action of ['decrease', 'increase', 'remove']) {
@@ -105,14 +125,16 @@
           button.title = `Delete ${item.name}`;
           button.append(icon);
         } else button.textContent = action === 'increase' ? '+' : '−';
-        button.disabled = (action === 'decrease' && item.quantity <= 1)
-          || (action === 'increase' && item.quantity >= item.stock);
+        const amount = quantities.ticks(item.quantity, item.unit);
+        const step = quantities.step(item.unit);
+        button.disabled = (action === 'decrease' && amount <= step)
+          || (action === 'increase' && amount + step > quantities.limit(item.stock, item.unit));
         controls.append(button);
         if (action === 'decrease') {
           const quantity = document.createElement('span');
           quantity.className = 'homepage-cart-item-quantity';
-          quantity.textContent = String(item.quantity);
-          quantity.setAttribute('aria-label', `Quantity: ${item.quantity}`);
+          quantity.textContent = quantities.label(item.quantity, item.unit);
+          quantity.setAttribute('aria-label', `Quantity: ${quantity.textContent}`);
           controls.append(quantity);
         }
       }
@@ -121,7 +143,7 @@
       list.append(row);
     });
     document.querySelectorAll('.rtsb-cart-icon-num').forEach(counter => {
-      counter.textContent = [...basket.values()].reduce((sum, item) => sum + item.quantity, 0);
+      counter.textContent = quantities.count(basket.values());
     });
     cartDrawer.querySelector('.homepage-cart-clear').disabled = empty;
     cartDrawer.querySelector('.homepage-cart-checkout')?.setAttribute('aria-disabled', String(empty));
@@ -135,13 +157,14 @@
       const item = basket.get(id);
       if (!item) return;
       if (action === 'remove') basket.delete(id);
-      else if (action === 'increase') {
-        const maximum = Math.min(item.stock ?? Number.MAX_SAFE_INTEGER,
-          Number.isSafeInteger(limit) ? limit : Number.MAX_SAFE_INTEGER);
-        if (item.quantity >= maximum) return;
-        item.quantity++;
-      } else if (action === 'decrease' && item.quantity > 1) item.quantity--;
-      else return;
+      else {
+        const step = quantities.step(item.unit);
+        const current = quantities.ticks(item.quantity, item.unit);
+        const maximum = Math.min(quantities.limit(item.stock, item.unit), quantities.limit(limit, item.unit));
+        if (action === 'increase' && current + step <= maximum) item.quantity = quantities.number(current + step);
+        else if (action === 'decrease' && current > step) item.quantity = quantities.number(current - step);
+        else return;
+      }
     }
     saveBasket();
     renderCartDrawer();
@@ -326,14 +349,11 @@
 
   document.addEventListener('snapshot:add-items', event => {
     event.detail.forEach(item => {
-      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) return;
-      const entry = basket.get(item.id) || { ...item, quantity: 0 };
-      entry.quantity = Math.min(entry.quantity + item.quantity, entry.stock ?? Number.MAX_SAFE_INTEGER);
-      basket.set(item.id, entry);
+      addBasketItem(item.id, item);
     });
     saveBasket();
     document.querySelectorAll('.rtsb-cart-icon-num').forEach(counter => {
-      counter.textContent = [...basket.values()].reduce((sum, item) => sum + item.quantity, 0);
+      counter.textContent = quantities.count(basket.values());
     });
     if (cartDrawer?.open) renderCartDrawer();
     status('Selected options added to preview basket');
@@ -348,6 +368,7 @@
 
   function status(text) {
     const output = document.querySelector('#snapshot-status');
+    if (!output) return;
     output.textContent = text;
     output.hidden = false;
     clearTimeout(statusTimer);
@@ -442,7 +463,7 @@
     matchProductSectionHeights();
   }
   document.querySelectorAll('.rtsb-cart-icon-num').forEach(counter => {
-    counter.textContent = [...basket.values()].reduce((sum, item) => sum + item.quantity, 0);
+    counter.textContent = quantities.count(basket.values());
   });
   document.querySelectorAll('.sidebarBtn').forEach(toggle => {
     toggle.setAttribute('role', 'button');
@@ -598,24 +619,23 @@
         const label = priceHost?.querySelector(selector)?.textContent || '';
         return cartPriceCents(label.replace(/^\s*PKR\s*/, '').replace(/,/g, '').trim());
       };
-      const entry = basket.get(id) || {
-        name: productTitle, quantity: 0,
+      const unit = data?.cartUnit ?? 'each';
+      const item = {
+        name: productTitle, unit, quantity: quantities.number(quantities.step(unit)),
         description: data?.cartDescription || '',
         image: product?.querySelector('.homepage-featured-photo img, .rtsb-product-image, .rtsb-product-img img')?.src || '',
         price: cartPriceCents(data?.cartPrice) ?? displayedPrice('del .amount, .price > .amount'),
         salePrice: data?.cartSalePrice !== undefined
           ? cartPriceCents(data.cartSalePrice) : displayedPrice('ins .amount'),
-        stock: data?.cartStock ? Number(data.cartStock) : Number.MAX_SAFE_INTEGER,
+        stock: data?.cartStock == null ? null : Number(data.cartStock),
       };
-      if (entry.quantity >= entry.stock) {
+      if (!addBasketItem(id, item)) {
         status('Available stock limit reached');
         return;
       }
-      entry.quantity++;
-      basket.set(id, entry);
       saveBasket();
       document.querySelectorAll('.rtsb-cart-icon-num').forEach(counter => {
-        counter.textContent = [...basket.values()].reduce((sum, item) => sum + item.quantity, 0);
+        counter.textContent = quantities.count(basket.values());
       });
       status('Added to preview basket');
       return;

@@ -456,10 +456,6 @@ class ProductVariant(AttributedModel):
         return balance.available if balance is not None else Decimal(0)
 
     @property
-    def checkout_stock(self):
-        return int(self.available_stock)
-
-    @property
     def low_stock(self):
         balance = getattr(self, "inventory_balance", None)
         return balance is not None and balance.is_low_stock

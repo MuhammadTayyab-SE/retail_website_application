@@ -8,6 +8,6 @@
   </a>
   <div class="homepage-featured-price"><div class="price-wrapper">{% include 'catalog/home02/dynamic/price.html' %}</div></div>
   <h3 class="product-title homepage-featured-title"><a href="{% url 'product-detail' product.pk %}" data-product-page title="{{ product.name }}">{{ product.name }}</a></h3>
-  <p class="homepage-featured-stock">{% if product.display_variant.checkout_stock %}In stock{% else %}Out of stock{% endif %}</p>
+  <p class="homepage-featured-stock">{% if product.display_variant.available_stock %}In stock{% else %}Out of stock{% endif %}</p>
   {% include 'catalog/home02/dynamic/card-actions.html' %}
 </div>

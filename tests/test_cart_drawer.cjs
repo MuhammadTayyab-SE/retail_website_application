@@ -58,7 +58,9 @@ function setup(storage) {
   const initialization = source.slice(0, source.indexOf('  const heroSlider ='));
   const addItems = source.slice(source.indexOf("  document.addEventListener('snapshot:add-items'"), source.indexOf('  function showDialog('));
   const addCard = source.slice(source.indexOf('    if (/add_to_cart|add-to-cart/'), source.indexOf('    if (product && /wishlist/'));
-  const runtime = { document, status() {}, sessionStorage: storage };
+  const notices = [];
+  const runtime = { document, status(text) { notices.push(text); }, sessionStorage: storage };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../catalog/static/catalog/cart_quantity.js'), 'utf8'), runtime);
   vm.runInNewContext(`${initialization}\n${addItems}
     globalThis.addCard = (product, control) => {
       const classes = 'rtsb-add-to-cart-btn', href = '#';
@@ -67,7 +69,7 @@ function setup(storage) {
       ${addCard}
     };
   })();`, runtime);
-  return { document, floating, drawer, empty, items, clear, close, amounts, counters, shopping, addCard: runtime.addCard };
+  return { document, floating, drawer, empty, items, clear, close, amounts, counters, shopping, notices, addCard: runtime.addCard };
 }
 
 test('floating div opens empty drawer and close restores scrolling and focus', () => {
@@ -225,8 +227,9 @@ test('server price metadata takes precedence over stale visible card prices', ()
 });
 
 function tabStorage(initial = null) {
-  let value = initial;
-  return { getItem() { return value; }, setItem(key, next) { value = next; } };
+  const values = new Map([['retail-preview-basket-v2', initial]]);
+  return { getItem(key) { return values.get(key); }, setItem(key, next) { values.set(key, next); },
+    removeItem(key) { values.delete(key); } };
 }
 
 test('shared preview form handler does not intercept real checkout submission', () => {
@@ -307,8 +310,8 @@ test('product-page Add to Cart sends complete details and stable standard/varian
   const source = fs.readFileSync(path.join(__dirname, '../catalog/static/catalog/product/product.js'), 'utf8');
   const handler = source.slice(source.indexOf("  document.querySelector('#product-add').addEventListener"), source.indexOf('  viewOption(data.selected);'));
   const runtime = {
-    data: { product: '11', name: 'Milk', stock: 3, photos: [{ variant: '', src: '/products/photos/34/' }] },
-    selection: () => [{ option: { id: '', price: '195.00', regular_price: '390.00', description: 'Full cream' }, input: { value: '1' } }],
+    data: { product: '11', name: 'Milk', stock: 3, photos: [{ variant: '4', src: '/products/photos/34/' }] },
+    selection: () => [{ option: { id: '4', stock: '3', unit: 'each', price: '195.00', regular_price: '390.00', description: 'Full cream' }, input: { value: '1' } }],
     updateTotal() {}, CustomEvent: class { constructor(type, payload) { this.type = type; this.detail = payload.detail; } },
     document: { querySelector: () => button, dispatchEvent: event => ui.document.listeners[event.type](event) },
   };
@@ -316,10 +319,10 @@ test('product-page Add to Cart sends complete details and stable standard/varian
   add();
   const nextPage = setup(storage);
   nextPage.floating.click();
-  assert.equal(nextPage.items.children[0].dataset.cartId, 'live-11');
+  assert.equal(nextPage.items.children[0].dataset.cartId, 'live-11:4');
   assert.equal(nextPage.amounts[0].textContent, 'PKR 195.00');
   assert.equal(nextPage.items.children[0].children[0].src, '/products/photos/34/');
-  runtime.selection = () => [{ option: { id: '7', label: 'Large', price: '500.00', regular_price: '500.00' }, input: { value: '1' } }];
+  runtime.selection = () => [{ option: { id: '7', stock: '3', unit: 'each', label: 'Large', price: '500.00', regular_price: '500.00' }, input: { value: '1' } }];
   add();
   const variants = setup(storage);
   assert.equal(variants.items.children.length, 2);
@@ -341,4 +344,32 @@ test('checkout summary edits change the same basket and persist through navigati
   next.document.listeners['snapshot:edit-cart']({ detail: { action: 'remove', id: 'live-11' } });
   assert.equal(next.empty.hidden, false);
   assert.equal(setup(storage).counters[0].textContent, 0);
+});
+
+test('weight increments stay exact and subtotal rounds once per line', () => {
+  const ui = setup(tabStorage());
+  ui.document.listeners['snapshot:add-items']({ detail: [
+    { id: 'live-11:3', name: 'Loose rice', unit: 'kg', price: 1005, stock: '0.3', quantity: '0.1' },
+  ] });
+  ui.floating.click();
+  let row = ui.items.children[0];
+  assert.equal(row.querySelector('.homepage-cart-item-quantity').textContent, '0.1 kg');
+  assert.equal(ui.amounts[0].textContent, 'PKR 1.01');
+  for (let n = 0; n < 2; n++) {
+    ui.items.listeners.click({ target: row.querySelector('[data-cart-action="increase"]') });
+    row = ui.items.children[0];
+  }
+  assert.equal(row.querySelector('.homepage-cart-item-quantity').textContent, '0.3 kg');
+  assert.equal(row.querySelector('[data-cart-action="increase"]').disabled, true);
+  assert.equal(ui.amounts[0].textContent, 'PKR 3.02');
+});
+
+test('outdated session basket is cleared with a recovery message', () => {
+  const storage = tabStorage();
+  storage.setItem('retail-preview-basket-v1', '[["live-11",{"name":"Milk","quantity":2}]]');
+  const ui = setup(storage);
+  ui.floating.click();
+  assert.equal(ui.empty.hidden, false);
+  assert.equal(storage.getItem('retail-preview-basket-v1'), undefined);
+  assert.match(ui.notices[0], /Add your items again from Shop/);
 });

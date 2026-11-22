@@ -41,7 +41,10 @@ class LabelForm(forms.Form):
         required=False,
         max_length=100,
         label="Tracking / waybill number",
-        help_text="Use your courier's number, or leave blank for the order reference. Long numbers may need A4 for barcode scanning.",
+        help_text=(
+            "Use your courier's number, or leave blank for the order reference. "
+            "Long numbers may need A4 for barcode scanning."
+        ),
     )
     hub_code = forms.CharField(required=False, max_length=20, label="Destination hub")
     weight_kg = forms.DecimalField(
@@ -391,7 +394,7 @@ def label_pdf(order, settings):
         )
 
     def contents_table(panel_width):
-        heading = f"PACKAGE CONTENTS / {data['receipt']['quantity']} items"
+        heading = f"PACKAGE CONTENTS / {data['receipt']['quantity_summary']}"
         if settings["contents"] == "hidden":
             return [
                 panel([[paragraph("CONTENTS OMITTED / " + order.number, small)]], [panel_width])
@@ -414,11 +417,11 @@ def label_pdf(order, settings):
             rows[0].append(paragraph("LINE TOTAL", white))
         for item in data["receipt"]["items"]:
             name = item.name + ("\nSKU: " + item.sku if settings["show_skus"] and item.sku else "")
-            row = [paragraph(name), paragraph(item.quantity, center)]
+            row = [paragraph(name), paragraph(item.quantity_label, center)]
             if settings["show_prices"]:
                 row.append(paragraph(f"PKR {item.line_total:.2f}", right))
             rows.append(row)
-        columns = [panel_width - 94, 28, 66] if settings["show_prices"] else [panel_width - 30, 30]
+        columns = [panel_width - 106, 40, 66] if settings["show_prices"] else [panel_width - 42, 42]
         table = panel(
             rows,
             columns,
@@ -486,7 +489,7 @@ def label_pdf(order, settings):
                                 "PACKER CHECK: [ ] Items verified   [ ] Security seal applied",
                                 small,
                             ),
-                            paragraph(f"Total units: {data['receipt']['quantity']}", right),
+                            paragraph(f"Total: {data['receipt']['quantity_summary']}", right),
                         ]
                     ],
                     [width * 0.75, width * 0.25],

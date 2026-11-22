@@ -3,6 +3,7 @@ import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,9 +15,11 @@ from django.db import close_old_connections, connection
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from pypdf import PdfReader
 
 from catalog.inventory import record_stock_movement
 from catalog.models import Category, Product, ProductVariant, StockMovement
+from checkout.labels import LabelForm, label_pdf
 from checkout.models import DeliveryPolicy, Order, OrderItem
 from checkout.services import (
     CheckoutError,
@@ -116,6 +119,89 @@ class CheckoutTests(TestCase):
         self.assertEqual(data["free_delivery_remaining"], "850.00")
         self.assertEqual(data["items"][0]["regular_price"], "100.00")
 
+    def test_weight_quote_placement_and_receipt_preserve_exact_quantities(self):
+        loose = create_product(
+            name="Loose apples",
+            category=self.product.category,
+            unit="kg",
+            regular_price="10.05",
+            stock="2.1",
+        )
+        variant = loose.default_variant
+        line_id = f"live-{loose.pk}:{variant.pk}"
+        for quantity, line_total in [("0.1", "1.01"), ("0.3", "3.02"), ("1.2", "12.06")]:
+            with self.subTest(quantity=quantity):
+                response = self.quote([{"id": line_id, "quantity": quantity}])
+                self.assertEqual(response.status_code, 200)
+                quoted = response.json()["items"][0]
+                self.assertEqual(quoted["quantity"], quantity)
+                self.assertEqual(quoted["stock"], "2.1")
+                self.assertEqual(quoted["line_total"], line_total)
+                self.assertEqual(quoted["unit"], "kg")
+
+        self.items = [{"id": line_id, "quantity": "1.2"}]
+        payload = self.payload()
+        first = self.place(payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(self.place(payload).json(), first.json())
+        order = Order.objects.get()
+        line = order.items.get()
+        self.assertEqual(line.quantity, Decimal("1.2"))
+        self.assertEqual(line.inventory_unit, "kg")
+        self.assertEqual(line.line_total, Decimal("12.06"))
+        variant.refresh_from_db()
+        self.assertEqual(variant.available_stock, Decimal("0.9"))
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
+        self.assertContains(self.client.get(first.json()["confirmation_url"]), "1.2 kg")
+        receipt = self.client.get(reverse("checkout-receipt", args=[order.public_id]))
+        reader = PdfReader(BytesIO(b"".join(receipt.streaming_content)))
+        self.assertIn("1.2 kg", "".join(page.extract_text() for page in reader.pages))
+        options = {**LabelForm(order=order).initial, "format": "a4", "contents": "full"}
+        label = label_pdf(order, options)
+        self.assertIn("1.2 kg", "".join(page.extract_text() for page in PdfReader(label).pages))
+
+    def test_rejects_fractional_pieces_after_duplicate_line_aggregation(self):
+        line_id = self.items[0]["id"]
+        response = self.quote(
+            [
+                {"id": line_id, "quantity": "0.2"},
+                {"id": line_id, "quantity": "0.8"},
+            ]
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("whole number", response.json()["error"])
+        stale = self.quote([{"id": f"live-{self.product.pk}", "quantity": "1"}])
+        self.assertEqual(stale.status_code, 400)
+        self.assertIn("outdated", stale.json()["error"])
+
+    def test_checkout_rejects_amounts_beyond_saved_line_and_order_capacity(self):
+        expensive = create_product(
+            name="High-value item",
+            category=self.product.category,
+            regular_price="9000000000",
+            stock=20000,
+        )
+        line_id = f"live-{expensive.pk}:{expensive.default_variant.pk}"
+        response = self.quote([{"id": line_id, "quantity": "20000"}])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("item total is too large", response.json()["error"])
+
+        other = create_product(
+            name="Second high-value item",
+            category=self.product.category,
+            regular_price="8000000000",
+            stock=10000,
+        )
+        response = self.quote(
+            [
+                {"id": line_id, "quantity": "10000"},
+                {"id": f"live-{other.pk}:{other.default_variant.pk}", "quantity": "10000"},
+            ]
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("order total is too large", response.json()["error"])
+        self.assertFalse(Order.objects.exists())
+
     def test_delivery_threshold_is_inclusive_and_dynamic(self):
         self.policy.free_delivery_threshold = Decimal("150.00")
         self.policy.save()
@@ -202,7 +288,7 @@ class CheckoutTests(TestCase):
         self.assertEqual(self.client.get(response.json()["confirmation_url"]).status_code, 404)
 
     def test_invalid_cart_quantities_hidden_products_and_tampered_quotes_fail(self):
-        for quantity in (0, -1, True, 1.5, "2", 2147483648):
+        for quantity in (0, -1, True, 1.5, "2.1", "NaN", "Infinity", "1e2", "0.05", 2147483648):
             with self.subTest(quantity=quantity):
                 self.assertEqual(
                     self.quote(
@@ -263,7 +349,7 @@ class CheckoutTests(TestCase):
             {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}
         ]
         stock = self.quote(combined).json()["items"]
-        self.assertEqual([item["stock"] for item in stock], [2, 5])
+        self.assertEqual([item["stock"] for item in stock], ["2", "5"])
         items.append(
             {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 5}
         )

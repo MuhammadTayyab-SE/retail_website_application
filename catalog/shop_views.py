@@ -60,9 +60,9 @@ def shop(request):
         if values["stock"]:
             products = products.with_selling_stock()
             if values["stock"] == "in":
-                products = products.filter(selling_stock__gte=1)
+                products = products.filter(selling_stock__gt=0)
             else:
-                products = products.filter(selling_stock__lt=1)
+                products = products.filter(selling_stock=0)
     ordering = {
         "latest": [F("created_at").desc(nulls_last=True), "-pk"],
         "price": ["selling_price", "pk"],

@@ -13,6 +13,10 @@ VARIANTS_WITH_STOCK = Prefetch(
 )
 
 
+def quantity_text(value):
+    return format(Decimal(value).normalize(), "f")
+
+
 def stock_quantity(value, unit):
     if type(value) not in (Decimal, int, str):
         raise ValidationError("Enter a valid stock quantity.")

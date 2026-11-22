@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const quantities = globalThis.retailQuantity;
   const data = JSON.parse(document.querySelector('#product-data').textContent);
   const main = document.querySelector('#product-image');
   const thumbnails = document.querySelector('#product-thumbnails');
@@ -43,8 +44,8 @@
     document.querySelector('#product-description').textContent = option.description || 'No description available.';
     document.querySelector('#product-sku').textContent = option.sku || '—';
     document.querySelector('#product-unit').textContent = option.unit;
-    document.querySelector('#product-stock-label').textContent = option.stock ? 'In stock' : 'Out of stock';
-    document.querySelector('.product-availability').classList.toggle('unavailable', !option.stock);
+    document.querySelector('#product-stock-label').textContent = option.in_stock ? 'In stock' : 'Out of stock';
+    document.querySelector('.product-availability').classList.toggle('unavailable', !option.in_stock);
     document.querySelectorAll('[data-variant]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.variant === option.id));
     });
@@ -70,7 +71,7 @@
   }
 
   function selection() {
-    if (!data.options.some(option => option.stock)) return [];
+    if (!data.options.some(option => option.in_stock)) return [];
     const rows = [...document.querySelectorAll('[data-variant-row]')];
     if (!rows.length) return [{ option: data.options[0], input: document.querySelector('#product-quantity') }];
     return rows.filter(row => {
@@ -84,14 +85,21 @@
 
   function updateTotal() {
     const items = selection();
-    const anyStock = data.options.some(option => option.stock);
+    const anyStock = data.options.some(option => option.in_stock);
     const valid = items.length && items.every(item => (
-      item.option.stock && Number(item.input.value) <= item.option.stock && item.input.checkValidity()
+      item.option.in_stock && item.input.checkValidity()
+      && quantities.ticks(item.input.value, item.option.unit) > 0
+      && quantities.ticks(item.input.value, item.option.unit) <= quantities.limit(item.option.stock, item.option.unit)
     ));
-    const count = items.reduce((sum, item) => sum + Number(item.input.value), 0);
-    const total = items.reduce((sum, item) => sum + Number(item.option.price) * Number(item.input.value), 0);
+    const lines = items.map(item => quantities.lineCents(
+      Math.round(Number(item.option.price) * 100), item.input.value, item.option.unit
+    ));
+    const total = lines.reduce((sum, line) => sum + (line ?? 0), 0);
     const output = document.querySelector('#product-selection-total');
-    output.textContent = !anyStock ? '' : !items.length ? 'Select an option' : !valid ? 'Enter a valid quantity' : `${count} item${count === 1 ? '' : 's'} · ${money(total)}`;
+    output.textContent = !anyStock ? '' : !items.length ? 'Select an option'
+      : !valid ? 'Enter a valid quantity'
+        : lines.includes(null) || !Number.isSafeInteger(total) ? 'Total available at checkout'
+          : money(total / 100);
     document.querySelector('#product-add').disabled = !valid;
   }
   document.querySelectorAll('[data-variant]').forEach(button => {
@@ -121,9 +129,10 @@
     updateTotal();
     if (document.querySelector('#product-add').disabled) return;
     document.dispatchEvent(new CustomEvent('snapshot:add-items', { detail: selection().map(item => ({
-      id: `live-${data.product}${item.option.id ? `:${item.option.id}` : ''}`,
+      id: `live-${data.product}:${item.option.id}`,
       name: `${data.name}${item.option.id ? ` — ${item.option.label}` : ''}`,
       quantity: Number(item.input.value),
+      unit: item.option.unit,
       description: item.option.description,
       image: data.photos.find(photo => photo.variant === item.option.id)?.src || '',
       price: Math.round(Number(item.option.regular_price) * 100),
