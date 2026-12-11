@@ -1,5 +1,13 @@
 # Project backlog
 
+## Similar Products phase 1
+
+- [SIM-01 / #71](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/71) — In Development. Select recommendations and expose a read-only product detail endpoint. Depends on the variant inventory and visibility implementation in local development.
+- [SIM-02 / #72](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/72) — Backlog. Load recommendations below product details and reuse the Shop cards. Depends on SIM-01.
+- [SIM-03 / #73](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/73) — Backlog. Independently verify selection, browser behavior and product detail regressions. Depends on SIM-01 and SIM-02.
+
+See [the Similar Products tickets](tickets/SIM-01-03.md) for acceptance criteria and release dependencies.
+
 ## Catalog/inventory MVP strategy - 2026-11-04
 
 Reviewed baseline: development **88c7536**, with planning PR #65 and completed
