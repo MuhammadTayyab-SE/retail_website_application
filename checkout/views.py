@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from catalog.inventory import quantity_text
 from catalog.views import storefront_categories
 from checkout.forms import CheckoutForm
 from checkout.models import DeliveryPolicy, Order
@@ -86,14 +87,14 @@ def checkout_quote(request):
         {
             "items": [
                 {
-                    "id": f"live-{line['product'].pk}"
-                    + (f":{line['variant'].pk}" if line["variant"] else ""),
-                    "stock": line["stock"],
+                    "id": f"live-{line['product'].pk}:{line['variant'].pk}",
+                    "stock": quantity_text(line["stock"]),
+                    "quantity": quantity_text(line["quantity"]),
+                    "unit": line["inventory_unit"],
                     **{
                         key: line[key]
                         for key in (
                             "name",
-                            "quantity",
                             "regular_price",
                             "unit_price",
                             "line_total",

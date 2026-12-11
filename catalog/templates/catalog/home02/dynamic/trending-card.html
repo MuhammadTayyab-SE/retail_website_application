@@ -1,4 +1,4 @@
-<div class="rtsb-col-grid rtsb-product product type-product {% if product.is_on_sale %}sale{% endif %}" data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}">
+<div class="rtsb-col-grid rtsb-product product type-product {% if product.display_variant.is_on_sale %}sale{% endif %}" data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}">
   <div class="rtsb-item-default rtsb-grid-item box-hover-shadow homepage-trending-card">
     <div class="rtsb-product-img"><figure>
     <a href="{% url 'product-detail' product.pk %}" class="rtsb-img-link homepage-trending-card-image" data-product-page aria-label="View {{ product.name }}">
@@ -18,7 +18,7 @@
       </div>
     </div>
     <h3 class="product-title"><a href="{% url 'product-detail' product.pk %}" data-product-page title="{{ product.name }}">{{ product.name }}</a></h3>
-    <p class="homepage-stock">{% if product.quantity %}In stock{% else %}Out of stock{% endif %}</p>
+    <p class="homepage-stock">{% if product.display_variant.available_stock %}In stock{% else %}Out of stock{% endif %}</p>
     {% include 'catalog/home02/dynamic/card-actions.html' %}
     </div>
   </div>

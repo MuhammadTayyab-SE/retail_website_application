@@ -8,8 +8,9 @@
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=58">
   <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=2">
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=49"></script>
-  <script defer src="{% static 'catalog/product/product.js' %}?v=2"></script>
+  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=1"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=50"></script>
+  <script defer src="{% static 'catalog/product/product.js' %}?v=3"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main id="content" class="product-page">
@@ -27,19 +28,19 @@
     <section class="product-summary" aria-labelledby="product-name">
       <a class="product-category" href="{% url 'shop' %}?category={{ product.category_id }}" data-live-shop>{{ product.category.name }}</a>
       <h1 id="product-name">{{ product.name }}</h1>
-      <p class="product-availability {% if not product.quantity %}unavailable{% endif %}">{% if product.quantity %}In stock{% else %}Out of stock{% endif %} · Sold per <span id="product-unit">{{ selected_option.unit }}</span></p>
-      <div class="product-price-group" aria-live="polite"><strong id="product-price">PKR {{ selected_option.price }}</strong><del id="product-regular-price" {% if not product.is_on_sale %}hidden{% endif %}>PKR {{ selected_option.regular_price }}</del>{% if product.is_on_sale %}<span class="product-discount">-{{ product.discount_percentage }}%</span>{% endif %}</div>
+      <p class="product-availability {% if not selected_option.in_stock %}unavailable{% endif %}"><span id="product-stock-label">{% if selected_option.in_stock %}In stock{% else %}Out of stock{% endif %}</span> · Sold per <span id="product-unit">{{ selected_option.unit }}</span></p>
+      <div class="product-price-group" aria-live="polite"><strong id="product-price">PKR {{ selected_option.price }}</strong><del id="product-regular-price" {% if not selected_option.is_on_sale %}hidden{% endif %}>PKR {{ selected_option.regular_price }}</del><span id="product-discount" class="product-discount" {% if not selected_option.is_on_sale %}hidden{% endif %}>-{{ selected_option.discount }}%</span></div>
       <p id="product-description" class="product-description">{{ selected_option.description|default:'No description available.' }}</p>
       {% if has_variants %}
       <fieldset class="product-variants"><legend>Choose your options</legend><p>View an option to explore its photos and details. Select one or more to add to your basket.</p>
         {% for option in options %}<div class="product-variant-row" data-variant-row="{{ option.id }}">
-          <input type="checkbox" id="variant-{{ option.id }}" value="{{ option.id }}" class="product-variant-check" {% if option.id == selected_option.id %}checked{% endif %} {% if not product.quantity %}disabled{% endif %} aria-label="Include {{ option.label }}">
+          <input type="checkbox" id="variant-{{ option.id }}" value="{{ option.id }}" class="product-variant-check" {% if option.id == selected_option.id %}checked{% endif %} {% if not option.in_stock %}disabled{% endif %} aria-label="Include {{ option.label }}">
           <button type="button" class="product-variant-view" data-variant="{{ option.id }}" aria-pressed="{% if option.id == selected_option.id %}true{% else %}false{% endif %}"><span>{{ option.label }}</span><small>PKR {{ option.price }}</small></button>
-          <input type="number" min="1" max="{{ product.quantity|default:1 }}" value="1" class="product-variant-quantity" aria-label="Quantity for {{ option.label }}" {% if not product.quantity %}disabled{% endif %}>
+          <input type="number" min="{{ option.step }}" step="{{ option.step }}" max="{{ option.stock }}" value="{{ option.step }}" class="product-variant-quantity" aria-label="Quantity for {{ option.label }}" {% if not option.in_stock %}disabled{% endif %}>
         </div>{% endfor %}
       </fieldset>
-      {% else %}<label class="product-single-quantity">Quantity <input id="product-quantity" type="number" value="1" min="1" max="{{ product.quantity|default:1 }}" {% if not product.quantity %}disabled{% endif %}></label>{% endif %}
-      <div class="product-purchase"><button type="button" id="product-add" {% if not product.quantity %}disabled{% endif %}><i class="icon-zilly-cart" aria-hidden="true"></i> {% if product.quantity %}Add to Cart{% else %}Out of stock{% endif %}</button><span id="product-selection-total" aria-live="polite"></span></div>
+      {% else %}<label class="product-single-quantity">Quantity <input id="product-quantity" type="number" value="{{ selected_option.step }}" min="{{ selected_option.step }}" step="{{ selected_option.step }}" max="{{ selected_option.stock }}" {% if not selected_option.in_stock %}disabled{% endif %}></label>{% endif %}
+      <div class="product-purchase"><button type="button" id="product-add" {% if not selected_option.in_stock %}disabled{% endif %}><i class="icon-zilly-cart" aria-hidden="true"></i> <span id="product-add-label">{% if selected_option.in_stock or has_available_variants %}Add to Cart{% else %}Out of stock{% endif %}</span></button><span id="product-selection-total" aria-live="polite"></span></div>
       <p class="product-basket-note">Basket preview · Checkout is not available yet.</p>
       <dl class="product-meta"><div><dt>SKU:</dt><dd id="product-sku">{{ selected_option.sku|default:'—' }}</dd></div><div><dt>Category:</dt><dd>{{ product.category.name }}</dd></div></dl>
       <a href="{% url 'shop' %}" class="product-back" data-live-shop>← Continue shopping</a>

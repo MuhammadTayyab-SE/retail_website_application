@@ -1,0 +1,13 @@
+<div class="product-editor-gallery" data-product-gallery-root>
+  {% if editable %}
+  <div class="product-photo-uploader"><div><label class="product-photo-picker" for="{{ gallery.prefix }}-picker">Choose photos</label><input id="{{ gallery.prefix }}-picker" data-product-gallery-picker type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp" multiple></div></div>
+  {% endif %}
+  <p class="product-photo-empty" data-product-gallery-empty>{% if gallery.errors or gallery.non_form_errors %}Review the photo errors and select any new files again.{% else %}No photos added yet.{% endif %}</p>
+  <div class="inline-group" id="{{ gallery.prefix }}-group" data-product-gallery-group>
+    {% if editable %}{{ gallery.management_form }}{{ gallery.non_form_errors }}{% endif %}
+    <fieldset>
+      {% for photo_form in gallery %}{% include "catalog/product_editor_photo_fields.html" %}{% endfor %}
+      {% if editable %}<template data-photo-template>{% include "catalog/product_editor_photo_fields.html" with photo_form=gallery.empty_form %}</template>{% endif %}
+    </fieldset>
+  </div>
+</div>

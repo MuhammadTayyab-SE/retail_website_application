@@ -157,10 +157,16 @@ class AuditEvent(models.Model):
                 "logout": "Signed out",
             }.get(self.action, self.action_label)
         sale = self.details.get("changes", {}).get("Active On Sale", {})
-        if self.module == "catalog.product" and sale.get("after") == "Yes":
-            return "Started sale for Product"
-        if self.module == "catalog.product" and sale.get("after") == "No":
-            return "Ended sale for Product"
+        if (
+            self.module in {"catalog.product", "catalog.productvariant"}
+            and sale.get("after") == "Yes"
+        ):
+            return f"Started sale for {self.target_type}"
+        if (
+            self.module in {"catalog.product", "catalog.productvariant"}
+            and sale.get("after") == "No"
+        ):
+            return f"Ended sale for {self.target_type}"
         active = self.details.get("changes", {}).get("Is Active", {})
         if self.action == "update" and active.get("after") == "Yes":
             return f"Activated {self.target_type}"

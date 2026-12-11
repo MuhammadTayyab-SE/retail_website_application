@@ -5,12 +5,14 @@ from collections import Counter
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import F
 from django.urls import reverse
-from django.utils import timezone
 
-from catalog.models import Product, ProductVariant
+from catalog.inventory import quantity_text, record_stock_movement
+from catalog.models import Product, ProductVariant, StockMovement
 from checkout.models import DeliveryPolicy, Order, OrderItem
+
+MAX_CART_QUANTITY = Decimal("2147483647")
+MAX_ORDER_TOTAL = Decimal("99999999999999.99")
 
 
 class CheckoutError(ValueError):
@@ -21,24 +23,38 @@ def cart_quantities(items):
     if not isinstance(items, list) or not 1 <= len(items) <= 100:
         raise CheckoutError("Your cart is empty or too large. Please review it before checkout.")
     quantities = Counter()
+    fractional = set()
     for item in items:
         if not isinstance(item, dict):
             raise CheckoutError("The cart contains an invalid item.")
-        match = re.fullmatch(
-            r"live-([1-9][0-9]{0,17})(?::([1-9][0-9]{0,17}))?", str(item.get("id", ""))
-        )
-        quantity = item.get("quantity")
-        if not match or type(quantity) is not int or not 1 <= quantity <= 2147483647:
-            raise CheckoutError("The cart contains an invalid product or quantity.")
-        key = (int(match[1]), int(match[2]) if match[2] else None)
+        match = re.fullmatch(r"live-([1-9][0-9]{0,17}):([1-9][0-9]{0,17})", str(item.get("id", "")))
+        raw_quantity = item.get("quantity")
+        if not match:
+            raise CheckoutError(
+                "An item in your cart is outdated. Remove it and add it again from Shop."
+            )
+        if type(raw_quantity) not in (int, str) or not re.fullmatch(
+            r"[0-9]{1,10}(?:\.[0-9])?", str(raw_quantity)
+        ):
+            raise CheckoutError("Enter a positive quantity in tenths of a kg or whole units.")
+        quantity = Decimal(raw_quantity)
+        if quantity <= 0:
+            raise CheckoutError("Enter a positive quantity.")
+        key = (int(match[1]), int(match[2]))
+        if quantity != quantity.to_integral_value():
+            fractional.add(key)
         quantities[key] += quantity
-        if quantities[key] > 2147483647:
+        if quantities[key] > MAX_CART_QUANTITY:
             raise CheckoutError("The requested quantity is too large.")
-    return quantities
+    return quantities, fractional
+
+
+def rounded_money(amount):
+    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def priced_items(items, *, lock=False):
-    quantities = cart_quantities(items)
+    quantities, fractional = cart_quantities(items)
     product_ids = sorted({key[0] for key in quantities})
     if lock:
         list(
@@ -52,12 +68,12 @@ def priced_items(items, *, lock=False):
     variants_query = (
         ProductVariant.objects.filter(pk__in=variant_ids, is_active=True)
         .order_by("pk")
+        .select_related("inventory_balance")
         .prefetch_related("photos")
     )
     if lock:
-        variants_query = variants_query.select_for_update()
+        variants_query = variants_query.select_for_update(of=("self",))
     variants = {v.pk: v for v in variants_query}
-    stock_quantities = Counter()
     lines = []
     for (product_id, variant_id), quantity in quantities.items():
         product = products.get(product_id)
@@ -66,30 +82,41 @@ def priced_items(items, *, lock=False):
         variant = variants.get(variant_id)
         if not variant or variant.product_id != product_id:
             raise CheckoutError(f"An option for {product.name} is no longer available.")
-        stock_quantities[product_id] += quantity
-        if stock_quantities[product_id] > product.quantity:
-            raise CheckoutError(f"Only {product.quantity} units of {product.name} are available.")
+        if (
+            variant.inventory_unit == ProductVariant.Unit.EACH
+            and (product_id, variant_id) in fractional
+        ):
+            raise CheckoutError(
+                f"Enter a whole number of units for {product.name} ({variant.label})."
+            )
+        stock = variant.available_stock
+        if quantity > stock:
+            raise CheckoutError(
+                f"Only {quantity_text(stock)} {variant.inventory_unit} of "
+                f"{product.name} ({variant.label}) are available."
+            )
         variant.product = product
-        price = variant.sale_price
-        regular = variant.price if variant.price is not None else product.price
+        price = variant.selling_price
+        regular = variant.regular_price
+        line_total = rounded_money(price * quantity)
+        if line_total > MAX_ORDER_TOTAL:
+            raise CheckoutError("An item total is too large. Please reduce the quantity.")
         photo = variant.primary_photo
         lines.append(
             {
                 "product": product,
                 "variant": variant,
                 "quantity": quantity,
+                "inventory_unit": variant.inventory_unit,
                 "name": product.name if variant.is_default else f"{product.name} ({variant.label})",
                 "sku": variant.sku,
                 "description": (variant.description or product.description),
                 "regular_price": regular,
                 "unit_price": price,
-                "line_total": price * quantity,
+                "stock": stock,
+                "line_total": line_total,
                 "image": reverse("public-product-photo", args=[photo.pk]) if photo else "",
             }
-        )
-    for line in lines:
-        line["stock"] = (
-            line["product"].quantity - stock_quantities[line["product"].pk] + line["quantity"]
         )
     return lines
 
@@ -136,7 +163,7 @@ def policy_totals(lines, policy, city="", delivery_method="delivery", *, enforce
         else policy.delivery_fee
     )
     tax = (subtotal * policy.tax_rate / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    if subtotal + delivery + tax >= Decimal("100000000000000"):
+    if subtotal + delivery + tax > MAX_ORDER_TOTAL:
         raise CheckoutError("The order total is too large. Please reduce the quantities.")
     return {
         "can_place_order": not bool(eligibility_error),
@@ -167,7 +194,7 @@ def quote_snapshot(lines, totals):
                 [
                     line["product"].pk,
                     line["variant"].pk if line["variant"] else 0,
-                    line["quantity"],
+                    quantity_text(line["quantity"]),
                     str(line["regular_price"]),
                     str(line["unit_price"]),
                 ]
@@ -182,12 +209,18 @@ def quote_snapshot(lines, totals):
 
 @transaction.atomic
 def place_order(items, details, user, browser_owner, accepted_quote):
+    quantities, fractional = cart_quantities(items)
     fingerprint = hashlib.sha256(
         json.dumps(
             {
                 "items": sorted(
-                    [product_id, variant_id or 0, quantity]
-                    for (product_id, variant_id), quantity in cart_quantities(items).items()
+                    [
+                        product_id,
+                        variant_id,
+                        quantity_text(quantity),
+                        (product_id, variant_id) in fractional,
+                    ]
+                    for (product_id, variant_id), quantity in quantities.items()
                 ),
                 "details": {
                     key: value for key, value in details.items() if key != "idempotency_key"
@@ -260,12 +293,15 @@ def place_order(items, details, user, browser_owner, accepted_quote):
     order.save(
         update_fields=["subtotal", "delivery_fee", "tax", "total", "policy_snapshot", "status"]
     )
-    stock_quantities = Counter()
-    for line in lines:
-        stock_quantities[line["product"].pk] += line["quantity"]
-    for product_id, quantity in stock_quantities.items():
-        Product.objects.filter(pk=product_id).update(
-            quantity=F("quantity") - quantity, updated_at=timezone.now()
+    for line in sorted(lines, key=lambda line: line["variant"].pk):
+        variant = line["variant"]
+        record_stock_movement(
+            variant,
+            kind=StockMovement.Kind.ORDER,
+            amount=-line["quantity"],
+            operation_key=f"order:{order.public_id}:{variant.pk}",
+            reason=f"Order {order.public_id}",
+            actor=user if user.is_authenticated else None,
         )
     OrderItem.objects.bulk_create(
         [
@@ -280,6 +316,7 @@ def place_order(items, details, user, browser_owner, accepted_quote):
                         "sku",
                         "description",
                         "quantity",
+                        "inventory_unit",
                         "regular_price",
                         "unit_price",
                         "line_total",

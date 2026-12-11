@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from catalog.models import Category, Product
-from tests.catalog_fixtures import create_product, new_product
+from tests.catalog_fixtures import create_product
 
 
 class Home02QARegressionTests(SimpleTestCase):
@@ -26,17 +26,20 @@ class Home02QARegressionTests(SimpleTestCase):
                 html = render_to_string(template, context)
                 self.assertEqual(html.count('id="rtsb-cart-float-menu"'), 1)
                 self.assertEqual(html.count('id="homepage-cart-drawer"'), 1)
-                self.assertIn("snapshot.js?v=49", html)
+                self.assertIn("snapshot.js?v=50", html)
 
     def test_cart_metadata_uses_existing_discount_and_unlocalized_prices(self):
-        product = new_product(
-            name="Milk & cream",
-            description="<b>Full cream</b>",
-            price=Decimal("390.00"),
-            is_on_sale=True,
-            discount_percentage=50,
-            quantity=3,
-        )
+        product = {
+            "name": "Milk & cream",
+            "description": "<b>Full cream</b>",
+            "display_variant": {
+                "regular_price": Decimal("390.00"),
+                "is_on_sale": True,
+                "selling_price": Decimal("195.00"),
+                "available_stock": 3,
+                "inventory_unit": "each",
+            },
+        }
         with translation.override("de"):
             html = render_to_string(
                 "catalog/home02/dynamic/card-actions.html", {"product": product}
@@ -91,7 +94,7 @@ class DiscountTicketTemplateTests(SimpleTestCase):
     def test_database_discount_renders_without_an_explicit_discount(self):
         html = render_to_string(
             "catalog/home02/dynamic/discount-ticket.html",
-            {"product": {"discount_percentage": 50}},
+            {"product": {"display_variant": {"discount_percentage": 50}}},
         )
         self.assertIn("-50%", html)
 
@@ -127,17 +130,17 @@ class Home02DatabaseTests(TestCase):
             name="Live sale apple",
             category=self.category,
             unit="each",
-            price=Decimal("10.01"),
+            regular_price=Decimal("10.01"),
             is_on_sale=True,
-            discount_percentage=50,
-            quantity=0,
+            sale_price="5.01",
+            stock=0,
         )
         create_product(name="Live regular pear", category=self.category, unit="each")
         response = self.client.get(reverse("home"))
         self.assertEqual(response.context["homepage_sale_products"], [sale])
         self.assertContains(response, "PKR 5.01")
         self.assertContains(response, "PKR 10.01")
-        self.assertContains(response, "-50%")
+        self.assertContains(response, "-49.95%")
         self.assertNotContains(response, 'aria-label="Add Live sale apple to preview basket"')
 
     def test_trending_uses_newest_products_and_collections_are_bounded(self):
@@ -161,7 +164,8 @@ class Home02DatabaseTests(TestCase):
             category=self.category,
             unit="each",
             is_on_sale=True,
-            discount_percentage=25,
+            regular_price="100.00",
+            sale_price="75.00",
         )
         for i in range(8):
             create_product(name=f"Regular {i}", category=self.category, unit="each")
@@ -237,7 +241,10 @@ class Home02DatabaseTests(TestCase):
     def test_best_selling_uses_five_visible_live_products_and_respects_search(self):
         products = [
             create_product(
-                name=f"Best candidate {i}", category=self.category, unit="each", price=100 + i
+                name=f"Best candidate {i}",
+                category=self.category,
+                unit="each",
+                regular_price=100 + i,
             )
             for i in range(7)
         ]

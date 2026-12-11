@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
+from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import Category, Product, ProductPhoto
 from config.admin import site
 
@@ -16,7 +17,11 @@ def home02(request):
     categories = storefront_categories()
     category_ids = {entry["category"].pk for entry in categories}
     top_categories = [entry for entry in categories if entry["category"].parent_id is None]
-    parent_category_ids = set(Category.objects.parents().values_list("pk", flat=True))
+    parent_category_ids = {
+        entry["category"].pk
+        for entry in categories
+        if entry["category"].is_parent_category or entry["category"].is_used_as_parent
+    }
     product_categories = [
         entry for entry in categories if entry["category"].pk not in parent_category_ids
     ]
@@ -26,9 +31,7 @@ def home02(request):
         root_categories[category.pk] = (
             root_categories[category.parent_id] if category.parent_id else category
         )
-    catalog_products = (
-        Product.objects.visible().filter(category_id__in=category_ids).select_related("category")
-    )
+    catalog_products = Product.objects.visible(category_ids=category_ids).select_related("category")
     counts = {
         row["category_id"]: row["total"]
         for row in catalog_products.order_by()
@@ -69,13 +72,15 @@ def home02(request):
     page = Paginator(products, 24).get_page(request.GET.get("page"))
     featured = list(page)
     trending = list(products.order_by(F("created_at").desc(nulls_last=True), "-pk")[:6])
-    sale_products = list(products.filter(is_on_sale=True)[:7])
+    sale_products = list(products.with_selling_price().filter(display_on_sale=True)[:7])
     # Sales history is not recorded yet; use a stable live-catalog fallback.
     best_selling_products = list(products.order_by("name", "pk")[:5])
     banner_products = list(
         catalog_products.filter(
             variants__is_default=True, variants__is_active=True, variants__photos__is_primary=True
-        ).order_by("-is_on_sale", F("created_at").desc(nulls_last=True), "-pk")[:2]
+        )
+        .with_selling_price()
+        .order_by("-display_on_sale", F("created_at").desc(nulls_last=True), "-pk")[:2]
     )
     hero_products = list(
         catalog_products.filter(
@@ -93,7 +98,7 @@ def home02(request):
             *banner_products,
             *hero_products,
         ],
-        "variants__photos",
+        VARIANTS_WITH_STOCK,
     )
     for product in [
         *featured,
@@ -146,7 +151,7 @@ def catalogue_redirect(request):
 def storefront_categories():
     """Return active, reachable categories, including their breadcrumb paths."""
     children = {}
-    for category in Category.objects.all():
+    for category in Category.objects.with_parent_usage():
         children.setdefault(category.parent_id, []).append(category)
     visible, seen = [], set()
     stack = [(category, []) for category in reversed(children.get(None, []))]
@@ -253,7 +258,7 @@ def product_photo(request, pk):
 @require_safe
 def product_list(request):
     products = (
-        Product.objects.visible().select_related("category").prefetch_related("variants__photos")
+        Product.objects.visible().select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
     )
     return render(request, "catalog/products.html", {"products": products})
 
@@ -265,7 +270,7 @@ def catalog_view(request):
     if not product_admin.has_view_permission(request):
         raise PermissionDenied
     visible_products = Product.objects.visible()
-    products = visible_products.select_related("category").prefetch_related("variants__photos")
+    products = visible_products.select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
     query = request.GET.get("q", "").strip()
     selected_category = request.GET.get("category", "").strip()
     catalog_filter_error = ""
