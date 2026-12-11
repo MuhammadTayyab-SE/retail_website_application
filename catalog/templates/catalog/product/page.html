@@ -7,10 +7,11 @@
   <title>{{ product.name }} — Zilly</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=58">
-  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=3">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=1"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=50"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=51"></script>
   <script defer src="{% static 'catalog/product/product.js' %}?v=3"></script>
+  <script defer src="{% static 'catalog/product/similar_products.js' %}?v=1"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main id="content" class="product-page">
@@ -46,6 +47,11 @@
       <a href="{% url 'shop' %}" class="product-back" data-live-shop>← Continue shopping</a>
     </section>
   </div>
+  <p class="screen-reader-text" role="status" data-similar-products-status></p>
+  <section class="container similar-products rtsb-product-catalog has-cart-button product-catalog-grid-view" aria-labelledby="similar-products-title" data-similar-products-url="{% url 'similar-products' product.pk %}" hidden>
+    <h2 id="similar-products-title">Similar Products</h2>
+    <ul class="products columns-4"></ul>
+  </section>
 </main>
 {% include 'catalog/home02/snapshot/footer.html' %}
 {% include 'catalog/home02/snapshot/overlays.html' %}
