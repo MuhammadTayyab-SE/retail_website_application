@@ -52,6 +52,17 @@ class ProductDetailTests(TestCase):
         self.assertContains(response, 'type="checkbox"')
         self.assertContains(response, "Colour: Red / Size: Large")
 
+    def test_recommendation_section_loads_separately_after_product_details(self):
+        recommendation = create_product(name="In-stock pears", category=self.category, stock=1)
+        response = self.client.get(self.url)
+        endpoint = reverse("similar-products", args=[self.product.pk])
+        self.assertContains(response, f'data-similar-products-url="{endpoint}" hidden')
+        self.assertNotContains(response, recommendation.name)
+        self.assertLess(
+            response.content.index(b'id="product-description"'),
+            response.content.index(b"data-similar-products-url="),
+        )
+
     def test_inactive_variant_and_its_photos_are_not_in_payload(self):
         hidden = ProductVariant.objects.create(product=self.product, sku="HIDDEN", is_active=False)
         photo = create_photo(product=self.product, variant=hidden, image="hidden.jpg")

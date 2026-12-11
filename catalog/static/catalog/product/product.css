@@ -55,3 +55,38 @@
 .product-page [hidden],#product-lightbox [hidden]{display:none!important}
 @media(max-width:1024px){.product-layout{gap:30px}.product-summary h1{font-size:26px}.product-main-image{padding:20px}.product-variant-view{flex-wrap:wrap}.product-breadcrumb{margin-bottom:32px}}
 @media(max-width:767px){.product-layout{grid-template-columns:1fr;gap:30px}.product-breadcrumb{padding:18px 0;margin-bottom:24px}.product-page{padding-bottom:45px}.product-main-image{max-height:440px}.product-summary h1{font-size:25px}#product-price{font-size:25px}.product-purchase{gap:12px}#product-add{flex:1}.product-variant-row{gap:8px}.product-variant-view{padding:10px}.product-breadcrumb nav{font-size:12px;gap:8px}}
+
+.similar-products { margin-top: clamp(32px, 5vw, 64px); }
+.similar-products h2 { font-size: clamp(23px, 3vw, 30px); margin-bottom: 20px; }
+.woocommerce .similar-products > ul.products {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+}
+.woocommerce .similar-products > ul.products::before,
+.woocommerce .similar-products > ul.products::after { display: none; }
+.woocommerce .similar-products > ul.products > li.shop-product {
+  float: none;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  list-style: none;
+}
+.similar-products .rt-product-block { display: flex; flex-direction: column; height: 100%; }
+.similar-products .rt-content-area { flex: 1; }
+.similar-products .rt-title { overflow-wrap: anywhere; }
+.similar-products .rtsb-wishlist-btn i { display: inline-block; }
+.similar-products .rt-thumb img,
+.similar-products .homepage-photo-placeholder { width: 100%; aspect-ratio: 400 / 332; }
+.similar-products .rt-thumb img { height: auto; object-fit: contain; }
+.similar-products .homepage-photo-placeholder { min-height: 0; }
+@media (max-width: 1024px) {
+  .woocommerce .similar-products > ul.products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .woocommerce .similar-products > ul.products { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .similar-products .rt-thumb img,
+  .similar-products .homepage-photo-placeholder { height: 180px; }
+}
