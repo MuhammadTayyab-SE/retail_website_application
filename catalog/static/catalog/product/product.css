@@ -69,7 +69,7 @@
 .woocommerce .similar-products > ul.products::after { display: none; }
 .woocommerce .similar-products > ul.products > li.shop-product {
   float: none;
-  width: auto;
+  width: 100% !important;
   min-width: 0;
   margin: 0;
   list-style: none;
