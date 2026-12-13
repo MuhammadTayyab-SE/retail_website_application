@@ -2,7 +2,7 @@ from django.http import JsonResponse
 from django.urls import path
 from django.views.decorators.http import require_safe
 
-from catalog.product_views import product_detail
+from catalog.product_views import product_detail, similar_products
 from catalog.shop_views import shop
 from catalog.views import (
     catalog_view,
@@ -44,6 +44,7 @@ urlpatterns = [
         name="checkout-confirmation",
     ),
     path("shop/product/<int:pk>/", product_detail, name="product-detail"),
+    path("shop/product/<int:pk>/similar/", similar_products, name="similar-products"),
     path("catalogue/", catalogue_redirect, name="storefront-catalogue"),
     path("categories/photos/<int:pk>/", public_category_photo, name="public-category-photo"),
     path("health/", health, name="health"),

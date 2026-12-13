@@ -600,7 +600,8 @@
     }
     const control = event.target.closest('a, button');
     if (!control || control.closest('#snapshot-dialog, #homepage-cart-drawer')) return;
-    if (control.closest('.product-page, #product-lightbox')) return;
+    if (control.closest('#product-lightbox')) return;
+    if (control.closest('.product-page') && !control.closest('.similar-products .shop-product')) return;
     if (control.hasAttribute('data-product-page')) return;
     if (control.hasAttribute('data-live-catalogue') || control.hasAttribute('data-live-shop')) return;
     const href = control.getAttribute('href') || '';
