@@ -1,0 +1,3 @@
+{% for product, detail_url in cards %}
+  {% include 'catalog/shop/product.html' with product_detail_url=detail_url %}
+{% endfor %}
