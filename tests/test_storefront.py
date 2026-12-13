@@ -38,11 +38,12 @@ class StorefrontTests(TestCase):
         self.assertEqual(self.client.post(reverse("home")).status_code, 405)
 
     def test_price_rounding_sale_and_stock_use_existing_fields(self):
-        self.product(price=Decimal("10.01"), is_on_sale=True, discount_percentage=50)
-        self.product(name="Pears", price=20, quantity=4)
+        self.product(regular_price=Decimal("10.01"), is_on_sale=True, sale_price="5.01")
+        self.product(name="Pears", regular_price=20, stock=4)
         response = self.client.get(reverse("home"))
         self.assertContains(response, "PKR 5.01")
-        self.assertContains(response, "50% off")
+        self.assertContains(response, 'aria-label="49.95% off"')
+        self.assertContains(response, "-49.95%")
         self.assertContains(response, "PKR 10.01")
         self.assertContains(response, "Out of stock")
         self.assertContains(response, "In stock")
@@ -191,7 +192,8 @@ class StorefrontTests(TestCase):
                     category=self.category,
                     unit="each",
                     is_on_sale=True,
-                    discount_percentage=10,
+                    regular_price="10.00",
+                    sale_price="9.00",
                 )
                 for number in range(30)
             ]

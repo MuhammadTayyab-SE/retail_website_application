@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from catalog.models import Category, Product
+from catalog.models import Category, Product, ProductVariant
 from tests.catalog_fixtures import create_product, create_products, new_product
 
 
@@ -28,17 +28,17 @@ class ShopTests(TestCase):
             name="Sale apple",
             category=self.child,
             unit="kg",
-            price="10.01",
-            quantity=3,
+            regular_price="10.01",
+            stock=3,
             is_on_sale=True,
-            discount_percentage=50,
+            sale_price="5.01",
         )
         self.regular = create_product(
             name="Regular pear",
             category=self.other,
             unit="each",
-            price="7.00",
-            quantity=0,
+            regular_price="7.00",
+            stock=0,
         )
 
     def test_combined_filters_use_current_discounted_price(self):
@@ -60,13 +60,30 @@ class ShopTests(TestCase):
 
     def test_database_price_annotation_matches_existing_business_logic(self):
         for product in Product.objects.with_selling_price():
-            self.assertEqual(product.selling_price, product.sale_price)
+            self.assertEqual(product.selling_price, product.display_variant.selling_price)
         self.assertEqual(
             Product.objects.with_selling_price().get(pk=self.sale.pk).selling_price, Decimal("5.01")
         )
-        self.sale.discount_percentage = 100
-        self.sale.save()
+        variant = self.sale.default_variant
+        variant.sale_price = Decimal("0.00")
+        variant.save()
         self.assertEqual(Product.objects.with_selling_price().get(pk=self.sale.pk).selling_price, 0)
+
+    def test_shop_uses_first_active_variant_when_default_is_inactive(self):
+        default = self.sale.default_variant
+        default.is_active = False
+        default.save()
+        alternative = ProductVariant.objects.create(
+            product=self.sale, sku="ALT-SHOP", regular_price="8.10", sale_price="6.01"
+        )
+        response = self.client.get(
+            reverse("shop"), {"min_price": "8.10", "max_price": "8.10", "sale": "regular"}
+        )
+        product = response.context["page_obj"][0]
+        self.assertEqual(product.pk, self.sale.pk)
+        self.assertEqual(product.display_variant.pk, alternative.pk)
+        self.assertEqual(product.selling_price, alternative.regular_price)
+        self.assertContains(response, "8.10")
 
     def test_price_sort_and_multi_category_selection(self):
         response = self.client.get(
@@ -101,7 +118,9 @@ class ShopTests(TestCase):
     def test_pagination_preserves_filters_and_empty_results(self):
         create_products(
             [
-                new_product(name=f"Item {i:02}", category=self.other, unit="each", price="1.00")
+                new_product(
+                    name=f"Item {i:02}", category=self.other, unit="each", regular_price="1.00"
+                )
                 for i in range(30)
             ]
         )

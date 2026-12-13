@@ -56,7 +56,7 @@ class BrandTests(TestCase):
             "name": "Branded product",
             "sku": "BRAND-1",
             "unit": "each",
-            "price": "10.00",
+            "regular_price": "10.00",
             "quantity": "5",
             "category": str(self.category.pk),
             "is_active": "on",

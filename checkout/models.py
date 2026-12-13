@@ -5,6 +5,11 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Round
+from django.db.models.lookups import Exact
+
+from catalog.inventory import quantity_text
+from catalog.models import ProductVariant
 
 
 class DeliveryPolicy(models.Model):
@@ -148,7 +153,12 @@ class OrderItem(models.Model):
     name = models.CharField(max_length=400)
     sku = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
-    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    quantity = models.DecimalField(
+        max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.1"))]
+    )
+    inventory_unit = models.CharField(
+        max_length=5, default="", blank=True, choices=ProductVariant.Unit.choices
+    )
     regular_price = models.DecimalField(max_digits=12, decimal_places=2)
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
     line_total = models.DecimalField(max_digits=16, decimal_places=2)
@@ -158,8 +168,41 @@ class OrderItem(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(
-                    quantity__gte=1, regular_price__gte=0, unit_price__gte=0, line_total__gte=0
+                    quantity__range=(Decimal("0.1"), 2147483647),
+                    regular_price__gte=0,
+                    unit_price__gte=0,
+                    line_total__gte=0,
                 ),
                 name="checkout_order_item_positive",
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(inventory_unit="kg")
+                    & models.Q(
+                        Exact(models.F("quantity"), Round(models.F("quantity"), precision=1))
+                    )
+                )
+                | (
+                    models.Q(inventory_unit__in=["", "each"])
+                    & models.Q(
+                        Exact(models.F("quantity"), Round(models.F("quantity"), precision=0))
+                    )
+                ),
+                name="checkout_order_item_unit_precision",
+            ),
         ]
+
+    @property
+    def quantity_label(self):
+        label = quantity_text(self.quantity)
+        return f"{label} kg" if self.inventory_unit == ProductVariant.Unit.KG else label
+
+
+def order_quantity_summary(items):
+    pieces = sum(item.quantity for item in items if item.inventory_unit != ProductVariant.Unit.KG)
+    weight = sum(item.quantity for item in items if item.inventory_unit == ProductVariant.Unit.KG)
+    count = f"{quantity_text(pieces)} {'item' if pieces == 1 else 'items'}"
+    if not weight:
+        return count
+    weight_label = f"{quantity_text(weight)} kg"
+    return f"{count} + {weight_label}" if pieces else weight_label

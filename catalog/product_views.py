@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
+from catalog.inventory import VARIANTS_WITH_STOCK, quantity_text
 from catalog.models import Product
 from catalog.views import storefront_categories
 
@@ -9,7 +10,7 @@ from catalog.views import storefront_categories
 @require_safe
 def product_detail(request, pk):
     product = get_object_or_404(
-        Product.objects.visible().select_related("category").prefetch_related("variants__photos"),
+        Product.objects.visible().select_related("category").prefetch_related(VARIANTS_WITH_STOCK),
         pk=pk,
     )
     variants = [variant for variant in product.variants.all() if variant.is_active]
@@ -32,9 +33,14 @@ def product_detail(request, pk):
                 "id": str(variant.pk),
                 "sku": variant.sku,
                 "label": variant.label,
-                "unit": variant.get_inventory_unit_display(),
-                "price": str(variant.sale_price),
-                "regular_price": str(product.price if variant.price is None else variant.price),
+                "unit": variant.inventory_unit,
+                "price": str(variant.selling_price),
+                "regular_price": str(variant.regular_price),
+                "is_on_sale": variant.is_on_sale,
+                "discount": str(variant.discount_percentage) if variant.is_on_sale else "",
+                "stock": quantity_text(variant.available_stock),
+                "in_stock": variant.available_stock > 0,
+                "step": "0.1" if variant.inventory_unit == "kg" else "1",
                 "description": variant.description or product.description,
             }
         )
@@ -52,6 +58,7 @@ def product_detail(request, pk):
             "selected_option": selected,
             "selected_photos": selected_photos,
             "has_variants": len(variants) > 1,
+            "has_available_variants": any(option["in_stock"] for option in options),
             "homepage_categories": [
                 entry for entry in categories if entry["category"].parent_id is None
             ],
@@ -60,7 +67,6 @@ def product_detail(request, pk):
                 "photos": photos,
                 "selected": selected["id"],
                 "name": product.name,
-                "stock": product.quantity,
                 "product": str(product.pk),
             },
         },

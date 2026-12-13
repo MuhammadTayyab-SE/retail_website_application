@@ -1,14 +1,82 @@
 {% extends "admin/change_form.html" %}
 {% load admin_urls static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/variants.css' %}?v=1">{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/variants.css' %}?v=2">{% endblock %}
 {% block bodyclass %}{{ block.super }} retail-product-form{% endblock %}
-{% block content_title %}<div class="product-form-heading"><div><h1>{% if add %}Add new product{% else %}Product details{% endif %}</h1><p>{% if has_change_permission or add %}Add the essentials, set your stock and build a product photo gallery.{% else %}View product information and current stock.{% endif %}</p></div><a class="product-form-close" href="{% url opts|admin_urlname:'changelist' %}" aria-label="Back to products">&times;</a></div>{% endblock %}
+{% block content_title %}<div class="product-form-heading"><div><h1>{% if add %}Add new product{% else %}Product details{% endif %}</h1></div><a class="product-form-close" href="{% url opts|admin_urlname:'changelist' %}" aria-label="Back to products">&times;</a></div>{% endblock %}
 {% block content_subtitle %}{% endblock %}
 {% block object-tools %}{% endblock %}
-{% block inline_field_sets %}
-{% if has_change_permission or add %}{% include 'catalog/variant_gallery_heading.html' with editable=True %}{% else %}{% include 'catalog/variant_gallery_heading.html' with editable=False %}{% endif %}
-{{ block.super }}
+{% block field_sets %}
+<div data-product-editor>
+{% if add or has_change_permission %}<input type="hidden" name="product_editor" value="1">{% endif %}
+<div class="product-editor-tabs" role="tablist" aria-label="Product editor sections">
+  <button type="button" id="editor-tab-basic" role="tab" data-editor-tab="basic" aria-controls="editor-panel-basic" aria-selected="true">Basic Info</button>
+  <button type="button" id="editor-tab-variants" role="tab" data-editor-tab="variants" aria-controls="editor-panel-variants" aria-selected="false" tabindex="-1">Variants</button>
+  <button type="button" id="editor-tab-photos" role="tab" data-editor-tab="photos" aria-controls="editor-panel-photos" aria-selected="false" tabindex="-1">Photos</button>
+  <button type="button" id="editor-tab-availability" role="tab" data-editor-tab="availability" aria-controls="editor-panel-availability" aria-selected="false" tabindex="-1">Availability</button>
+</div>
+<noscript><p>Enable JavaScript to use this product editor.</p></noscript>
+<section id="editor-panel-basic" role="tabpanel" aria-labelledby="editor-tab-basic" data-editor-panel="basic" tabindex="0"><template data-panel-content>
+  {% for fieldset in adminform %}{% if fieldset.name == "Basic Info" %}{% include "catalog/product_editor_fieldset.html" with name="basic" %}{% endif %}{% endfor %}
+  {% if can_view_brands %}<a class="retail-button secondary" href="{% url 'admin:catalog_brand_changelist' %}" target="_blank" rel="noopener">Manage brands</a>{% endif %}
+</template></section>
+<section id="editor-panel-variants" role="tabpanel" aria-labelledby="editor-tab-variants" data-editor-panel="variants" tabindex="0" hidden><template data-panel-content>
+  <article class="retail-card variant-section">
+    <div class="retail-card-heading"><h2>Default variant</h2></div>
+    {% for fieldset in adminform %}{% if fieldset.name == "Variants" %}{% include "catalog/product_editor_fieldset.html" with name="variants" %}{% endif %}{% endfor %}
+  </article>
+  {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}
+  {% if add or has_change_permission %}{{ scope.formset.management_form }}{% endif %}
+  {{ scope.formset.non_form_errors }}
+  <div data-variant-cards>
+  {% for form in scope.formset.forms %}
+    <article class="retail-card variant-section" data-variant-card="{{ form.prefix }}">
+      <div class="retail-card-heading"><h2 data-variant-title>{% if form.instance.pk %}{{ form.instance.label }}{% else %}New variant{% endif %}</h2></div>
+      {% if add or has_change_permission %}{% include "catalog/product_editor_variant_fields.html" %}{% else %}{% include "catalog/product_editor_variant_readonly.html" %}{% endif %}
+    </article>
+  {% endfor %}
+  </div>
+  {% if scope.has_add_permission %}
+    <button class="retail-button secondary" type="button" data-add-variant>Add another variant</button>
+    <template data-new-variant>{% with form=scope.formset.empty_form %}<article class="retail-card variant-section" data-variant-card="{{ form.prefix }}"><div class="retail-card-heading"><h2 data-variant-title>New variant</h2></div>{% include "catalog/product_editor_variant_fields.html" %}</article>{% endwith %}</template>
+  {% endif %}
+  {% endif %}{% endfor %}
+</template></section>
+<section id="editor-panel-photos" role="tabpanel" aria-labelledby="editor-tab-photos" data-editor-panel="photos" tabindex="0" hidden><template data-panel-content>
+  <div class="product-photo-selector"><label for="product-gallery-variant">Variant gallery</label>
+  <select id="product-gallery-variant" data-gallery-select><option value="default">Default variant</option>
+    {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}{% for form in scope.formset.forms %}<option value="{{ form.prefix }}">{% if form.instance.pk %}{{ form.instance.label }}{% else %}New variant{% endif %}</option>{% endfor %}{% endif %}{% endfor %}
+  </select></div>
+  <div data-gallery-cards>
+  <div data-gallery-card="default" data-product-gallery-root>
+    {% if add or has_change_permission %}{% include "catalog/variant_gallery_heading.html" with editable=True %}{% else %}{% include "catalog/variant_gallery_heading.html" with editable=False %}{% endif %}
+    {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "photos" %}{% include scope.opts.template with inline_admin_formset=scope %}{% endif %}{% endfor %}
+  </div>
+  {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}
+    {% for form in scope.formset.forms %}
+      <div data-gallery-card="{{ form.prefix }}" hidden>{% if add or has_change_permission %}{% include "catalog/product_editor_gallery.html" with gallery=form.photo_forms editable=True %}{% else %}{% include "catalog/product_editor_gallery.html" with gallery=form.photo_forms editable=False %}{% endif %}</div>
+    {% endfor %}
+  {% endif %}{% endfor %}
+  </div>
+  {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" and scope.has_add_permission %}<template data-new-gallery>{% with form=scope.formset.empty_form %}<div data-gallery-card="{{ form.prefix }}" hidden>{% include "catalog/product_editor_gallery.html" with gallery=form.photo_forms editable=True %}</div>{% endwith %}</template>{% endif %}{% endfor %}
+</template></section>
+<section id="editor-panel-availability" role="tabpanel" aria-labelledby="editor-tab-availability" data-editor-panel="availability" tabindex="0" hidden><template data-panel-content>
+  <article class="retail-card variant-section">
+    <div class="retail-card-heading"><h2>Availability and visibility</h2></div>
+    <div class="variant-fields"><label><input type="checkbox" checked disabled> Track inventory</label></div>
+    {% for fieldset in adminform %}{% if fieldset.name == "Availability" %}{% include "catalog/product_editor_fieldset.html" with name="availability" %}{% endif %}{% endfor %}
+    {% if original %}<div class="variant-fields"><p>Available {{ original.default_variant.available_stock|floatformat:"-2" }} {{ original.default_variant.inventory_unit }}</p>{% if can_view_stock_history %}<a href="{% url 'admin:catalog_stock_history' original.default_variant.pk %}">Stock history</a>{% endif %}{% if can_adjust_variant_stock %}<a href="{% url 'admin:catalog_stock_adjustment' original.default_variant.pk %}">Adjust stock</a>{% endif %}</div>{% endif %}
+  </article>
+  {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}
+  <div data-stock-cards>
+    {% for form in scope.formset.forms %}
+    <article class="retail-card variant-section" data-stock-card="{{ form.prefix }}"><div class="retail-card-heading"><h2 data-variant-title>{% if form.instance.pk %}{{ form.instance.label }}{% else %}New variant{% endif %}</h2></div>{% if add or has_change_permission %}{% include "catalog/product_editor_variant_stock.html" with editable=True %}{% else %}{% include "catalog/product_editor_variant_stock.html" with editable=False %}{% endif %}</article>
+    {% endfor %}
+  </div>
+  {% if scope.has_add_permission %}<template data-new-stock>{% with form=scope.formset.empty_form %}<article class="retail-card variant-section" data-stock-card="{{ form.prefix }}"><div class="retail-card-heading"><h2 data-variant-title>New variant</h2></div>{% include "catalog/product_editor_variant_stock.html" with editable=True %}</article>{% endwith %}</template>{% endif %}
+  {% endif %}{% endfor %}
+</template></section>
+</div>
 {% endblock %}
-{% block after_field_sets %}{% if original %}{% include "catalog/variant_list.html" %}{% endif %}{% endblock %}
+{% block inline_field_sets %}{% endblock %}
 {% block submit_buttons_bottom %}<div class="product-form-actions{% if change and has_delete_permission %} has-delete{% endif %}">{% if change and has_delete_permission %}<a class="retail-button danger deletelink category-delete-link" href="{% url opts|admin_urlname:'delete' original.pk|admin_urlquote %}">Delete</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">{% if has_change_permission or add %}Cancel{% else %}Close{% endif %}</a>{% if has_change_permission or add %}<button type="submit" name="_save" class="retail-button">Save changes</button>{% endif %}</div>{% endblock %}
-{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script>{% include "catalog/product_sale_script.html" %}</script>{% endblock %}
+{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script defer src="{% static 'catalog/admin/product_editor.js' %}?v=1"></script>{% endblock %}

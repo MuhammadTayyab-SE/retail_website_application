@@ -1,0 +1,7 @@
+﻿# CINV-06 — Variant opening stock and checkout inventory
+
+- Product creation and the additional-variant editor save opening stock and the low-stock threshold in the same transaction as the variant. Edit forms reject changes to opening stock. The existing +Stock route requires the adjustment permission and records received stock to the explicitly selected variant when there are several. A repeated submission returns the original movement without a second receipt audit event.
+- Checkout quotes and places orders against the same variant balance. Placement locks all products and variants in primary-key order before recording order movements in variant-ID order. Stock is deducted in the same transaction as the order and its lines. Fulfillment and cash collection do not make a stock movement.
+- Staff and public stock readers use balances. The public whole-quantity purchase protocol remains in place until CINV-08, so the maximum offered quantity is the whole portion of available stock. Migration 0017 rejects nonzero legacy product quantities before removing the old field.
+
+Developer checks passed for system checks, migration drift and SQL generation, scoped Ruff, JavaScript syntax, 11 database-free Django tests and 20 Node cart and checkout tests. PostgreSQL coverage is prepared for opening stock, variant-specific receiving and deductions, invalid or repeated requests, checkout racing adjustment, rollback, and fulfillment and payment. Database and browser execution await the isolated test environment.

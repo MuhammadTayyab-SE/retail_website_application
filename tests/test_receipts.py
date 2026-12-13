@@ -8,7 +8,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from pypdf import PdfReader
 
-from catalog.models import Product
+from catalog.models import Product, ProductVariant
 from checkout.models import OrderItem
 from checkout.receipts import receipt_pdf
 from checkout.services import place_order, policy_totals, priced_items, quote_snapshot
@@ -91,9 +91,7 @@ class ReceiptTests(TestCase):
         self.assertNotIn("<del>", html)
         self.assertInHTML('<td class="receipt-discount-price">PKR 75.00</td>', html)
         self.assertInHTML("<td><strong>PKR 150.00</strong></td>", html)
-        Product.objects.filter(pk=self.product.pk).update(
-            is_on_sale=False, discount_percentage=None
-        )
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(is_on_sale=False)
         items = [{"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 2}]
         lines = priced_items(items)
         accepted = quote_snapshot(lines, policy_totals(lines, self.policy, "Lahore"))
@@ -124,8 +122,9 @@ class ReceiptTests(TestCase):
         )
 
     def test_later_catalog_changes_cannot_change_receipt_prices_or_names(self):
-        Product.objects.filter(pk=self.product.pk).update(
-            name="Mutated product", price=Decimal("9999.00")
+        Product.objects.filter(pk=self.product.pk).update(name="Mutated product")
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(
+            regular_price=Decimal("9999.00")
         )
         text = "\n".join(page.extract_text() for page in self.downloaded().pages)
         self.assertIn("Checkout milk", text)

@@ -26,7 +26,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from access.audit import record
 from access.models import AuditEvent
 from checkout.labels import ADDRESS_FIELDS, LabelForm, label_pdf, label_preview
-from checkout.models import DeliveryPolicy, Order
+from checkout.models import DeliveryPolicy, Order, order_quantity_summary
 from checkout.receipts import receipt_details, receipt_pdf
 from config.admin import site
 
@@ -331,7 +331,7 @@ def orders_dashboard(request, section="all"):
         order.status_label = ORDER_STATUSES.get(
             order.status, order.status.replace("_", " ").title()
         )
-        order.item_quantity = sum(item.quantity for item in order.items.all())
+        order.item_quantity_summary = order_quantity_summary(order.items.all())
     params = request.GET.copy()
     params.pop("page", None)
     params.pop("order", None)

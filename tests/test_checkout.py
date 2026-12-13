@@ -3,18 +3,23 @@ import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
 from django.db import close_old_connections, connection
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from pypdf import PdfReader
 
-from catalog.models import Category, Product, ProductVariant
+from catalog.inventory import record_stock_movement
+from catalog.models import Category, Product, ProductVariant, StockMovement
+from checkout.labels import LabelForm, label_pdf
 from checkout.models import DeliveryPolicy, Order, OrderItem
 from checkout.services import (
     CheckoutError,
@@ -23,20 +28,20 @@ from checkout.services import (
     priced_items,
     quote_snapshot,
 )
-from tests.catalog_fixtures import create_product
+from tests.catalog_fixtures import create_product, set_variant_stock
 
 
-def fixture():
+def fixture(*, stock=5):
     category = Category.objects.create(name="Checkout dairy")
     product = create_product(
         name="Checkout milk",
         category=category,
         sku="CHECKOUT-MILK",
         unit="each",
-        price=Decimal("100.00"),
-        quantity=5,
+        regular_price=Decimal("100.00"),
+        stock=stock,
         is_on_sale=True,
-        discount_percentage=25,
+        sale_price="75.00",
     )
     policy = DeliveryPolicy.objects.create(
         enabled=True,
@@ -114,6 +119,89 @@ class CheckoutTests(TestCase):
         self.assertEqual(data["free_delivery_remaining"], "850.00")
         self.assertEqual(data["items"][0]["regular_price"], "100.00")
 
+    def test_weight_quote_placement_and_receipt_preserve_exact_quantities(self):
+        loose = create_product(
+            name="Loose apples",
+            category=self.product.category,
+            unit="kg",
+            regular_price="10.05",
+            stock="2.1",
+        )
+        variant = loose.default_variant
+        line_id = f"live-{loose.pk}:{variant.pk}"
+        for quantity, line_total in [("0.1", "1.01"), ("0.3", "3.02"), ("1.2", "12.06")]:
+            with self.subTest(quantity=quantity):
+                response = self.quote([{"id": line_id, "quantity": quantity}])
+                self.assertEqual(response.status_code, 200)
+                quoted = response.json()["items"][0]
+                self.assertEqual(quoted["quantity"], quantity)
+                self.assertEqual(quoted["stock"], "2.1")
+                self.assertEqual(quoted["line_total"], line_total)
+                self.assertEqual(quoted["unit"], "kg")
+
+        self.items = [{"id": line_id, "quantity": "1.2"}]
+        payload = self.payload()
+        first = self.place(payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(self.place(payload).json(), first.json())
+        order = Order.objects.get()
+        line = order.items.get()
+        self.assertEqual(line.quantity, Decimal("1.2"))
+        self.assertEqual(line.inventory_unit, "kg")
+        self.assertEqual(line.line_total, Decimal("12.06"))
+        variant.refresh_from_db()
+        self.assertEqual(variant.available_stock, Decimal("0.9"))
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
+        self.assertContains(self.client.get(first.json()["confirmation_url"]), "1.2 kg")
+        receipt = self.client.get(reverse("checkout-receipt", args=[order.public_id]))
+        reader = PdfReader(BytesIO(b"".join(receipt.streaming_content)))
+        self.assertIn("1.2 kg", "".join(page.extract_text() for page in reader.pages))
+        options = {**LabelForm(order=order).initial, "format": "a4", "contents": "full"}
+        label = label_pdf(order, options)
+        self.assertIn("1.2 kg", "".join(page.extract_text() for page in PdfReader(label).pages))
+
+    def test_rejects_fractional_pieces_after_duplicate_line_aggregation(self):
+        line_id = self.items[0]["id"]
+        response = self.quote(
+            [
+                {"id": line_id, "quantity": "0.2"},
+                {"id": line_id, "quantity": "0.8"},
+            ]
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("whole number", response.json()["error"])
+        stale = self.quote([{"id": f"live-{self.product.pk}", "quantity": "1"}])
+        self.assertEqual(stale.status_code, 400)
+        self.assertIn("outdated", stale.json()["error"])
+
+    def test_checkout_rejects_amounts_beyond_saved_line_and_order_capacity(self):
+        expensive = create_product(
+            name="High-value item",
+            category=self.product.category,
+            regular_price="9000000000",
+            stock=20000,
+        )
+        line_id = f"live-{expensive.pk}:{expensive.default_variant.pk}"
+        response = self.quote([{"id": line_id, "quantity": "20000"}])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("item total is too large", response.json()["error"])
+
+        other = create_product(
+            name="Second high-value item",
+            category=self.product.category,
+            regular_price="8000000000",
+            stock=10000,
+        )
+        response = self.quote(
+            [
+                {"id": line_id, "quantity": "10000"},
+                {"id": f"live-{other.pk}:{other.default_variant.pk}", "quantity": "10000"},
+            ]
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("order total is too large", response.json()["error"])
+        self.assertFalse(Order.objects.exists())
+
     def test_delivery_threshold_is_inclusive_and_dynamic(self):
         self.policy.free_delivery_threshold = Decimal("150.00")
         self.policy.save()
@@ -157,8 +245,9 @@ class CheckoutTests(TestCase):
         self.assertEqual(order.payment_status, "unpaid")
         self.assertIsNone(order.user_id)
         self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 3)
-        Product.objects.filter(pk=self.product.pk).update(name="Changed name", price=500)
+        self.assertEqual(self.product.default_variant.available_stock, 3)
+        Product.objects.filter(pk=self.product.pk).update(name="Changed name")
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(regular_price=500)
         line = order.items.get()
         self.assertEqual(line.name, "Checkout milk")
         self.assertEqual(line.unit_price, Decimal("75.00"))
@@ -199,7 +288,7 @@ class CheckoutTests(TestCase):
         self.assertEqual(self.client.get(response.json()["confirmation_url"]).status_code, 404)
 
     def test_invalid_cart_quantities_hidden_products_and_tampered_quotes_fail(self):
-        for quantity in (0, -1, True, 1.5, "2", 2147483648):
+        for quantity in (0, -1, True, 1.5, "2.1", "NaN", "Infinity", "1e2", "0.05", 2147483648):
             with self.subTest(quantity=quantity):
                 self.assertEqual(
                     self.quote(
@@ -224,14 +313,17 @@ class CheckoutTests(TestCase):
 
     def test_stock_or_price_changes_reject_order_and_roll_back(self):
         payload = self.payload()
-        Product.objects.filter(pk=self.product.pk).update(quantity=1)
+        set_variant_stock(self.product.default_variant, 1)
         self.assertEqual(self.place(payload).status_code, 409)
         self.assertFalse(Order.objects.exists())
-        Product.objects.filter(pk=self.product.pk).update(quantity=5, price=200)
+        set_variant_stock(self.product.default_variant, 5)
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(
+            regular_price=200, sale_price=150
+        )
         self.assertEqual(self.place(payload).status_code, 409)
         self.assertFalse(Order.objects.exists())
         self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 5)
+        self.assertEqual(self.product.default_variant.available_stock, 5)
 
     def test_reused_key_with_changed_details_is_not_a_second_order(self):
         payload = self.payload()
@@ -240,40 +332,57 @@ class CheckoutTests(TestCase):
         self.assertEqual(self.place(payload).status_code, 409)
         self.assertEqual(Order.objects.count(), 1)
 
-    def test_variant_prices_and_aggregate_product_stock(self):
+    def test_variant_prices_and_independent_variant_stock(self):
         variant = ProductVariant.objects.create(
-            product=self.product, sku="CHECKOUT-LARGE", price=Decimal("120")
+            product=self.product,
+            sku="CHECKOUT-LARGE",
+            regular_price=Decimal("120"),
+            sale_price=Decimal("90"),
+            is_on_sale=True,
         )
+        set_variant_stock(variant, 2)
         items = [{"id": f"live-{self.product.pk}:{variant.pk}", "quantity": 2}]
         quote = self.quote(items).json()
         self.assertEqual(quote["subtotal"], "180.00")
+        self.assertEqual(quote["items"][0]["regular_price"], "120.00")
         combined = items + [
             {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}
         ]
-        shared_stock = self.quote(combined).json()["items"]
-        self.assertEqual([item["stock"] for item in shared_stock], [4, 3])
-        items.append(
-            {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 4}
-        )
+        stock = self.quote(combined).json()["items"]
+        self.assertEqual([item["stock"] for item in stock], ["2", "5"])
+        default_id = f"live-{self.product.pk}:{self.product.default_variant.pk}"
+        items.append({"id": default_id, "quantity": 5})
+        self.assertEqual(self.quote(items).status_code, 200)
+        items[-1]["quantity"] = 6
         self.assertEqual(self.quote(items).status_code, 400)
 
-    def test_variant_lines_share_one_stock_update_and_one_line_insert(self):
+    def test_variant_lines_deduct_once_per_variant_and_bulk_insert_order_lines(self):
         variant = ProductVariant.objects.create(
-            product=self.product, sku="CHECKOUT-LARGE", price=Decimal("120")
+            product=self.product,
+            sku="CHECKOUT-LARGE",
+            regular_price=Decimal("120"),
+            sale_price=Decimal("90"),
+            is_on_sale=True,
         )
+        set_variant_stock(variant, 4)
         items = self.items + [{"id": f"live-{self.product.pk}:{variant.pk}", "quantity": 1}]
         lines = priced_items(items)
         accepted = quote_snapshot(lines, policy_totals(lines, self.policy, "Lahore"))
         with CaptureQueriesContext(connection) as queries:
             order = place_order(items, details(), AnonymousUser(), uuid.uuid4(), accepted)
-        stock_updates = [q for q in queries if q["sql"].startswith('UPDATE "catalog_product"')]
+        stock_updates = [
+            q for q in queries if q["sql"].startswith('UPDATE "catalog_inventorybalance"')
+        ]
         line_inserts = [
             q for q in queries if q["sql"].startswith('INSERT INTO "checkout_orderitem"')
         ]
-        self.assertEqual(len(stock_updates), 1)
+        self.assertEqual(len(stock_updates), 2)
         self.assertEqual(len(line_inserts), 1)
         self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 2)
+        self.assertEqual(self.product.default_variant.available_stock, 3)
+        variant.refresh_from_db()
+        self.assertEqual(variant.available_stock, 3)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 2)
         self.assertEqual(order.items.count(), 2)
         self.assertEqual(order.subtotal, Decimal("240.00"))
 
@@ -304,8 +413,9 @@ class CheckoutTests(TestCase):
             delivery_radius_km=10,
             distance_verification="manual",
         )
-        Product.objects.filter(pk=self.product.pk).update(
-            price=1000, is_on_sale=False, discount_percentage=None, quantity=10
+        set_variant_stock(self.product.default_variant, 10)
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(
+            regular_price=1000, is_on_sale=False
         )
         below = self.quote(
             [{"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}]
@@ -329,7 +439,11 @@ class CheckoutTests(TestCase):
 
     def test_order_failure_rolls_back_lines_and_stock(self):
         second = create_product(
-            name="Second milk", category=self.product.category, unit="each", price=10, quantity=5
+            name="Second milk",
+            category=self.product.category,
+            unit="each",
+            regular_price=10,
+            stock=5,
         )
         items = self.items + [
             {"id": f"live-{second.pk}:{second.default_variant.pk}", "quantity": 1}
@@ -340,7 +454,13 @@ class CheckoutTests(TestCase):
         def fail_insert(*args, **kwargs):
             self.product.refresh_from_db()
             second.refresh_from_db()
-            self.assertEqual((self.product.quantity, second.quantity), (3, 4))
+            self.assertEqual(
+                (
+                    self.product.default_variant.available_stock,
+                    second.default_variant.available_stock,
+                ),
+                (3, 4),
+            )
             raise RuntimeError("Synthetic line-insert failure")
 
         with patch("checkout.services.OrderItem.objects.bulk_create", side_effect=fail_insert):
@@ -350,7 +470,10 @@ class CheckoutTests(TestCase):
         self.assertFalse(OrderItem.objects.exists())
         self.product.refresh_from_db()
         second.refresh_from_db()
-        self.assertEqual((self.product.quantity, second.quantity), (5, 5))
+        self.assertEqual(
+            (self.product.default_variant.available_stock, second.default_variant.available_stock),
+            (5, 5),
+        )
 
     def test_configuration_command_validates_rules_without_partial_updates(self):
         rules = {
@@ -462,8 +585,7 @@ class CheckoutTests(TestCase):
 
 class CheckoutConcurrencyTests(TransactionTestCase):
     def setUp(self):
-        self.product, self.policy = fixture()
-        Product.objects.filter(pk=self.product.pk).update(quantity=1)
+        self.product, self.policy = fixture(stock=1)
         self.items = [
             {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}
         ]
@@ -487,7 +609,37 @@ class CheckoutConcurrencyTests(TransactionTestCase):
         self.assertEqual(sum(value is not None for value in results), 1)
         self.assertEqual(Order.objects.count(), 1)
         self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 0)
+        self.assertEqual(self.product.default_variant.available_stock, 0)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
+
+    def test_checkout_and_adjustment_cannot_both_spend_the_last_item(self):
+        actor = get_user_model().objects.create_superuser("stock-adjuster")
+        variant = self.product.default_variant
+
+        def adjust():
+            close_old_connections()
+            try:
+                record_stock_movement(
+                    variant,
+                    kind=StockMovement.Kind.ADJUSTMENT,
+                    amount=-1,
+                    operation_key="manual-adjustment",
+                    reason="Count correction",
+                    actor=actor,
+                )
+                return True
+            except ValidationError:
+                return False
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            order = pool.submit(self.run_order, uuid.uuid4())
+            adjusted = pool.submit(adjust)
+        self.assertNotEqual(order.result() is not None, adjusted.result())
+        variant.refresh_from_db()
+        self.assertEqual(variant.available_stock, 0)
+        self.assertEqual(StockMovement.objects.exclude(kind=StockMovement.Kind.OPENING).count(), 1)
 
     def test_concurrent_duplicate_submit_returns_one_order(self):
         key = uuid.uuid4()
@@ -497,4 +649,5 @@ class CheckoutConcurrencyTests(TransactionTestCase):
         self.assertEqual(results[0], results[1])
         self.assertEqual(Order.objects.count(), 1)
         self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 0)
+        self.assertEqual(self.product.default_variant.available_stock, 0)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)

@@ -17,3 +17,37 @@
 .variant-field .help { color:var(--muted); font-size:11px; line-height:1.6; margin:8px 0 0; }
 .variant-field-error input,.variant-field-error select,.variant-field-error textarea { border-color:var(--error); }
 @media(max-width:760px) { .variant-fields { grid-template-columns:1fr; padding:18px; } .variant-summary { flex-wrap:wrap; gap:12px; } .variant-list { padding:0 18px; } }
+.product-editor-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: 18px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.product-editor-tabs button {
+  flex: 1 1 0;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 6px;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+}
+.product-editor-tabs button[aria-selected="true"] {
+  background: var(--selected);
+  border-color: #bde5d3;
+  color: var(--accent);
+}
+.product-editor-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-product-editor] [hidden] { display: none !important; }
+[data-product-editor] .variant-section { margin-bottom: 16px; }
+[data-product-editor] .variant-section fieldset { margin: 0; }
+[data-product-editor] .product-photo-selector { margin-bottom: 16px; }
+[data-product-editor] .product-photo-selector label { display: block; margin-bottom: 6px; }
+[data-product-editor] .product-photo-selector select { width: min(100%, 340px); }

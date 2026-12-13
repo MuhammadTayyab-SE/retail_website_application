@@ -3,6 +3,7 @@ from django.db.models import Count, F, Q
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
+from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import Product, ProductVariant
 from catalog.shop_forms import ShopFilterForm
 from catalog.views import storefront_categories
@@ -17,11 +18,10 @@ def shop(request):
         category = entry["category"]
         roots[category.pk] = roots[category.parent_id] if category.parent_id else category
     products = (
-        Product.objects.visible()
-        .filter(category_id__in=roots)
+        Product.objects.visible(category_ids=roots)
         .with_selling_price()
         .select_related("category")
-        .prefetch_related("variants__photos")
+        .prefetch_related(VARIANTS_WITH_STOCK)
     )
     counts = {}
     for row in products.order_by().values("category_id").annotate(total=Count("pk", distinct=True)):
@@ -55,11 +55,13 @@ def shop(request):
         if values["max_price"] is not None:
             products = products.filter(selling_price__lte=values["max_price"])
         if values["sale"]:
-            products = products.filter(is_on_sale=values["sale"] == "sale")
-        if values["stock"] == "in":
-            products = products.filter(quantity__gt=0)
-        elif values["stock"] == "out":
-            products = products.filter(quantity=0)
+            products = products.filter(display_on_sale=values["sale"] == "sale")
+        if values["stock"]:
+            products = products.with_selling_stock()
+            if values["stock"] == "in":
+                products = products.filter(selling_stock__gt=0)
+            else:
+                products = products.filter(selling_stock=0)
     ordering = {
         "latest": [F("created_at").desc(nulls_last=True), "-pk"],
         "price": ["selling_price", "pk"],

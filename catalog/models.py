@@ -4,7 +4,8 @@ from uuid import uuid4
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import connection, models, transaction
-from django.db.models.functions import Cast, Lower, Round, Trim
+from django.db.models.functions import Coalesce, Lower, Round, Trim
+from django.db.models.lookups import Exact
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
@@ -19,12 +20,17 @@ def category_photo_path(instance, filename):
 
 
 class CategoryQuerySet(models.QuerySet):
-    def parents(self):
-        return self.alias(
+    def with_parent_usage(self):
+        return self.annotate(
             is_used_as_parent=models.Exists(
                 self.model.objects.filter(parent_id=models.OuterRef("pk"))
             )
-        ).filter(models.Q(is_parent_category=True) | models.Q(is_used_as_parent=True))
+        )
+
+    def parents(self):
+        return self.with_parent_usage().filter(
+            models.Q(is_parent_category=True) | models.Q(is_used_as_parent=True)
+        )
 
     def delete(self):
         with transaction.atomic():
@@ -208,35 +214,35 @@ def delete_brand_logo(sender, instance, using, **kwargs):
         transaction.on_commit(lambda: storage.delete(name), using=using)
 
 
-def discount_multiplier(percentage):
-    """Shared arithmetic for Python prices and PostgreSQL price expressions."""
-    return (Decimal(100) - percentage) / Decimal(100)
-
-
 class ProductQuerySet(models.QuerySet):
     def with_selling_price(self):
-        price_field = models.DecimalField(max_digits=12, decimal_places=2)
-        return self.annotate(
+        variants = ProductVariant.objects.filter(product_id=models.OuterRef("pk"), is_active=True)
+        variants = variants.annotate(
             selling_price=models.Case(
-                models.When(
-                    is_on_sale=True,
-                    discount_percentage__isnull=False,
-                    then=Round(
-                        models.F("price")
-                        # Numeric division preserves fractional discount multipliers in PostgreSQL.
-                        * discount_multiplier(
-                            Cast("discount_percentage", output_field=price_field)
-                        ),
-                        precision=2,
-                        output_field=price_field,
-                    ),
-                ),
-                default=models.F("price"),
-                output_field=price_field,
+                models.When(is_on_sale=True, then=models.F("sale_price")),
+                default=models.F("regular_price"),
             )
         )
+        return self.annotate(
+            selling_price=models.Subquery(variants.values("selling_price")[:1]),
+            display_on_sale=models.Subquery(variants.values("is_on_sale")[:1]),
+        )
 
-    def visible(self):
+    def with_selling_stock(self):
+        variants = ProductVariant.objects.filter(
+            product_id=models.OuterRef("pk"), is_active=True
+        ).annotate(
+            available=models.F("inventory_balance__on_hand")
+            - models.F("inventory_balance__reserved")
+        )
+        return self.alias(
+            selling_stock=Coalesce(models.Subquery(variants.values("available")[:1]), Decimal(0))
+        )
+
+    def visible(self, *, category_ids=None):
+        visible = self.filter(is_active=True, variants__is_active=True).distinct()
+        if category_ids is not None:
+            return visible.filter(category_id__in=category_ids)
         # Evaluate the category hierarchy without a fixed depth limit.
         parents = dict(Category.objects.values_list("pk", "parent_id"))
         inactive = set(Category.objects.filter(is_active=False).values_list("pk", flat=True))
@@ -249,58 +255,24 @@ class ProductQuerySet(models.QuerySet):
                     break
                 seen.add(current)
                 current = parents.get(current)
-        return (
-            self.filter(is_active=True)
-            .filter(models.Q(variants__is_active=True))
-            .exclude(category_id__in=hidden)
-            .distinct()
-        )
+        return visible.exclude(category_id__in=hidden)
 
 
 class Product(AttributedModel):
     name = models.CharField(max_length=200)
-    price = models.DecimalField(
-        "Price (PKR)",
-        max_digits=12,
-        decimal_places=2,
-        default=0,
-        validators=[MinValueValidator(0)],
-    )
-    quantity = models.PositiveIntegerField("Available quantity", default=0)
-    is_on_sale = models.BooleanField("Active on sale", default=False)
-    discount_percentage = models.PositiveSmallIntegerField(
-        "Discount percentage",
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(100)],
-        help_text="Enter a percentage from 1 to 100.",
-    )
     description = models.TextField(blank=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     brand = models.ForeignKey(
         Brand, on_delete=models.PROTECT, related_name="products", null=True, blank=True
     )
     is_active = models.BooleanField(default=True)
+    is_featured = models.BooleanField("Featured product", default=False)
     objects = ProductQuerySet.as_manager()
 
     class Meta:
         ordering = ["name", "pk"]
         permissions = [("override_sku", "Can override or correct a SKU before its first order")]
         constraints = [
-            models.CheckConstraint(
-                condition=models.Q(price__gte=0), name="product_price_nonnegative"
-            ),
-            models.CheckConstraint(
-                condition=(
-                    models.Q(is_on_sale=False, discount_percentage__isnull=True)
-                    | models.Q(
-                        is_on_sale=True,
-                        discount_percentage__gte=1,
-                        discount_percentage__lte=100,
-                    )
-                ),
-                name="product_sale_discount_consistent",
-            ),
             models.CheckConstraint(condition=~models.Q(name=""), name="product_name_not_empty"),
         ]
 
@@ -314,13 +286,6 @@ class Product(AttributedModel):
     @property
     def display_variant(self):
         return next((variant for variant in self.variants.all() if variant.is_active), None)
-
-    @property
-    def sale_price(self):
-        if not self.is_on_sale or self.discount_percentage is None:
-            return self.price
-        multiplier = discount_multiplier(self.discount_percentage)
-        return (self.price * multiplier).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     @property
     def is_effectively_active(self):
@@ -360,12 +325,6 @@ class Product(AttributedModel):
             raise ValidationError({"name": "Enter a product name."})
         if self.category_id and Category.objects.parents().filter(pk=self.category_id).exists():
             raise ValidationError({"category": "Choose a category, rather than a parent category."})
-        if self.is_on_sale and self.discount_percentage is None:
-            raise ValidationError(
-                {"discount_percentage": "Enter the percentage discount for this sale."}
-            )
-        if not self.is_on_sale:
-            self.discount_percentage = None
 
     def save(self, *args, **kwargs):
         if kwargs.get("update_fields") is not None and not kwargs["update_fields"]:
@@ -398,6 +357,12 @@ class Product(AttributedModel):
                 variant.save(force_insert=True)
             return result
 
+    def delete(self, *args, **kwargs):
+        with transaction.atomic():
+            # The deletion collector archives balances before removing their variants.
+            type(self).objects.select_for_update().filter(pk=self.pk).exists()
+            return super().delete(*args, **kwargs)
+
 
 class ProductVariant(AttributedModel):
     class Unit(models.TextChoices):
@@ -410,15 +375,30 @@ class ProductVariant(AttributedModel):
     barcode = models.CharField(max_length=100, blank=True)
     inventory_unit = models.CharField(max_length=5, choices=Unit.choices, default=Unit.EACH)
     package_content = models.CharField(max_length=100, blank=True)
-    price = models.DecimalField(
-        "Price (PKR)",
+    regular_price = models.DecimalField(
+        "Regular price (PKR)",
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+        validators=[MinValueValidator(0)],
+    )
+    cost = models.DecimalField(
+        "Cost (PKR)",
         max_digits=12,
         decimal_places=2,
         null=True,
         blank=True,
         validators=[MinValueValidator(0)],
-        help_text="Leave blank to use the product price.",
     )
+    sale_price = models.DecimalField(
+        "Sale price (PKR)",
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    is_on_sale = models.BooleanField("Active on sale", default=False)
     description = models.TextField(
         blank=True, help_text="Leave blank to use the product description."
     )
@@ -440,8 +420,13 @@ class ProductVariant(AttributedModel):
                 name="variant_inventory_unit_valid",
             ),
             models.CheckConstraint(
-                condition=models.Q(price__isnull=True) | models.Q(price__gte=0),
-                name="variant_price_nonnegative",
+                condition=models.Q(regular_price__gte=0, cost__gte=0, sale_price__gte=0),
+                name="variant_prices_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_on_sale=False)
+                | models.Q(sale_price__isnull=False, sale_price__lt=models.F("regular_price")),
+                name="variant_active_sale_valid",
             ),
             models.UniqueConstraint(
                 Lower(Trim("sku")), name="product_variant_sku_normalized_unique"
@@ -470,16 +455,54 @@ class ProductVariant(AttributedModel):
         return next((photo for photo in self.photos.all() if photo.is_primary), None)
 
     @property
-    def sale_price(self):
-        price = self.product.price if self.price is None else self.price
-        if not self.product.is_on_sale or self.product.discount_percentage is None:
-            return price
-        return (price * discount_multiplier(self.product.discount_percentage)).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
+    def available_stock(self):
+        balance = getattr(self, "inventory_balance", None)
+        return balance.available if balance is not None else Decimal(0)
+
+    @property
+    def low_stock(self):
+        balance = getattr(self, "inventory_balance", None)
+        return balance is not None and balance.is_low_stock
+
+    @property
+    def selling_price(self):
+        return self.sale_price if self.is_on_sale else self.regular_price
+
+    @property
+    def discount_percentage(self):
+        if self.is_on_sale:
+            discount = (self.regular_price - self.sale_price) * 100 / self.regular_price
+            return (
+                format(discount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
+                .rstrip("0")
+                .rstrip(".")
+            )
+        return None
 
     def clean(self):
         super().clean()
+        if self.is_on_sale and (
+            self.sale_price is None
+            or (
+                isinstance(self.regular_price, Decimal)
+                and isinstance(self.sale_price, Decimal)
+                and self.regular_price.is_finite()
+                and self.sale_price.is_finite()
+                and self.sale_price >= self.regular_price
+            )
+        ):
+            raise ValidationError(
+                {"sale_price": "Enter a sale price lower than the regular price."}
+            )
+        if (
+            self.pk
+            and InventoryBalance.objects.filter(variant_id=self.pk)
+            .exclude(inventory_unit=self.inventory_unit)
+            .exists()
+        ):
+            raise ValidationError(
+                {"inventory_unit": "An inventory unit cannot change after stock tracking starts."}
+            )
         self.sku = self.sku.strip().upper()
         if (not self.sku and not self._state.adding) or (self.sku and not self.sku.isprintable()):
             raise ValidationError({"sku": "Enter a non-empty printable SKU."})
@@ -551,6 +574,141 @@ class ProductVariant(AttributedModel):
             if type(self).objects.filter(pk=self.pk, is_default=True).exists():
                 raise ValidationError("Choose another default before deleting this variant.")
             return super().delete(*args, **kwargs)
+
+
+def stock_unit_constraint(*fields):
+    def matches_precision(places):
+        checks = models.Q()
+        for field in fields:
+            checks &= models.Q(Exact(models.F(field), Round(models.F(field), precision=places)))
+        return checks
+
+    return (models.Q(inventory_unit=ProductVariant.Unit.KG) & matches_precision(1)) | (
+        models.Q(inventory_unit=ProductVariant.Unit.EACH) & matches_precision(0)
+    )
+
+
+class InventoryBalance(models.Model):
+    variant = models.OneToOneField(
+        ProductVariant, null=True, on_delete=models.SET_NULL, related_name="inventory_balance"
+    )
+    variant_key = models.PositiveBigIntegerField(unique=True)
+    product_key = models.PositiveBigIntegerField()
+    product_name = models.CharField(max_length=200)
+    variant_label = models.TextField()
+    sku = models.CharField(max_length=100)
+    inventory_unit = models.CharField(max_length=5, choices=ProductVariant.Unit.choices)
+    on_hand = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    reserved = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    low_stock_threshold = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        permissions = [("adjust_variant_stock", "Can make manual variant stock adjustments")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    on_hand__range=(0, Decimal("9999999999.99")),
+                    reserved__range=(0, models.F("on_hand")),
+                    low_stock_threshold__range=(0, Decimal("9999999999.99")),
+                ),
+                name="inventory_balance_bounds",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(variant__isnull=True)
+                | models.Q(variant=models.F("variant_key")),
+                name="inventory_balance_variant_identity",
+            ),
+            models.CheckConstraint(
+                condition=stock_unit_constraint("on_hand", "reserved", "low_stock_threshold"),
+                name="inventory_balance_unit_precision",
+            ),
+        ]
+
+    @property
+    def available(self):
+        return self.on_hand - self.reserved
+
+    @property
+    def is_low_stock(self):
+        return self.available <= self.low_stock_threshold
+
+
+class StockMovementQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise PermissionDenied("Stock movement history cannot be changed.")
+
+    def delete(self):
+        raise PermissionDenied("Stock movement history cannot be deleted.")
+
+
+class StockMovement(models.Model):
+    class Kind(models.TextChoices):
+        OPENING = "opening", "Opening stock"
+        ADJUSTMENT = "adjustment", "Adjustment"
+        ORDER = "order", "Order deduction"
+
+    variant_key = models.PositiveBigIntegerField()
+    product_key = models.PositiveBigIntegerField()
+    product_name = models.CharField(max_length=200)
+    variant_label = models.TextField()
+    sku = models.CharField(max_length=100)
+    inventory_unit = models.CharField(max_length=5, choices=ProductVariant.Unit.choices)
+    operation_key = models.CharField(max_length=128, unique=True)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    before = models.DecimalField(max_digits=12, decimal_places=2)
+    after = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.CharField(max_length=255)
+    actor_id = models.PositiveBigIntegerField(null=True)
+    actor_name = models.CharField(max_length=150, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+    objects = StockMovementQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-occurred_at", "-pk"]
+        indexes = [
+            models.Index(fields=["variant_key", "-occurred_at"], name="stock_movement_history")
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["variant_key"],
+                condition=models.Q(kind="opening"),
+                name="stock_movement_one_opening",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(kind="opening", before=0, amount__gte=0)
+                    | (models.Q(kind="adjustment", actor_id__isnull=False) & ~models.Q(amount=0))
+                    | models.Q(kind="order", amount__lt=0)
+                ),
+                name="stock_movement_kind_sign",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    before__range=(0, Decimal("9999999999.99")),
+                    after__range=(0, Decimal("9999999999.99")),
+                    after=models.F("before") + models.F("amount"),
+                ),
+                name="stock_movement_reconciles",
+            ),
+            models.CheckConstraint(
+                condition=stock_unit_constraint("amount", "before", "after"),
+                name="stock_movement_unit_precision",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(operation_key="") & ~models.Q(reason=""),
+                name="stock_movement_has_reason_and_key",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding or kwargs.get("force_update") or kwargs.get("update_fields"):
+            raise PermissionDenied("Stock movement history cannot be changed.")
+        kwargs["force_insert"] = True
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionDenied("Stock movement history cannot be deleted.")
 
 
 class SkuIdentifierQuerySet(models.QuerySet):

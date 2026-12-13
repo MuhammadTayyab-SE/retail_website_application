@@ -44,6 +44,20 @@ class RetailAdminSite(AdminSite):
             for app in context["available_apps"]
         )
         route = request.resolver_match.url_name if request.resolver_match else ""
+        product_editors = {
+            "catalog_product_add",
+            "catalog_product_change",
+            "catalog_product_variant_add",
+            "catalog_product_variant_change",
+        }
+        stock_forms = {"catalog_product_stock", "catalog_stock_adjustment"}
+        context["is_product_editor"] = route in product_editors
+        context["uses_product_form_styles"] = route in (product_editors | stock_forms)
+        context["is_product_list"] = route == "catalog_product_changelist"
+        context["is_catalog_workspace"] = route == "catalog-view"
+        context["is_inventory_workspace"] = (
+            route.startswith("catalog_stock_") or route in stock_forms
+        )
         context["workspace_header"] = {
             "index": "Overview",
             "catalog_category_changelist": "Categories",
@@ -83,6 +97,35 @@ class RetailAdminSite(AdminSite):
             "catalog.view_product"
         ) or request.user.has_perm("catalog.change_product")
         context["can_add_products"] = request.user.has_perm("catalog.add_product")
+        can_adjust_stock = request.user.has_perm("catalog.adjust_variant_stock")
+        context["can_view_stock"] = (
+            request.user.has_perm("catalog.view_inventorybalance") or can_adjust_stock
+        )
+        context["stock_navigation"] = [
+            {
+                "route": "admin:catalog_stock_overview",
+                "title": "Stock Overview",
+                "active": route == "catalog_stock_overview",
+                "visible": context["can_view_stock"],
+            },
+            {
+                "route": "admin:catalog_stock_adjustments",
+                "title": "Adjustments",
+                "active": route
+                in {
+                    "catalog_stock_adjustments",
+                    "catalog_stock_adjustment",
+                    "catalog_product_stock",
+                },
+                "visible": can_adjust_stock,
+            },
+            {
+                "route": "admin:catalog_stock_histories",
+                "title": "History",
+                "active": route in {"catalog_stock_histories", "catalog_stock_history"},
+                "visible": context["can_view_stock"],
+            },
+        ]
         context["can_view_brands"] = request.user.has_perm(
             "catalog.view_brand"
         ) or request.user.has_perm("catalog.change_brand")
@@ -124,9 +167,35 @@ class RetailAdminSite(AdminSite):
         return context
 
     def get_urls(self):
+        from catalog import stock_admin
         from checkout import admin_views
 
         return [
+            path(
+                "stock/", self.admin_view(stock_admin.stock_overview), name="catalog_stock_overview"
+            ),
+            path(
+                "stock/adjustments/",
+                self.admin_view(stock_admin.stock_overview),
+                {"section": "adjustments"},
+                name="catalog_stock_adjustments",
+            ),
+            path(
+                "stock/history/",
+                self.admin_view(stock_admin.stock_overview),
+                {"section": "history"},
+                name="catalog_stock_histories",
+            ),
+            path(
+                "stock/<int:variant_id>/history/",
+                self.admin_view(stock_admin.stock_history),
+                name="catalog_stock_history",
+            ),
+            path(
+                "stock/<int:variant_id>/adjust/",
+                self.admin_view(stock_admin.stock_adjustment),
+                name="catalog_stock_adjustment",
+            ),
             path("orders/", self.admin_view(admin_views.orders_dashboard), name="orders"),
             path(
                 "orders/export/", self.admin_view(admin_views.orders_export), name="orders-export"
@@ -199,11 +268,11 @@ class RetailAdminSite(AdminSite):
         if request.user.has_perm("catalog.view_product") or request.user.has_perm(
             "catalog.change_product"
         ):
-            context["product_summary"] = Product.objects.aggregate(
+            context["product_summary"] = Product.objects.with_selling_price().aggregate(
                 total=Count("pk"),
                 active=Count("pk", filter=Q(is_active=True)),
                 inactive=Count("pk", filter=Q(is_active=False)),
-                on_sale=Count("pk", filter=Q(is_on_sale=True)),
+                on_sale=Count("pk", filter=Q(display_on_sale=True)),
             )
             context["recent_products"] = Product.objects.select_related("category").order_by("-pk")[
                 :5

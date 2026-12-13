@@ -21,20 +21,23 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from checkout.models import order_quantity_summary
+from checkout.services import rounded_money
+
 
 def receipt_details(order):
     lines = list(order.items.all())
-    gross = sum((item.regular_price * item.quantity for item in lines), Decimal("0.00"))
-    discount = sum(
-        ((item.regular_price - item.unit_price) * item.quantity for item in lines), Decimal("0.00")
+    gross = sum(
+        (rounded_money(item.regular_price * item.quantity) for item in lines), Decimal("0.00")
     )
+    discount = gross - sum((item.line_total for item in lines), Decimal("0.00"))
     pickup = order.delivery_method == "pickup"
     pending = order.status == "delivery_review"
     return {
         "items": lines,
         "gross_subtotal": gross,
         "item_discount": discount,
-        "quantity": sum(item.quantity for item in lines),
+        "quantity_summary": order_quantity_summary(lines),
         "product_count": len(lines),
         "date": timezone.localtime(order.created_at, ZoneInfo("Asia/Karachi")).strftime(
             "%d %b %Y, %I:%M %p PKT"
@@ -188,7 +191,7 @@ def receipt_pdf(order):
             metadata,
             Spacer(1, 18),
             paragraph(
-                f"ITEM SUMMARY - {data['product_count']} products / {data['quantity']} items"
+                f"ITEM SUMMARY - {data['product_count']} products / {data['quantity_summary']}"
             ),
             Spacer(1, 8),
         ]
@@ -209,7 +212,7 @@ def receipt_pdf(order):
         rows.append(
             [
                 [paragraph(item.name), paragraph(f"SKU: {item.sku or '-'}", label)],
-                paragraph(item.quantity, right),
+                paragraph(item.quantity_label, right),
                 paragraph(money(item.regular_price), right),
                 paragraph(money(item.unit_price), right)
                 if item.regular_price > item.unit_price

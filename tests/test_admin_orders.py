@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from access.admin import RoleForm
 from access.models import AuditEvent, Role, WorkerProfile
+from catalog.models import StockMovement
 from checkout.models import DeliveryPolicy, Order
 from checkout.services import place_order, policy_totals, priced_items, quote_snapshot
 from tests.test_checkout import details, fixture
@@ -217,8 +218,9 @@ class AdminOrdersTests(TestCase):
             self.assertEqual(self.order.status, status)
         self.assertEqual(self.order.payment_status, "unpaid")
         self.product.refresh_from_db()
-        self.assertEqual(self.product.quantity, 3)
+        self.assertEqual(self.product.default_variant.available_stock, 3)
         self.assertEqual(str(self.order.total), "307.50")
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
         self.assertEqual(
             AuditEvent.objects.filter(action="status_change", module="checkout.order").count(), 4
         )
@@ -325,13 +327,18 @@ class AdminOrdersTests(TestCase):
         self.order.refresh_from_db()
         self.product.refresh_from_db()
         self.assertEqual(
-            (self.order.payment_status, self.order.status, self.product.quantity),
+            (
+                self.order.payment_status,
+                self.order.status,
+                self.product.default_variant.available_stock,
+            ),
             ("paid", "placed", 3),
         )
         event = AuditEvent.objects.get(action="cash_collected")
         self.assertEqual(event.details["amount"], "307.50")
         self.assertEqual(self.client.post(url, data).status_code, 409)
         self.assertEqual(AuditEvent.objects.filter(action="cash_collected").count(), 1)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
         from checkout.receipts import receipt_details
 
         self.assertIn("Payment received", receipt_details(self.order)["message"])
@@ -430,6 +437,7 @@ class AdminOrdersTests(TestCase):
         self.assertEqual(self.order.shipping_details["pieces"], 2)
         self.assertEqual(self.order.shipping_details["tracking"], "ABC-123")
         self.assertEqual(str(self.order.total), "307.50")
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
         self.assertEqual(self.order.contact["first_name"], "Test")
         self.assertEqual(AuditEvent.objects.filter(action="shipping_details_change").count(), 1)
         self.assertEqual(self.client.post(url, data).status_code, 409)
@@ -533,11 +541,13 @@ class AdminOrdersTests(TestCase):
             landmark="Corrected landmark",
             postal_code="54000",
         )
+        data = {key: value for key, value in data.items() if value is not None}
         self.assertEqual(self.client.post(url, data).status_code, 302)
         self.order.refresh_from_db()
         self.assertEqual(self.order.address["address"], "99 Corrected Street")
         self.assertEqual(self.order.address["notes"], before["notes"])
         self.assertEqual(str(self.order.total), "307.50")
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
         self.assertNotIn("address", self.order.shipping_details)
         self.assertNotIn("correct_address", self.order.shipping_details)
         event = AuditEvent.objects.filter(action="shipping_details_change").latest("pk")
@@ -723,6 +733,7 @@ class AdminOrdersTests(TestCase):
         self.assertEqual(policy.allowed_cities, ["Lahore"])
         self.order.refresh_from_db()
         self.assertEqual(str(self.order.total), "307.50")
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
         self.assertEqual(AuditEvent.objects.filter(action="order_settings_change").count(), 1)
         self.assertEqual(self.client.post(url, data).status_code, 409)
 

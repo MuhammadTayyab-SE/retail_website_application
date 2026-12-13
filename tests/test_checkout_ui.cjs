@@ -36,7 +36,7 @@ async function page({ payload, fail = false, pickup = false, empty = false }) {
   const deliverySection = element();
   deliverySection.querySelectorAll = () => [form.elements.city, form.elements.address];
   let request;
-  const records = empty ? [] : [['live-11', { name: 'Milk', price: 10000, salePrice: 7500,
+  const records = empty ? [] : [['live-11:4', { name: 'Milk', price: 10000, salePrice: 7500,
     quantity: 2, stock: 5, image: '/products/photos/1/' }]];
   const edits = [];
   const runtime = {
@@ -54,6 +54,7 @@ async function page({ payload, fail = false, pickup = false, empty = false }) {
       return { ok: true, headers: { get() { return 'application/json'; } }, json: async () => payload };
     },
   };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../catalog/static/catalog/cart_quantity.js'), 'utf8'), runtime);
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../catalog/static/catalog/checkout/checkout.js'), 'utf8'), runtime);
   await new Promise(resolve => setImmediate(resolve));
   return { node, form, request, deliverySection, edits };
@@ -61,7 +62,7 @@ async function page({ payload, fail = false, pickup = false, empty = false }) {
 
 function quote(canPlace = true) {
   return {
-    items: [{ id: 'live-11', stock: 5, name: 'Milk', quantity: 2, unit_price: '75.00', regular_price: '100.00', line_total: '150.00', image: '/products/photos/1/' }],
+    items: [{ id: 'live-11:4', stock: 5, name: 'Milk', quantity: 2, unit_price: '75.00', regular_price: '100.00', line_total: '150.00', image: '/products/photos/1/' }],
     subtotal: '150.00', delivery_fee: '200.00', tax: '0.00', total: '350.00',
     free_delivery_threshold: '5000.00', free_delivery_remaining: '4850.00',
     can_place_order: canPlace, error: canPlace ? '' : 'The minimum order is PKR 1500.00.', quote_token: 'test-quote',
@@ -91,6 +92,7 @@ test('pickup quotes send fulfillment choice and do not require a delivery addres
   Object.assign(data, { delivery_fee: '0.00', total: '150.00', free_delivery_threshold: null, free_delivery_remaining: null });
   const ui = await page({ pickup: true, payload: data });
   assert.equal(ui.request.delivery_method, 'pickup');
+  assert.equal(ui.request.items[0].quantity, '2');
   assert.equal(ui.form.elements.address.required, false);
   assert.equal(ui.form.elements.city.disabled, true);
   assert.equal(ui.deliverySection.hidden, true);
@@ -112,7 +114,7 @@ test('summary quantity and delete controls send edits to the shared cart', async
   const plus = row.querySelector('[data-checkout-action="increase"]');
   ui.node('#checkout-items').listeners.click({ target: plus });
   assert.equal(ui.edits[0].action, 'increase');
-  assert.equal(ui.edits[0].id, 'live-11');
+  assert.equal(ui.edits[0].id, 'live-11:4');
   assert.equal(ui.edits[0].limit, 5);
   const remove = row.querySelector('[data-checkout-action="remove"]');
   assert.equal(remove.children[0].className, 'far fa-trash-alt');

@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const quantities = globalThis.retailQuantity;
   const data = JSON.parse(document.querySelector('#product-data').textContent);
   const main = document.querySelector('#product-image');
   const thumbnails = document.querySelector('#product-thumbnails');
@@ -34,10 +35,17 @@
   function viewOption(id) {
     const option = data.options.find(item => item.id === id) || data.options[0];
     document.querySelector('#product-price').textContent = money(option.price);
-    document.querySelector('#product-regular-price').textContent = money(option.regular_price);
+    const regular = document.querySelector('#product-regular-price');
+    regular.textContent = money(option.regular_price);
+    regular.hidden = !option.is_on_sale;
+    const discount = document.querySelector('#product-discount');
+    discount.textContent = `-${option.discount}%`;
+    discount.hidden = !option.is_on_sale;
     document.querySelector('#product-description').textContent = option.description || 'No description available.';
     document.querySelector('#product-sku').textContent = option.sku || '—';
     document.querySelector('#product-unit').textContent = option.unit;
+    document.querySelector('#product-stock-label').textContent = option.in_stock ? 'In stock' : 'Out of stock';
+    document.querySelector('.product-availability').classList.toggle('unavailable', !option.in_stock);
     document.querySelectorAll('[data-variant]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.variant === option.id));
     });
@@ -63,10 +71,13 @@
   }
 
   function selection() {
-    if (!data.stock) return [];
+    if (!data.options.some(option => option.in_stock)) return [];
     const rows = [...document.querySelectorAll('[data-variant-row]')];
     if (!rows.length) return [{ option: data.options[0], input: document.querySelector('#product-quantity') }];
-    return rows.filter(row => row.querySelector('input[type="checkbox"]').checked).map(row => ({
+    return rows.filter(row => {
+      const checkbox = row.querySelector('input[type="checkbox"]');
+      return checkbox.checked && !checkbox.disabled;
+    }).map(row => ({
       option: data.options.find(option => option.id === row.dataset.variantRow),
       input: row.querySelector('input[type="number"]'),
     }));
@@ -74,12 +85,22 @@
 
   function updateTotal() {
     const items = selection();
-    const valid = items.length && items.every(item => item.input.checkValidity());
-    const count = items.reduce((sum, item) => sum + Number(item.input.value), 0);
-    const total = items.reduce((sum, item) => sum + Number(item.option.price) * Number(item.input.value), 0);
+    const anyStock = data.options.some(option => option.in_stock);
+    const valid = items.length && items.every(item => (
+      item.option.in_stock && item.input.checkValidity()
+      && quantities.ticks(item.input.value, item.option.unit) > 0
+      && quantities.ticks(item.input.value, item.option.unit) <= quantities.limit(item.option.stock, item.option.unit)
+    ));
+    const lines = items.map(item => quantities.lineCents(
+      Math.round(Number(item.option.price) * 100), item.input.value, item.option.unit
+    ));
+    const total = lines.reduce((sum, line) => sum + (line ?? 0), 0);
     const output = document.querySelector('#product-selection-total');
-    output.textContent = !data.stock ? '' : !items.length ? 'Select an option' : !valid ? 'Enter a valid quantity' : count > data.stock ? `Only ${data.stock} units available in total` : `${count} item${count === 1 ? '' : 's'} · ${money(total)}`;
-    document.querySelector('#product-add').disabled = !valid || count > data.stock;
+    output.textContent = !anyStock ? '' : !items.length ? 'Select an option'
+      : !valid ? 'Enter a valid quantity'
+        : lines.includes(null) || !Number.isSafeInteger(total) ? 'Total available at checkout'
+          : money(total / 100);
+    document.querySelector('#product-add').disabled = !valid;
   }
   document.querySelectorAll('[data-variant]').forEach(button => {
     button.addEventListener('click', () => viewOption(button.dataset.variant));
@@ -108,15 +129,16 @@
     updateTotal();
     if (document.querySelector('#product-add').disabled) return;
     document.dispatchEvent(new CustomEvent('snapshot:add-items', { detail: selection().map(item => ({
-      id: `live-${data.product}${item.option.id ? `:${item.option.id}` : ''}`,
+      id: `live-${data.product}:${item.option.id}`,
       name: `${data.name}${item.option.id ? ` — ${item.option.label}` : ''}`,
       quantity: Number(item.input.value),
+      unit: item.option.unit,
       description: item.option.description,
       image: data.photos.find(photo => photo.variant === item.option.id)?.src || '',
       price: Math.round(Number(item.option.regular_price) * 100),
       salePrice: item.option.price !== item.option.regular_price
         ? Math.round(Number(item.option.price) * 100) : null,
-      stock: data.stock,
+      stock: item.option.stock,
     })) }));
   });
   viewOption(data.selected);

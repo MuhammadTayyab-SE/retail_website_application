@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const quantities = globalThis.retailQuantity;
   const form = document.querySelector('#checkout-form');
   const submit = document.querySelector('#checkout-submit');
   const feedback = document.querySelector('#checkout-feedback');
@@ -12,23 +13,25 @@
   const knownStock = new Map();
   function cartRecords() {
     try {
-      const records = JSON.parse(sessionStorage.getItem('retail-preview-basket-v1') || '[]');
+      const records = JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]');
       if (!Array.isArray(records)) return [];
-      return records.filter(record => Array.isArray(record) && record[1]
-        && Number.isSafeInteger(record[1].quantity) && record[1].quantity > 0);
+      return records.filter(record => {
+        const item = Array.isArray(record) && record[1];
+        const amount = item && quantities.ticks(item.quantity, item.unit);
+        return amount > 0 && amount <= quantities.maximum;
+      });
     } catch { return []; }
   }
   function cartItems() {
-    return cartRecords().map(([id, item]) => ({ id, quantity: item.quantity }));
+    return cartRecords().map(([id, item]) => ({ id, quantity: quantities.text(quantities.ticks(item.quantity, item.unit)) }));
   }
   function renderSummary(data) {
     const host = document.querySelector('#checkout-items');
     const focusAction = document.activeElement?.dataset?.checkoutAction;
     const focusId = document.activeElement?.closest('[data-checkout-id]')?.dataset.checkoutId;
     host.replaceChildren();
-    let count = 0;
+    const count = quantities.count(data.items);
     data.items.forEach(item => {
-      count += item.quantity;
       if (!data.preview && item.stock != null) knownStock.set(item.id, item.stock);
       const row = document.createElement('div');
       row.className = 'checkout-order-item';
@@ -64,13 +67,15 @@
         button.dataset.checkoutAction = action;
         button.textContent = action === 'increase' ? '+' : '-';
         button.setAttribute('aria-label', `${action === 'increase' ? 'Increase' : 'Decrease'} quantity of ${item.name}`);
-        button.disabled = placing || (action === 'decrease' && item.quantity <= 1)
-          || (action === 'increase' && item.stock != null && item.quantity >= item.stock);
+        const amount = quantities.ticks(item.quantity, item.unit);
+        const step = quantities.step(item.unit);
+        button.disabled = placing || (action === 'decrease' && amount <= step)
+          || (action === 'increase' && amount + step > quantities.limit(item.stock, item.unit));
         controls.append(button);
         if (action === 'decrease') {
           const quantity = document.createElement('span');
-          quantity.textContent = String(item.quantity);
-          quantity.setAttribute('aria-label', `Quantity: ${item.quantity}`);
+          quantity.textContent = quantities.label(item.quantity, item.unit);
+          quantity.setAttribute('aria-label', `Quantity: ${quantity.textContent}`);
           controls.append(quantity);
         }
       }
@@ -123,13 +128,15 @@
     const items = cartRecords().map(([id, item]) => {
       const cents = item.salePrice ?? item.price;
       const unit = Number.isSafeInteger(cents) ? cents / 100 : null;
-      return { id, stock: knownStock.get(id) ?? item.stock, name: item.name, image: item.image, quantity: item.quantity,
-        unit_price: unit, regular_price: Number.isSafeInteger(item.price) ? item.price / 100 : null,
-        line_total: unit == null ? null : unit * item.quantity };
+      return { id, stock: knownStock.get(id) ?? item.stock, name: item.name, image: item.image,
+        quantity: item.quantity, unit: item.unit, unit_price: unit,
+        regular_price: Number.isSafeInteger(item.price) ? item.price / 100 : null,
+        line_cents: quantities.lineCents(cents, item.quantity, item.unit) };
     });
+    const subtotal = items.reduce((sum, item) => sum + (item.line_cents ?? 0), 0);
     renderSummary({ items, preview: true,
-      subtotal: items.every(item => item.line_total != null)
-        ? items.reduce((sum, item) => sum + item.line_total, 0) : null });
+      subtotal: items.every(item => item.line_cents != null) && Number.isSafeInteger(subtotal)
+        ? subtotal / 100 : null });
   }
   function error(message, focus = false) {
     feedback.textContent = message;
@@ -227,10 +234,11 @@
       const data = await post(form.dataset.orderUrl, { items, quote_token: quoteToken, details: Object.fromEntries(new FormData(form)) });
       try {
         const purchased = new Map(items.map(item => [item.id, item.quantity]));
-        const remaining = JSON.parse(sessionStorage.getItem('retail-preview-basket-v1') || '[]')
-          .map(([id, item]) => [id, { ...item, quantity: item.quantity - (purchased.get(id) || 0) }])
+        const remaining = JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]')
+          .map(([id, item]) => [id, { ...item, quantity: quantities.number(
+            quantities.ticks(item.quantity, item.unit) - quantities.ticks(purchased.get(id) || 0, item.unit)) }])
           .filter(([, item]) => item.quantity > 0);
-        sessionStorage.setItem('retail-preview-basket-v1', JSON.stringify(remaining));
+        sessionStorage.setItem('retail-preview-basket-v2', JSON.stringify(remaining));
       } catch { /* The order exists even if browser storage became unavailable. */ }
       window.location.assign(data.confirmation_url);
     } catch (failure) {

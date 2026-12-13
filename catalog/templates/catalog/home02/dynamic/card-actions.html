@@ -1,10 +1,10 @@
 {% load l10n %}
-<div class="homepage-card-actions" data-cart-description="{{ product.description }}" data-cart-price="{{ product.price|unlocalize }}" data-cart-sale-price="{% if product.is_on_sale %}{{ product.sale_price|unlocalize }}{% endif %}" data-cart-stock="{{ product.quantity|unlocalize }}">
-  {% if product.quantity %}
+<div class="homepage-card-actions" data-cart-description="{{ product.description }}" data-cart-price="{{ product.display_variant.regular_price|unlocalize }}" data-cart-sale-price="{% if product.display_variant.is_on_sale %}{{ product.display_variant.selling_price|unlocalize }}{% endif %}" data-cart-stock="{{ product.display_variant.available_stock|floatformat:'-2u' }}" data-cart-unit="{{ product.display_variant.inventory_unit }}">
+  {% if product.display_variant.available_stock %}
   <a href="#" class="homepage-card-cart rtsb-add-to-cart-btn" aria-label="Add {{ product.name }} to preview basket">
   {% else %}
   <span class="homepage-card-cart homepage-card-cart-unavailable" aria-disabled="true">
   {% endif %}
-    <span>{% if product.quantity %}Add to cart{% else %}Out of stock{% endif %}</span>
-  {% if product.quantity %}</a>{% else %}</span>{% endif %}
+    <span>{% if product.display_variant.available_stock %}Add to cart{% else %}Out of stock{% endif %}</span>
+  {% if product.display_variant.available_stock %}</a>{% else %}</span>{% endif %}
 </div>

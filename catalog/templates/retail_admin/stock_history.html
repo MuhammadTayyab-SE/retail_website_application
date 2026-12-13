@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+{% block content_title %}
+<div class="retail-page-heading">
+  <div><h1>Stock history</h1><p>{% if variant %}{{ variant.product.name }} · {{ variant.label }} · {{ variant.sku }}{% else %}{{ archived.product_name }} · {{ archived.variant_label }} · {{ archived.sku }} · Archived{% endif %}</p></div>
+  <div class="retail-heading-actions"><a class="retail-button secondary" href="{% url 'admin:catalog_stock_histories' %}{% if archived %}?status=archived{% endif %}">All stock history</a>{% if variant and can_adjust_stock %}<a class="retail-button" href="{% url 'admin:catalog_stock_adjustment' variant.pk %}">Adjust stock</a>{% endif %}</div>
+</div>
+{% endblock %}
+{% block content %}
+<section class="retail-card">
+  <div class="retail-table-scroll"><table class="retail-category-table">
+    <thead><tr><th scope="col">Time</th><th scope="col">Movement</th><th scope="col">Recorded item</th><th scope="col">Recorded SKU</th><th scope="col">Change</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Reason</th><th scope="col">Recorded by</th></tr></thead>
+    <tbody>{% for movement in page %}
+      <tr><th scope="row"><time datetime="{{ movement.occurred_at|date:'c' }}">{{ movement.occurred_at|date:"M j, Y H:i" }}</time></th><td>{{ movement.get_kind_display }}</td><td>{{ movement.product_name }} / {{ movement.variant_label }}</td><td>{{ movement.sku }}</td><td>{% if movement.amount > 0 %}+{% endif %}{{ movement.amount|floatformat:"-2" }} {{ movement.inventory_unit }}</td><td>{{ movement.before|floatformat:"-2" }}</td><td>{{ movement.after|floatformat:"-2" }}</td><td>{{ movement.reason }}</td><td>{{ movement.actor_name|default:"System" }}</td></tr>
+    {% empty %}<tr><td colspan="9">No stock movements have been recorded.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "retail_admin/stock_pagination.html" %}
+</section>
+{% endblock %}

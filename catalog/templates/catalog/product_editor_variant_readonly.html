@@ -1,0 +1,1 @@
+{% if form.instance.pk %}<div class="variant-fields"><p>SKU {{ form.instance.sku }}</p><p>{{ form.instance.get_inventory_unit_display }}</p><p>PKR {{ form.instance.regular_price|floatformat:2 }}</p>{% if form.instance.is_on_sale %}<p>Sale PKR {{ form.instance.sale_price|floatformat:2 }}</p>{% endif %}</div>{% endif %}

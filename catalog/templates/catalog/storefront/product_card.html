@@ -12,9 +12,9 @@
         </span>
       {% endif %}
     {% endwith %}
-    {% if product.is_on_sale %}
+    {% if product.display_variant.is_on_sale %}
       <span class="sale-badge">
-        {{ product.discount_percentage }}% off
+        {{ product.display_variant.discount_percentage }}% off
       </span>
     {% endif %}
   </div>
@@ -26,25 +26,25 @@
       {{ product.name }}
     </h3>
     <p class="price">
-      PKR {{ product.sale_price|floatformat:2 }}
+      PKR {{ product.display_variant.selling_price|floatformat:2 }}
       {% if product.display_variant.inventory_unit %}
         <span>
           / {{ product.display_variant.get_inventory_unit_display }}
         </span>
       {% endif %}
     </p>
-    {% if product.is_on_sale %}
+    {% if product.display_variant.is_on_sale %}
       <p class="original-price">
         <span class="sr-only">
           Original price
         </span>
         <del>
-          PKR {{ product.price|floatformat:2 }}
+          PKR {{ product.display_variant.regular_price|floatformat:2 }}
         </del>
       </p>
     {% endif %}
-    <p class="stock {% if not product.quantity %} unavailable {% endif %} ">
-      {% if product.quantity %}
+    <p class="stock {% if not product.display_variant.available_stock %} unavailable {% endif %} ">
+      {% if product.display_variant.available_stock %}
         <span aria-hidden="true">
           ●
         </span>
