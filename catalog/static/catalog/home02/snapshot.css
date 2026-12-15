@@ -711,7 +711,6 @@
   :is(#rtsb-container-138192095, #homepage-sale-carousel) .homepage-featured-price .price { font-size: 15px; }
 }
 @media (max-width: 767px) {
-  .elementor-178 .elementor-element:is(.elementor-element-dd67aff, .elementor-element-4f77f4f) { --padding-left: 0px; }
   :is(#rtsb-container-138192095, #homepage-sale-carousel) .homepage-card-actions .homepage-card-cart { padding-inline: 8px; }
 }
 #rtsb-container-882578271 .rtsb-product + .rtsb-product,
