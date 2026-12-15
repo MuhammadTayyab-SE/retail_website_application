@@ -134,7 +134,7 @@ class StorefrontTests(TestCase):
         ProductVariant.objects.create(product=legacy, sku="LEGACY-1")
         self.assertContains(self.client.get(reverse("home")), "Inactive default product")
 
-    def test_featured_carousel_stays_bounded_and_links_to_filtered_shop(self):
+    def test_featured_carousel_stays_bounded_without_extra_controls(self):
         create_products(
             [
                 new_product(name=f"Item {number:02}", category=self.category, unit="each")
@@ -148,7 +148,8 @@ class StorefrontTests(TestCase):
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertNotContains(response, 'aria-label="Product pages"')
         self.assertNotContains(response, 'class="homepage-featured-category"')
-        self.assertContains(response, f"/shop/?q=Item&amp;category={self.parent.pk}")
+        self.assertNotContains(response, "See all products in Shop")
+        self.assertNotContains(response, "Pause autoplay")
         response = self.client.get(
             reverse("home"), {"q": "Item", "category": self.parent.pk, "page": 2}
         )

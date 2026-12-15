@@ -385,26 +385,19 @@
     options.a11y = { enabled: true };
     if (window.Swiper) {
       const slider = new window.Swiper(element, options);
-      const autoplayToggle = widget.querySelector('[data-featured-autoplay]');
-      if (autoplayToggle) {
+      if (options.autoplay) {
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let visible = false;
         let hovered = false;
-        let paused = false;
         function updateFeaturedAutoplay() {
-          autoplayToggle.hidden = slider.isLocked || reducedMotion.matches;
           slider.params.speed = reducedMotion.matches ? 0 : options.speed;
-          if (autoplayToggle.hidden || !visible || hovered || paused || document.hidden || element.matches(':focus-within')) {
+          if (slider.isLocked || reducedMotion.matches || !visible || hovered
+            || document.hidden || element.matches(':focus-within')) {
             slider.autoplay.stop();
           } else {
             slider.autoplay.start();
           }
         }
-        autoplayToggle.addEventListener('click', () => {
-          paused = !paused;
-          autoplayToggle.textContent = paused ? 'Resume autoplay' : 'Pause autoplay';
-          updateFeaturedAutoplay();
-        });
         element.addEventListener('pointerenter', event => {
           if (event.pointerType !== 'mouse') return;
           hovered = true;

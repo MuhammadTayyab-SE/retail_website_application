@@ -97,10 +97,6 @@
   outline-offset: -2px;
 }
 .homepage-results a { color: #19815b; text-decoration: underline; margin-left: 12px; }
-.homepage-featured-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
-.homepage-featured-controls a,
-.homepage-featured-controls button { color: #19815b; text-decoration: underline; margin-top: 16px; }
-.homepage-featured-controls button { background: none; border: 0; padding: 0; }
 #rtsb-cart-float-menu { display: block; }
 .rtsb-cart-float-inner[role=button] { cursor: pointer; }
 .rtsb-cart-float-inner[role=button]:focus-visible { outline: 3px solid #ffd647; outline-offset: 3px; }
