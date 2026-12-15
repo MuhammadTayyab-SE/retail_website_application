@@ -1,0 +1,18 @@
+{% if products %}
+<div class="rtsb-row rtsb-content-loader element-loading rtsb-mobile-flex-row rtsb-zilly-slider-layout1 rtsb-even rtsb-pre-loader">
+  <div class="rtsb-col-grid rtsb-carousel-slider slider-loading rtsb-pos-s top-nav no-dot has-nav"
+       data-options='{"slidesPerView":2,"speed":650,"rewind":true,"breakpoints":{"768":{"slidesPerView":3},"1201":{"slidesPerView":4}},"autoplay":{"enabled":false,"delay":5000,"disableOnInteraction":false}}'>
+    <div class="swiper-wrapper">
+      {% for product in products %}
+        {% include 'catalog/home02/dynamic/product.html' with variant='featured' %}
+      {% endfor %}
+    </div>
+    <div class="swiper-nav">
+      <div class="swiper-arrow swiper-button-next"><i aria-hidden="true" class="icon-zilly-right-arrow"></i></div>
+      <div class="swiper-arrow swiper-button-prev"><i aria-hidden="true" class="icon-zilly-left-arrow"></i></div>
+    </div>
+  </div>
+</div>
+{% else %}
+<p class="homepage-empty">{% if empty_message %}{{ empty_message }}{% elif selected or query %}No matching products. Choose another category or search.{% else %}No products are available yet.{% endif %}</p>
+{% endif %}

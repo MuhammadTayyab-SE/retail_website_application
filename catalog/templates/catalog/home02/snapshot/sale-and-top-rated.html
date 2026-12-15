@@ -28,7 +28,10 @@
 </div>
                 </div>
                 </div>
-        <div class="elementor-element elementor-element-bf58782 e-flex e-con-boxed e-con e-child" data-id="bf58782" data-element_type="container" data-e-type="container">
+                <div id="homepage-sale-carousel" class="rtsb-elementor-container rtsb-products-container products rtsb-pos-r rtsb-no-pagination show-cart-text">
+                    {% include 'catalog/home02/dynamic/product-carousel.html' with products=homepage_sale_products empty_message='There are no active sale products.' %}
+                </div>
+        <div class="elementor-element elementor-element-bf58782 homepage-sale-grid e-flex e-con-boxed e-con e-child" data-id="bf58782" data-element_type="container" data-e-type="container">
                     <div class="e-con-inner">
         <div class="elementor-element elementor-element-f1ab6cf e-con-full rtsb-sticky-element e-flex e-con e-child" data-id="f1ab6cf" data-element_type="container" data-e-type="container">
                 <div class="elementor-element elementor-element-7bd0dfc elementor-widget elementor-widget-rtsb-products-grid" data-id="7bd0dfc" data-element_type="widget" data-e-type="widget" data-widget_type="rtsb-products-grid.default">

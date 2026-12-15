@@ -86,6 +86,29 @@ class Home02QARegressionTests(SimpleTestCase):
                     )
                     self.assertIn("Show all products", results)
 
+    def test_sale_carousel_uses_sale_cards_and_preserves_shop_link(self):
+        path = "catalog/home02/snapshot/sale-and-top-rated.html"
+        product = {
+            "pk": 11,
+            "name": "Sale apple",
+            "display_variant": {
+                "pk": 12,
+                "is_on_sale": True,
+                "regular_price": Decimal("100.00"),
+                "selling_price": Decimal("75.00"),
+                "discount_percentage": 25,
+                "available_stock": 0,
+            },
+        }
+        html = render_to_string(path, {"homepage_sale_products": [product]})
+        _, sale_html = html.split('id="homepage-sale-carousel"', 1)
+        carousel_html, _ = sale_html.split("homepage-sale-grid", 1)
+        self.assertIn('href="/shop/" data-live-shop>See More', html)
+        self.assertEqual(carousel_html.count("swiper-slide"), 1)
+        self.assertIn("PKR 75.00", carousel_html)
+        self.assertIn("Out of stock", carousel_html)
+        self.assertNotIn("Add to cart", carousel_html)
+
 
 class DiscountTicketTemplateTests(SimpleTestCase):
     def test_explicit_discount_renders_without_a_product(self):
