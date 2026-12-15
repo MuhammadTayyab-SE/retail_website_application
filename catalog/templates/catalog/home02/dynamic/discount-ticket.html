@@ -1,4 +1,4 @@
-<div class="rtsb-promotion retail-discount-ticket">
+<div class="rtsb-promotion retail-discount-ticket{% if corner_badge %} retail-discount-ticket--corner{% endif %}">
   <ul class="rtsb-promotion-list">
     <li class="rtsb-promotion-list-item"><span class="rtsb-tag-fill angle-right" aria-label="{% if discount %}{{ discount }}{% else %}{{ product.display_variant.discount_percentage }}{% endif %}% off">-{% if discount %}{{ discount }}{% else %}{{ product.display_variant.discount_percentage }}{% endif %}%</span></li>
   </ul>

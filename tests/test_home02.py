@@ -102,12 +102,23 @@ class Home02QARegressionTests(SimpleTestCase):
         }
         html = render_to_string(path, {"homepage_sale_products": [product]})
         _, sale_html = html.split('id="homepage-sale-carousel"', 1)
-        carousel_html, _ = sale_html.split("homepage-sale-grid", 1)
+        carousel_html, desktop_html = sale_html.split("homepage-sale-grid", 1)
         self.assertIn('href="/shop/" data-live-shop>See More', html)
         self.assertEqual(carousel_html.count("swiper-slide"), 1)
-        self.assertIn("PKR 75.00", carousel_html)
+        self.assertNotIn("rtsb-single-cat", carousel_html)
+        badge, prices = carousel_html.split("homepage-price-line", 1)
+        self.assertIn("retail-discount-ticket--corner", badge)
+        self.assertIn("-25%", badge)
+        self.assertNotIn("retail-discount-ticket", prices)
+        self.assertLess(prices.index("PKR 75.00"), prices.index("PKR 100.00"))
         self.assertIn("Out of stock", carousel_html)
         self.assertNotIn("Add to cart", carousel_html)
+
+        heading, desktop_prices = desktop_html.split("homepage-price-line", 1)
+        self.assertNotIn("rtsb-single-cat", heading)
+        self.assertIn("retail-discount-ticket--corner", heading)
+        self.assertNotIn("retail-discount-ticket", desktop_prices)
+        self.assertLess(desktop_prices.index("PKR 75.00"), desktop_prices.index("PKR 100.00"))
 
 
 class DiscountTicketTemplateTests(SimpleTestCase):
