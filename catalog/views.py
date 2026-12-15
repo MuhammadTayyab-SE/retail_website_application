@@ -109,12 +109,6 @@ def home02(request):
         *hero_products,
     ]:
         product.homepage_category = root_categories[product.category_id]
-    featured_categories = {}
-    for product in featured:
-        entry = featured_categories.setdefault(
-            product.homepage_category.pk, {"category": product.homepage_category, "count": 0}
-        )
-        entry["count"] += 1
     context = {
         "homepage_categories": top_categories,
         "homepage_top_categories": top_category_cards,
@@ -122,7 +116,6 @@ def home02(request):
             entry for entry in top_categories if entry["category"].pk in parent_category_ids
         ],
         "featured_products": featured,
-        "featured_categories": list(featured_categories.values()),
         "trending_products": trending,
         "homepage_sale_products": sale_products,
         "best_selling_products": best_selling_products,

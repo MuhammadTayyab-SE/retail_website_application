@@ -78,6 +78,7 @@ class Home02QARegressionTests(SimpleTestCase):
                 self.assertEqual(html.count('id="products"'), 1)
                 results = html.split('id="products"', 1)[1]
                 self.assertIn('id="rtsb-container-138192095"', results)
+                self.assertNotIn('data-taxonomy="product_cat"', results)
                 if query:
                     self.assertIn('class="homepage-results"', results)
                     self.assertIn(
@@ -227,7 +228,6 @@ class Home02DatabaseTests(TestCase):
             [self.parent.pk],
         )
         self.assertEqual(response.context["featured_products"], [product])
-        self.assertEqual(response.context["featured_categories"][0]["category"], self.parent)
         self.assertEqual(response.context["featured_products"][0].homepage_category, self.parent)
         self.assertContains(response, "Live fruit")
         self.assertNotContains(response, ">Home 01</a>")
