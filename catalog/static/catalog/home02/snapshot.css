@@ -668,6 +668,7 @@
 #rtsb-container-138192095 .homepage-card-actions a,
 #rtsb-container-138192095 .homepage-card-cart { min-height: 40px; box-sizing: border-box; }
 @media (max-width: 767px) {
+  .elementor-178 .elementor-element.elementor-element-dd67aff { --padding-left: 0px; }
   #rtsb-container-138192095 .homepage-featured-card { padding: 12px; }
   #rtsb-container-138192095 .homepage-card-actions .homepage-card-cart { padding-inline: 8px; }
 }
