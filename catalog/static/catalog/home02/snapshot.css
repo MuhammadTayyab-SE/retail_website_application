@@ -97,8 +97,10 @@
   outline-offset: -2px;
 }
 .homepage-results a { color: #19815b; text-decoration: underline; margin-left: 12px; }
-.homepage-pagination { display: flex; justify-content: center; gap: 18px; padding: 22px 0; }
-.homepage-pagination a { color: #19815b; text-decoration: underline; }
+.homepage-featured-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.homepage-featured-controls a,
+.homepage-featured-controls button { color: #19815b; text-decoration: underline; margin-top: 16px; }
+.homepage-featured-controls button { background: none; border: 0; padding: 0; }
 #rtsb-cart-float-menu { display: block; }
 .rtsb-cart-float-inner[role=button] { cursor: pointer; }
 .rtsb-cart-float-inner[role=button]:focus-visible { outline: 3px solid #ffd647; outline-offset: 3px; }
@@ -637,14 +639,14 @@
   align-items: stretch;
 }
 #rtsb-container-138192095 .swiper-slide {
-  height: 432px;
+  height: 400px;
   min-width: 0;
 }
 /* Featured cards use their own rows instead of the captured theme's image offsets. */
 #rtsb-container-138192095 .homepage-featured-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 20px 160px 48px 42px 18px 40px;
+  grid-template-rows: 160px 48px 42px 18px 40px;
   gap: 12px;
   align-content: space-between;
   width: 100%;
@@ -656,19 +658,17 @@
   border-radius: 8px;
   background: #fff;
 }
-#rtsb-container-138192095 .homepage-featured-category { grid-row: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 20px; }
-#rtsb-container-138192095 .homepage-featured-category a { color: #68716c; }
-#rtsb-container-138192095 .homepage-featured-photo { grid-row: 2; display: flex; align-items: center; justify-content: center; width: 100%; height: 160px; min-width: 0; margin: 0; padding: 0; overflow: hidden; }
+#rtsb-container-138192095 .homepage-featured-photo { display: flex; align-items: center; justify-content: center; width: 100%; height: 160px; min-width: 0; margin: 0; padding: 0; overflow: hidden; }
 #rtsb-container-138192095 .homepage-featured-photo img { display: block; position: static; width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: 0; padding: 0; object-fit: contain; object-position: center; transform: none; }
 #rtsb-container-138192095 .homepage-featured-no-photo { color: #91969b; font-size: 12px; }
-#rtsb-container-138192095 .homepage-featured-price { grid-row: 3; position: static; width: 100%; min-width: 0; margin: 0; padding: 0; align-self: start; }
+#rtsb-container-138192095 .homepage-featured-price { position: static; width: 100%; min-width: 0; margin: 0; padding: 0; align-self: start; }
 #rtsb-container-138192095 .homepage-featured-price .price { margin: 0; font-size: 16px; line-height: 24px; }
 #rtsb-container-138192095 .homepage-featured-price .price ins { order: -1; text-decoration: none; font-weight: 600; }
 #rtsb-container-138192095 .homepage-featured-price .price del { color: #727783; font-size: 12px; }
-#rtsb-container-138192095 .homepage-featured-title { grid-row: 4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; margin: 0; padding: 0; font-size: 14px; line-height: 21px; font-weight: 400; }
+#rtsb-container-138192095 .homepage-featured-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; margin: 0; padding: 0; font-size: 14px; line-height: 21px; font-weight: 400; }
 #rtsb-container-138192095 .homepage-featured-title a { color: #191d28; }
-#rtsb-container-138192095 .homepage-featured-stock { grid-row: 5; margin: 0; color: #68716c; font-size: 12px; line-height: 18px; }
-#rtsb-container-138192095 .homepage-card-actions { grid-row: 6; width: 100%; height: 40px; margin: 0; box-sizing: border-box; }
+#rtsb-container-138192095 .homepage-featured-stock { margin: 0; color: #68716c; font-size: 12px; line-height: 18px; }
+#rtsb-container-138192095 .homepage-card-actions { width: 100%; height: 40px; margin: 0; box-sizing: border-box; }
 #rtsb-container-138192095 .homepage-card-actions a,
 #rtsb-container-138192095 .homepage-card-cart { min-height: 40px; box-sizing: border-box; }
 #rtsb-container-882578271 .rtsb-product + .rtsb-product,
