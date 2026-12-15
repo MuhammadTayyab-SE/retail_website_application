@@ -392,6 +392,11 @@
 @media (prefers-reduced-motion: reduce) {
   .rt-marquee, .rt-marquee-item { animation: none !important; }
 }
+@media (max-width: 1024px) {
+  .elementor-178 .elementor-element.homepage-desktop-product-list {
+    display: none;
+  }
+}
 @media (min-width: 1025px) {
   .elementor-178 .elementor-element.elementor-element-9f402fa {
     height: var(--best-selling-height, auto);
