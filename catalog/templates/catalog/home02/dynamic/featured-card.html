@@ -7,6 +7,11 @@
   </a>
   <div class="homepage-featured-price"><div class="price-wrapper">{% include 'catalog/home02/dynamic/price.html' %}</div></div>
   <h3 class="product-title homepage-featured-title"><a href="{% url 'product-detail' product.pk %}" data-product-page title="{{ product.name }}">{{ product.name }}</a></h3>
-  <p class="homepage-featured-stock">{% if product.display_variant.available_stock %}In stock{% else %}Out of stock{% endif %}</p>
+  <p class="homepage-featured-stock{% if show_category %} homepage-stock{% endif %}">
+    <span>{% if product.display_variant.available_stock %}In stock{% else %}Out of stock{% endif %}</span>
+    {% if show_category %}
+    <a class="rtsb-single-cat" href="{% url 'home' %}?category={{ product.homepage_category.pk }}#rtsb-container-138192095" data-live-catalogue title="{{ product.homepage_category.name }}">{{ product.homepage_category.name }}</a>
+    {% endif %}
+  </p>
   {% include 'catalog/home02/dynamic/card-actions.html' %}
 </div>
