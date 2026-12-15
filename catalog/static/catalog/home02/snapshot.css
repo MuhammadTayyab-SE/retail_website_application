@@ -748,13 +748,6 @@
   line-height: 18px;
 }
 #rtsb-container-973080080 .homepage-featured-title { line-height: 18px; }
-#rtsb-container-973080080 .homepage-featured-stock {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-#rtsb-container-973080080 .homepage-featured-stock > span { flex-shrink: 0; }
-#rtsb-container-973080080 .rtsb-single-cat { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 1200px) {
   .elementor-178 .elementor-element.elementor-element-2744989 #rtsb-container-973080080 > .rtsb-row { grid-template-columns: repeat(3, minmax(0, 280px)); }
 }
