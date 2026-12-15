@@ -744,6 +744,26 @@
   min-width: 0;
   overflow: hidden !important;
 }
+@media (max-width: 1024px) {
+  .elementor-178 .elementor-element.homepage-services > .e-con-inner {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .homepage-services .rt-info-item {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    text-align: start;
+  }
+}
+@media (max-width: 767px) {
+  .elementor-178 .elementor-element.homepage-services > .e-con-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .retail-price-line {
   display: flex;
   align-items: center;
