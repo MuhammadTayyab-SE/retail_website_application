@@ -26,7 +26,29 @@ class Home02QARegressionTests(SimpleTestCase):
                 html = render_to_string(template, context)
                 self.assertEqual(html.count('id="rtsb-cart-float-menu"'), 1)
                 self.assertEqual(html.count('id="homepage-cart-drawer"'), 1)
-                self.assertIn("snapshot.js?v=59", html)
+                self.assertIn("snapshot.js?v=60", html)
+
+    def test_storefront_headers_keep_shopping_links_and_remove_demo_destinations(self):
+        for template in ("catalog/home02/snapshot/header.html", "catalog/shop/header.html"):
+            with self.subTest(template=template):
+                html = render_to_string(template)
+                self.assertEqual(html.count('href="/" data-live-catalogue>Home</a>'), 2)
+                self.assertEqual(html.count('href="/shop/" data-live-shop>Shop</a>'), 2)
+                self.assertEqual(html.count('href="/#deal-of-the-week"'), 2)
+                self.assertEqual(html.count('aria-label="Open basket"'), 2)
+                self.assertEqual(html.count('aria-label="Customer account"'), 2)
+                self.assertIn('action="/shop/"', html)
+                for placeholder in (
+                    "/my-account/",
+                    "/compare/",
+                    "/wishlist/",
+                    "/contact/",
+                    "/about-us/",
+                    "Hotline Number",
+                    "info@zillystore.com",
+                    "tophead-social",
+                ):
+                    self.assertNotIn(placeholder, html)
 
     def test_category_cards_and_header_options_link_to_shop_by_category_id(self):
         category = Category(pk=21, name="Food & pantry")
@@ -43,7 +65,8 @@ class Home02QARegressionTests(SimpleTestCase):
             "catalog/home02/snapshot/header.html", {"homepage_categories": [entry]}
         )
         self.assertIn(f'{href} data-live-shop data-search-category="21"', header)
-        self.assertIn(f'action="{reverse("shop")}" data-shop-filters', header)
+        self.assertIn(f'action="{reverse("shop")}" role="search"', header)
+        self.assertIn('aria-label="Store products" data-shop-filters', header)
 
     def test_cart_metadata_uses_existing_discount_and_unlocalized_prices(self):
         product = {
@@ -319,7 +342,7 @@ class Home02DatabaseTests(TestCase):
         self.assertNotContains(response, ">Home 01</a>")
         self.assertNotContains(response, ">Home 02</a>")
         self.assertContains(
-            response, '<a href="/" data-live-catalogue aria-current="page">Home</a>', count=3
+            response, '<a href="/" data-live-catalogue aria-current="page">Home</a>', count=2
         )
         filtered = self.client.get(reverse("home"), {"category": self.parent.pk})
         self.assertEqual(filtered.context["featured_products"], [product])

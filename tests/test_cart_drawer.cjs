@@ -29,6 +29,7 @@ function setup(storage) {
   function descendants(node) { return node.children.flatMap(child => [child, ...descendants(child)]); }
   const floating = element();
   const headerCart = element();
+  headerCart.tagName = 'BUTTON';
   const empty = element();
   const items = element();
   const clear = element();
@@ -51,7 +52,7 @@ function setup(storage) {
     querySelector: selector => ({
       '#homepage-cart-drawer': drawer,
     })[selector],
-    querySelectorAll: selector => selector === '.rtsb-cart-float-inner' ? [floating, headerCart] : counters,
+    querySelectorAll: selector => selector === '.rtsb-cart-float-inner, .storefront-header-cart' ? [floating, headerCart] : counters,
     createElement: element,
     addEventListener(type, callback) { this.listeners[type] = callback; },
   };

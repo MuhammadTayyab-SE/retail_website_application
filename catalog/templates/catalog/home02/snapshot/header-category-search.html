@@ -1,0 +1,31 @@
+<div class="search-box-wrap-2 flex-grow-1 product-search">
+  <form method="get" action="{% url 'shop' %}" role="search" aria-label="Store products" data-shop-filters>
+    <div class="category-search-dropdown-js">
+      <ul class="rt-action-list-2 d-flex align-items-center">
+        <li class="item rt-cat-drop cat-drop">
+          <div class="dropdown">
+            <input type="hidden" name="category" value="{{ selected_category.pk|default:'' }}"{% if not selected_category %} disabled{% endif %}>
+            <div class="cat-btn-wrap">
+              <button class="rt-btn cat-toggle" type="button" id="{{ dropdown_id }}" aria-expanded="false">
+                <span class="cat-label">{{ selected_category.name|default:"All Categories" }}</span>
+                <span class="icon" aria-hidden="true"><i class="down-arrow icon-zilly-down-arrow"></i></span>
+              </button>
+              <ul class="dropdown-menu rt-drop-menu" aria-labelledby="{{ dropdown_id }}">
+                {% include 'catalog/home02/dynamic/category_options.html' %}
+              </ul>
+            </div>
+          </div>
+        </li>
+        <li class="item rt-advanced-search-2 flex-grow-1">
+          <div class="rt-input-group">
+            <label class="screen-reader-text" for="{{ dropdown_id }}-query">Search products</label>
+            <input type="search" id="{{ dropdown_id }}-query" autocomplete="off" name="q" class="form-control product-search-form product-autocomplete-js" placeholder="Search products..." value="{{ query }}" maxlength="200">
+            <div class="input-group-append">
+              <button type="submit" class="search-btn" aria-label="Search products">Search<i class="icon-zilly-search" aria-hidden="true"></i></button>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </form>
+</div>

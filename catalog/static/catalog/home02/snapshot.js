@@ -48,7 +48,7 @@
   if (staleBasket) status('Your cart was updated. Add your items again from Shop.');
 
   const cartDrawer = document.querySelector('#homepage-cart-drawer');
-  const cartTriggers = document.querySelectorAll('.rtsb-cart-float-inner');
+  const cartTriggers = document.querySelectorAll('.rtsb-cart-float-inner, .storefront-header-cart');
   let currentCartTrigger;
   let previousBodyOverflow;
   const formatCartPrice = cents => `PKR ${(cents / 100).toFixed(2)}`;
@@ -641,8 +641,19 @@
       dropdown.querySelector('.cat-toggle')?.setAttribute('aria-expanded', 'false');
     });
   }
+  const mobileMenuToggle = document.querySelector('.sidebarBtn');
+  function setMobileMenu(open) {
+    document.body.classList.toggle('snapshot-menu-open', open);
+    mobileMenuToggle?.setAttribute('aria-expanded', String(open));
+  }
   document.addEventListener('keydown', event => {
     const dropdown = event.target.closest('.category-search-dropdown-js .dropdown');
+    if (event.key === 'Escape' && event.target.closest('#storefront-mobile-menu')
+      && !dropdown?.querySelector('.rt-drop-menu.show')) {
+      setMobileMenu(false);
+      mobileMenuToggle?.focus();
+      return;
+    }
     if (!dropdown) return;
     if (event.key === 'Escape') {
       closeCategoryMenus();
@@ -685,8 +696,12 @@
     if (event.target.closest('.snapshot-dialog-close')) { dialog.close(); return; }
     const mobileToggle = event.target.closest('.sidebarBtn');
     if (mobileToggle) {
-      const open = document.body.classList.toggle('snapshot-menu-open');
-      mobileToggle.setAttribute('aria-expanded', String(open));
+      setMobileMenu(!document.body.classList.contains('snapshot-menu-open'));
+      return;
+    }
+    if (event.target.closest('#storefront-mobile-menu nav a')) setMobileMenu(false);
+    if (event.target.closest('[data-customer-account]')) {
+      status('Customer registration is not available yet.');
       return;
     }
     const filter = event.target.closest('.rtsb-filter-button-item');
@@ -769,13 +784,6 @@
     if (/\/wishlist\//.test(href)) {
       event.preventDefault();
       showDialog('Your wishlist', favourites.size ? [...favourites.values()].join('\n\n') : 'Your wishlist is empty.');
-      return;
-    }
-    if (/menu-trigger|meanmenu-reveal|sidebar-toggle/.test(classes)) {
-      event.preventDefault();
-      document.body.classList.toggle('snapshot-menu-open');
-      const canvas = document.querySelector('.sidenav.sidecanvas');
-      if (canvas) canvas.classList.toggle('open');
       return;
     }
     if (href.includes('/product-category/')) {
