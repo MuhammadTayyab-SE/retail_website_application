@@ -21,7 +21,7 @@
     </div>
     <div class="rt-content-area">
       <div class="rt-price-area product-price"><div class="rt-price">{% include 'catalog/home02/dynamic/price.html' with corner_badge=True %}</div></div>
-      <div class="rt-title-area"><h3 class="rt-title product-title"><a href="{{ detail_url }}" data-product-page>{{ product.name }}</a></h3></div>
+      <div class="rt-title-area"><h3 class="rt-title product-title"><a href="{{ detail_url }}" data-product-page title="{{ product.name }}">{{ product.name }}</a></h3></div>
       <p class="homepage-stock">{% if product.display_variant.available_stock %}In stock{% else %}Out of stock{% endif %}{% if product.display_variant.inventory_unit %} · {{ product.display_variant.get_inventory_unit_display }}{% endif %}</p>
     </div>
     {% if similar_card %}
