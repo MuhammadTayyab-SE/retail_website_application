@@ -103,7 +103,7 @@ class Home02QARegressionTests(SimpleTestCase):
         html = render_to_string(path, {"homepage_sale_products": [product]})
         _, sale_html = html.split('id="homepage-sale-carousel"', 1)
         carousel_html, desktop_html = sale_html.split("homepage-sale-grid", 1)
-        self.assertIn('href="/shop/" data-live-shop>See More', html)
+        self.assertIn('href="/shop/?sale=sale" data-live-shop>See More', html)
         self.assertEqual(carousel_html.count("swiper-slide"), 1)
         self.assertNotIn("rtsb-single-cat", carousel_html)
         badge, prices = carousel_html.split("retail-price-line--wrap", 1)
