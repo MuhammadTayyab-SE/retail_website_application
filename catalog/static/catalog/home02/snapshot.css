@@ -488,6 +488,7 @@
   max-height: 42px;
 }
 @media (min-width: 1025px) {
+  .homepage-category-group,
   .elementor-178 .elementor-element.elementor-element-6acfb28 > .e-con-inner {
     display: grid;
     grid-template-columns: minmax(0, 22fr) minmax(0, 78fr);
@@ -680,12 +681,15 @@
 #rtsb-container-3708976172 .rtsb-item-default { padding: 32px 16px 16px !important; }
 .homepage-category-feed {
   width: 100%;
-  max-width: 1530px;
+  max-width: 1554px;
   margin-inline: auto;
   padding-inline: 12px;
   box-sizing: border-box;
 }
-.homepage-category-section { margin-block: 0 32px; min-width: 0; }
+.homepage-category-group { margin-block-end: 32px; }
+.homepage-category-banner { display: none; }
+.homepage-category-group-sections { min-width: 0; }
+.homepage-category-section + .homepage-category-section { margin-block-start: 32px; }
 .homepage-category-section .rt-section-title .entry-title { font-size: 26px; overflow-wrap: anywhere; }
 .homepage-category-section .more-button { flex-shrink: 0; }
 .homepage-category-carousel { margin-top: 16px; }
@@ -695,6 +699,46 @@
 .homepage-category-carousel .homepage-featured-price .price { font-weight: 600; }
 .homepage-category-loader { min-height: 24px; text-align: center; overflow-anchor: none; }
 .homepage-category-loader p:empty { display: none; }
+@media (min-width: 1025px) {
+  .homepage-category-feed { padding-inline: 0; }
+  .homepage-category-banner,
+  .homepage-category-group-sections { margin-inline: 12px; }
+  .homepage-category-banner {
+    --category-banner-art: url('reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2023/11/ads_8.jpg');
+    --category-banner-ratio: 266 / 489;
+    display: block;
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+  }
+  .homepage-category-group:nth-child(even of .homepage-category-group) .homepage-category-banner {
+    --category-banner-art: url('reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2023/11/ads_12.jpg');
+    --category-banner-ratio: 310 / 480;
+  }
+  /* Extend the colors into the two-row space while keeping the artwork proportional. */
+  .homepage-category-banner::before,
+  .homepage-category-banner::after {
+    content: "";
+    position: absolute;
+    background-image: var(--category-banner-art);
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .homepage-category-banner::before {
+    inset: -20px;
+    background-size: cover;
+    filter: blur(24px);
+  }
+  .homepage-category-banner::after {
+    inset-inline: 0;
+    inset-block-start: 50%;
+    aspect-ratio: var(--category-banner-ratio);
+    max-height: 100%;
+    transform: translateY(-50%);
+    background-size: contain;
+    mask-image: linear-gradient(transparent, #000 6%, #000 94%, transparent);
+  }
+}
 :is(#rtsb-container-138192095, #homepage-sale-carousel, .homepage-category-carousel) .swiper-wrapper {
   align-items: stretch;
 }

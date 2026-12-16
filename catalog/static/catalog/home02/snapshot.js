@@ -423,10 +423,12 @@
   const categoryFeed = document.querySelector('[data-homepage-category-feed]');
   if (categoryFeed) {
     const urls = JSON.parse(categoryFeed.querySelector('#homepage-category-section-urls').textContent);
+    const groupTemplate = categoryFeed.querySelector('[data-homepage-category-group]');
     const loader = categoryFeed.querySelector('[data-homepage-category-loader]');
     const message = loader.querySelector('[role="status"]');
     const button = loader.querySelector('button');
     let loading = false;
+    let groupSections;
     const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) loadNextCategory();
     }, { rootMargin: '0px 0px 160px' }) : null;
@@ -449,7 +451,12 @@
           if (!section?.matches('.homepage-category-section') || !carousel) {
             throw new Error('Invalid category section');
           }
-          loader.before(section);
+          if (!groupSections || groupSections.childElementCount === 2) {
+            const group = groupTemplate.content.firstElementChild.cloneNode(true);
+            groupSections = group.querySelector('.homepage-category-group-sections');
+            loader.before(group);
+          }
+          groupSections.append(section);
           initializeProductCarousel(carousel);
         }
         urls.shift();

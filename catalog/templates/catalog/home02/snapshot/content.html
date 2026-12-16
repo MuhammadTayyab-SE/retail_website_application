@@ -12,6 +12,12 @@
 {% if homepage_category_section_urls %}
   <div class="homepage-category-feed" data-homepage-category-feed>
     {{ homepage_category_section_urls|json_script:'homepage-category-section-urls' }}
+    <template data-homepage-category-group>
+      <div class="homepage-category-group">
+        <div class="homepage-category-banner" aria-hidden="true"></div>
+        <div class="homepage-category-group-sections"></div>
+      </div>
+    </template>
     <div class="homepage-category-loader" data-homepage-category-loader hidden>
       <p role="status"></p>
       <button type="button" class="shop-button btn-common" hidden>Load next category</button>
