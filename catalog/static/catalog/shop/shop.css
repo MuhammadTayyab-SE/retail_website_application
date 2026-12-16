@@ -1,4 +1,19 @@
 /* Use the captured Shop layout; adapt its controls to real Django filters. */
+.menu-product-category:focus-within .cat-menu-close {
+  opacity: 1;
+  visibility: visible;
+  transform: scaleY(1);
+}
+.menu-product-category .rt-cat-item {
+  max-block-size: min(28rem, 60vh);
+  overflow-y: auto;
+}
+.menu-product-category .cat-label {
+  max-inline-size: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .rtsb-builder-content.content-invisible { opacity: 1 !important; visibility: visible !important; }
 .shop-filter-form { display: block; }
 .shop-filter-form .widget-title { font-size: 18px; margin: 0 0 18px; }

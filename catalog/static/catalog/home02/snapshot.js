@@ -598,15 +598,6 @@
       }
     });
   });
-  document.querySelectorAll('.rt-drop-menu [role="option"]').forEach(option => {
-    option.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        option.click();
-      }
-    });
-  });
-
   document.addEventListener('submit', event => {
     if (event.target.hasAttribute('data-shop-filters') || event.target.hasAttribute('data-checkout-form')) return;
     event.preventDefault();
@@ -643,10 +634,7 @@
       if (event.target.closest('.cat-toggle').getAttribute('aria-expanded') !== 'true') {
         event.target.closest('.cat-toggle').click();
       }
-      dropdown.querySelector('[role="option"]')?.focus();
-    } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role="option"]')) {
-      event.preventDefault();
-      event.target.click();
+      dropdown.querySelector('.rt-drop-menu a')?.focus();
     }
   });
   document.addEventListener('click', event => {
@@ -660,16 +648,20 @@
       categoryToggle.setAttribute('aria-expanded', String(open));
       return;
     }
-    const categoryOption = event.target.closest('.rt-drop-menu [data-slug]');
-    if (categoryOption) {
-      const dropdown = categoryOption.closest('.dropdown');
-      dropdown.querySelector('[name="category"], [name="product_cat"]').value = categoryOption.dataset.slug;
-      const label = categoryOption.textContent.trim();
-      dropdown.querySelector('.cat-label').textContent = label;
-      dropdown.querySelector('.cat-label').title = label;
-      dropdown.querySelector('.rt-drop-menu').classList.remove('show');
-      dropdown.querySelector('.cat-toggle').setAttribute('aria-expanded', 'false');
-      dropdown.querySelector('.cat-toggle').focus();
+    const categoryOption = event.target.closest('[data-search-category]');
+    if (categoryOption && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+      const form = categoryOption.closest('form') || document.querySelector('#shop-header-search');
+      const query = form?.querySelector('[name="q"]');
+      if (!query?.value.trim()) return;
+      event.preventDefault();
+      const category = form.querySelector('[name="category"]');
+      category.value = categoryOption.dataset.searchCategory;
+      category.disabled = !category.value;
+      const label = categoryOption.closest('.dropdown, .menu-product-category').querySelector('.cat-label');
+      label.textContent = categoryOption.textContent.trim();
+      label.title = label.textContent;
+      closeCategoryMenus();
+      query.focus();
       return;
     }
     if (event.target.closest('.snapshot-dialog-close')) { dialog.close(); return; }

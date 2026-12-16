@@ -76,6 +76,7 @@ def shop(request):
     parameters.pop("page", None)
     parameters.pop("per_page", None)
     selected_categories = values.get("category", [])
+    selected = next(iter(selected_categories), "")
     selected_child_categories = [
         entry["category"]
         for entry in categories
@@ -93,7 +94,11 @@ def shop(request):
         "selected_child_categories": selected_child_categories,
         "category_filter_scrollable": len(top_categories) + len(selected_child_categories) > 15,
         "query": request.GET.get("q", "")[:200],
-        "selected": next(iter(selected_categories), ""),
+        "selected": selected,
+        "selected_category": next(
+            (entry["category"] for entry in categories if str(entry["category"].pk) == selected),
+            None,
+        ),
         "filters_query": parameters.urlencode(),
         "search_parameters": [
             (name, value)

@@ -26,7 +26,24 @@ class Home02QARegressionTests(SimpleTestCase):
                 html = render_to_string(template, context)
                 self.assertEqual(html.count('id="rtsb-cart-float-menu"'), 1)
                 self.assertEqual(html.count('id="homepage-cart-drawer"'), 1)
-                self.assertIn("snapshot.js?v=55", html)
+                self.assertIn("snapshot.js?v=56", html)
+
+    def test_category_cards_and_header_options_link_to_shop_by_category_id(self):
+        category = Category(pk=21, name="Food & pantry")
+        entry = {"category": category, "path": category.name, "product_count": 2}
+        href = f'href="{reverse("shop")}?category={category.pk}"'
+        for group in ("desktop", "department"):
+            with self.subTest(group=group):
+                html = render_to_string(
+                    "catalog/home02/dynamic/categories.html",
+                    {"category_entries": [entry], "category_group": group},
+                )
+                self.assertIn(href, html)
+        header = render_to_string(
+            "catalog/home02/snapshot/header.html", {"homepage_categories": [entry]}
+        )
+        self.assertIn(f'{href} data-live-shop data-search-category="21"', header)
+        self.assertIn(f'action="{reverse("shop")}" data-shop-filters', header)
 
     def test_cart_metadata_uses_existing_discount_and_unlocalized_prices(self):
         product = {
@@ -153,7 +170,8 @@ class Home02DatabaseTests(TestCase):
             [self.category.pk],
         )
         self.assertEqual(response.context["featured_products"], [product])
-        self.assertContains(response, f"/?category={self.parent.pk}#rtsb-container-138192095")
+        self.assertContains(response, f"/shop/?category={self.parent.pk}")
+        self.assertContains(response, f"/shop/?category={self.category.pk}")
         Category.objects.filter(pk=self.parent.pk).update(is_active=False)
         response = self.client.get(reverse("home"))
         self.assertEqual(response.context["homepage_categories"], [])
