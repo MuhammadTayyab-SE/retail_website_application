@@ -4,7 +4,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
 from catalog.inventory import VARIANTS_WITH_STOCK
-from catalog.models import Product, ProductVariant
+from catalog.models import Product
 from catalog.shop_forms import ShopFilterForm
 from catalog.views import storefront_categories
 
@@ -75,6 +75,13 @@ def shop(request):
     parameters = request.GET.copy()
     parameters.pop("page", None)
     parameters.pop("per_page", None)
+    selected_categories = values.get("category", [])
+    selected_child_categories = [
+        entry["category"]
+        for entry in categories
+        if entry["category"].parent_id is not None
+        and str(entry["category"].pk) in selected_categories
+    ]
     context = {
         "homepage_categories": top_categories,
         "page_obj": page,
@@ -82,17 +89,11 @@ def shop(request):
             page.number, on_each_side=2, on_ends=1
         ),
         "filter_form": form,
-        "selected_categories": values.get("category", []),
-        "selected_child_categories": [
-            entry["category"]
-            for entry in categories
-            if entry["category"].parent_id is not None
-            and str(entry["category"].pk) in values.get("category", [])
-        ],
-        "selected_units": request.GET.getlist("unit"),
-        "unit_choices": ProductVariant.Unit.choices,
+        "selected_categories": selected_categories,
+        "selected_child_categories": selected_child_categories,
+        "category_filter_scrollable": len(top_categories) + len(selected_child_categories) > 15,
         "query": request.GET.get("q", "")[:200],
-        "selected": next(iter(values.get("category", [])), ""),
+        "selected": next(iter(selected_categories), ""),
         "filters_query": parameters.urlencode(),
         "search_parameters": [
             (name, value)
