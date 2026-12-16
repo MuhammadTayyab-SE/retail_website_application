@@ -699,8 +699,19 @@
 .homepage-category-banner { display: none; }
 .homepage-category-group-sections { min-width: 0; }
 .homepage-category-section + .homepage-category-section { margin-block-start: 32px; }
-.homepage-category-section .rt-section-title .entry-title { font-size: 26px; overflow-wrap: anywhere; }
-.homepage-category-section .more-button { flex-shrink: 0; }
+.homepage-category-section .rt-section-title .heading-wrap.button-display {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.homepage-category-section .rt-section-title .entry-title {
+  font-size: 26px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.homepage-category-section .more-button { white-space: nowrap; }
 .homepage-category-carousel { margin-top: 16px; }
 .homepage-category-carousel .rtsb-row { margin-inline: -7.5px; }
 .homepage-category-carousel .rtsb-col-grid { padding-inline: 7.5px; }
