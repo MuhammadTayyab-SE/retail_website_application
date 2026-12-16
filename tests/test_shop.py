@@ -29,9 +29,8 @@ class ShopCardTemplateTests(SimpleTestCase):
         self.assertIn("-20%", heading)
         self.assertNotIn("product-cat", html)
         self.assertNotIn("rtsb-quick-view-btn", html)
-        button = html.split("add_to_cart_button", 1)[1].split("</a>", 1)[0]
-        self.assertNotIn("icon-zilly-cart", button)
-        self.assertIn("homepage-card-cart", button)
+        actions = render_to_string("catalog/home02/dynamic/card-actions.html", {"product": product})
+        self.assertIn(actions.strip(), html)
         self.assertNotIn("retail-discount-ticket", prices)
         self.assertLess(prices.index("PKR 40000.00"), prices.index("PKR 50000.00"))
         self.assertEqual(html.count('href="/shop/product/11/"'), 2)

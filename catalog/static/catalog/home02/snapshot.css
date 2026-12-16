@@ -438,19 +438,12 @@
 }
 .homepage-stock { margin: 8px 0 12px; font-size: 12px; color: #68716c; }
 .homepage-unavailable { opacity: .6; cursor: default; }
-.page-id-178 .homepage-card-actions { display: flex; align-items: stretch; width: 100%; min-width: 0; min-height: 40px; margin-top: 12px; border-radius: 8px; overflow: hidden; background: #19815b; align-self: end; }
-.page-id-178 .homepage-card-actions a,
-.page-id-178 .homepage-card-actions .homepage-card-cart,
-#shop-results .shop-product .homepage-card-cart { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 16px; box-sizing: border-box; color: #fff; background: #19815b; font-size: 14px; font-weight: 500; line-height: 20px; text-decoration: none; transition: background-color .15s ease; }
-#shop-results .shop-product .homepage-card-cart { width: 100%; margin: 0; border-radius: 8px; }
-.page-id-178 .homepage-card-actions .homepage-card-cart { flex: 1; min-width: 0; }
-.page-id-178 .homepage-card-cart > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.page-id-178 .homepage-card-actions a:hover,
-#shop-results .shop-product a.homepage-card-cart:hover { color: #fff; background: #126344; }
-.page-id-178 .homepage-card-actions a:focus-visible,
-#shop-results .shop-product a.homepage-card-cart:focus-visible { outline: 2px solid #ffd647; outline-offset: -3px; }
-.page-id-178 .homepage-card-actions .homepage-card-cart-unavailable,
-#shop-results .shop-product .homepage-card-cart-unavailable { background: #688275; cursor: default; }
+.woocommerce .homepage-card-actions { display: flex; align-items: stretch; width: 100%; min-width: 0; min-height: 40px; margin-top: 12px; border-radius: 8px; overflow: hidden; background: #19815b; align-self: end; }
+.woocommerce .homepage-card-actions .homepage-card-cart { display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; min-height: 40px; padding: 10px 16px; box-sizing: border-box; border-radius: inherit; color: #fff; background: #19815b; font-size: 14px; font-weight: 500; line-height: 20px; text-decoration: none; transition: background-color .15s ease; }
+.woocommerce .homepage-card-cart > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.woocommerce .homepage-card-actions a:hover { color: #fff; background: #126344; }
+.woocommerce .homepage-card-actions a:focus-visible { outline: 2px solid #ffd647; outline-offset: -3px; }
+.woocommerce .homepage-card-actions .homepage-card-cart-unavailable { background: #688275; cursor: default; }
 :is(#rtsb-container-138192095, #homepage-sale-carousel) .homepage-card-actions,
 #rtsb-container-3086881379 .homepage-card-actions,
 #rtsb-container-3708976172 .homepage-card-actions { margin-top: 0; }

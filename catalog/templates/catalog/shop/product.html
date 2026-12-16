@@ -1,7 +1,8 @@
 {% load l10n %}
 {% url 'product-detail' product.pk as default_detail_url %}
 {% with detail_url=product_detail_url|default:default_detail_url %}
-<li class="shop-product product type-product {% if product.display_variant.available_stock %}instock{% else %}outofstock{% endif %} {% if product.display_variant.is_on_sale %}sale{% endif %}" data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}" data-cart-description="{{ product.description }}" data-cart-price="{{ product.display_variant.regular_price|unlocalize }}" data-cart-sale-price="{% if product.display_variant.is_on_sale %}{{ product.display_variant.selling_price|unlocalize }}{% endif %}" data-cart-stock="{{ product.display_variant.available_stock|floatformat:'-2u' }}" data-cart-unit="{{ product.display_variant.inventory_unit }}">
+<li class="shop-product product type-product {% if product.display_variant.available_stock %}instock{% else %}outofstock{% endif %} {% if product.display_variant.is_on_sale %}sale{% endif %}" data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}"{% if similar_card %}
+    data-cart-description="{{ product.description }}" data-cart-price="{{ product.display_variant.regular_price|unlocalize }}" data-cart-sale-price="{% if product.display_variant.is_on_sale %}{{ product.display_variant.selling_price|unlocalize }}{% endif %}" data-cart-stock="{{ product.display_variant.available_stock|floatformat:'-2u' }}" data-cart-unit="{{ product.display_variant.inventory_unit }}"{% endif %}>
   <div class="rt-product-block rt-product-grid">
     <div class="rt-thumb-wrapper">
       <div class="rt-cat-meta-wrap retail-card-heading">
@@ -23,13 +24,17 @@
       <div class="rt-title-area"><h3 class="rt-title product-title"><a href="{{ detail_url }}" data-product-page>{{ product.name }}</a></h3></div>
       <p class="homepage-stock">{% if product.display_variant.available_stock %}In stock{% else %}Out of stock{% endif %}{% if product.display_variant.inventory_unit %} · {{ product.display_variant.get_inventory_unit_display }}{% endif %}</p>
     </div>
+    {% if similar_card %}
     <div class="rt-buttons-area"><div class="rt-buttons"><div class="btn-icons">
       {% if product.display_variant.available_stock %}
-        <a href="#" class="action-cart add_to_cart_button{% if not similar_card %} homepage-card-cart{% endif %}" aria-label="Add {{ product.name }} to preview basket">{% if similar_card %}<i class="icon-zilly-cart" aria-hidden="true"></i>{% endif %}<span>Add to Cart</span></a>
+        <a href="#" class="action-cart add_to_cart_button" aria-label="Add {{ product.name }} to preview basket"><i class="icon-zilly-cart" aria-hidden="true"></i><span>Add to Cart</span></a>
       {% else %}
-        <span class="shop-out-of-stock{% if not similar_card %} homepage-card-cart homepage-card-cart-unavailable{% endif %}" aria-disabled="true">Out of stock</span>
+        <span class="shop-out-of-stock" aria-disabled="true">Out of stock</span>
       {% endif %}
     </div></div></div>
+    {% else %}
+      {% include 'catalog/home02/dynamic/card-actions.html' %}
+    {% endif %}
   </div>
 </li>
 {% endwith %}

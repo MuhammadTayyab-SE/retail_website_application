@@ -33,7 +33,7 @@
 .shop-list .rt-product-block { display: flex; align-items: center; gap: 24px; }
 .shop-list .rt-thumb-wrapper { flex: 0 0 230px; }
 .shop-list .rt-content-area { flex: 1; }
-.shop-list .rt-buttons-area { width: auto; padding: 20px; }
+.shop-list .homepage-card-actions { width: auto; margin: 0; align-self: center; }
 .product-filter-toggle { border: 1px solid #d8d8d8; background: white; padding: 12px 18px; border-radius: 4px; }
 #page { overflow: clip; }
 .elementor-557 .elementor-element.elementor-element-cf94edb > .e-con-inner { align-items: flex-start; }
@@ -55,7 +55,7 @@
 }
 #shop-results.product-catalog-grid-view .rt-product-block { height: 100%; display: flex; flex-direction: column; }
 #shop-results.product-catalog-grid-view .rt-content-area { flex: 1; }
-#shop-results.product-catalog-grid-view .rt-buttons-area { margin-top: auto; }
+#shop-results.product-catalog-grid-view .homepage-card-actions { margin-top: auto; }
 .shop-pagination .page-numbers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .shop-mobile-controls,
 .shop-mobile-filter-host { display: none; }
@@ -122,17 +122,9 @@
     overflow-wrap: anywhere;
   }
   #shop-results.product-catalog-grid-view .homepage-stock { margin: 4px 0 8px; line-height: 16px; }
-  #shop-results.product-catalog-grid-view :is(.action-cart, .shop-out-of-stock) {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    width: 100%;
+  #shop-results.product-catalog-grid-view .homepage-card-cart {
     min-height: 44px;
-    margin: 0;
-    padding: 8px;
-    font-size: 12px;
-    line-height: 1.2;
+    padding-inline: 8px;
   }
   .elementor-557 .elementor-element.elementor-element-cf94edb > .e-con-inner { flex-direction: column; }
   .elementor-557 .elementor-element.elementor-element-eda8704 { width: 100%; min-width: 0; }
@@ -187,7 +179,6 @@
   .shop-filters-open .shop-filter-form { display: block; }
   .shop-list .rt-product-block { flex-wrap: wrap; gap: 12px; }
   .shop-list .rt-thumb-wrapper { flex-basis: 100%; }
-  .shop-list .rt-buttons-area { padding: 12px; }
   .woo-shop-top .limit-sort-wrap { width: 100%; }
   .shop-list .shop-product .rt-thumb img { height: 180px; }
 }
