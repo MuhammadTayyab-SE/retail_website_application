@@ -7,10 +7,10 @@
   <title>{{ product.name }} — Zilly</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=79">
-  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=6">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=1"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=58"></script>
-  <script defer src="{% static 'catalog/product/product.js' %}?v=4"></script>
+  <script defer src="{% static 'catalog/product/product.js' %}?v=5"></script>
   <script defer src="{% static 'catalog/product/similar_products.js' %}?v=1"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
@@ -46,10 +46,15 @@
             <span>{{ option.label }}{% if not option.in_stock %}<span class="product-variant-stock">Out of stock</span>{% endif %}</span>
             <small>PKR {{ option.price }}</small>
           </button>
-          <input type="number" min="{{ option.step }}" step="{{ option.step }}" max="{{ option.stock }}" value="{{ option.step }}" class="product-variant-quantity" aria-label="Quantity for {{ option.label }}" {% if not option.in_stock %}disabled{% endif %}>
+          {% include 'catalog/product/quantity.html' %}
         </div>{% endfor %}
       </fieldset>
-      {% else %}<label class="product-single-quantity">Quantity <input id="product-quantity" type="number" value="{{ selected_option.step }}" min="{{ selected_option.step }}" step="{{ selected_option.step }}" max="{{ selected_option.stock }}" {% if not selected_option.in_stock %}disabled{% endif %}></label>{% endif %}
+      {% else %}
+      <div class="product-single-quantity">
+        <label for="product-quantity">Quantity</label>
+        {% include 'catalog/product/quantity.html' with option=selected_option quantity_id='product-quantity' %}
+      </div>
+      {% endif %}
       <div class="product-purchase">
         <span id="product-selection-total" aria-live="polite"></span>
         <button type="button" id="product-add" {% if not selected_option.in_stock %}disabled{% endif %}><span id="product-add-label">{% if selected_option.in_stock or has_available_variants %}Add to cart{% else %}Out of stock{% endif %}</span></button>
