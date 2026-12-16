@@ -46,6 +46,10 @@
 .shop-filter-errors p { margin: 8px 0 0; font-size: 14px; }
 .shop-empty { width: 100% !important; padding: 48px 24px; text-align: center; border: 1px dashed #d8dfd8; border-radius: 5px; list-style: none; }
 .shop-empty h2 { font-size: 24px; }
+.shop-empty .shop-apply:is(:hover, :focus-visible) {
+  color: #fff;
+  background-color: #126344;
+}
 .shop-product .rt-thumb img { width: 100%; height: auto; aspect-ratio: 400 / 332; object-fit: contain; }
 .shop-product .homepage-photo-placeholder { min-height: 220px; }
 .shop-product .rt-price .price { margin: 0; }
