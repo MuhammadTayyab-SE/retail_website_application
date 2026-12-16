@@ -48,7 +48,8 @@
   if (staleBasket) status('Your cart was updated. Add your items again from Shop.');
 
   const cartDrawer = document.querySelector('#homepage-cart-drawer');
-  const floatingCart = document.querySelector('.rtsb-cart-float-inner');
+  const cartTriggers = document.querySelectorAll('.rtsb-cart-float-inner, [data-cart-open]');
+  let currentCartTrigger;
   let previousBodyOverflow;
   const formatCartPrice = cents => `PKR ${(cents / 100).toFixed(2)}`;
   function cartPriceCents(value) {
@@ -173,24 +174,35 @@
     const { action, id, limit } = event.detail || {};
     editBasket(action, id, limit);
   });
-  if (cartDrawer && floatingCart) {
+  if (cartDrawer && cartTriggers.length) {
     cartDrawer.querySelector('.homepage-cart-checkout')?.addEventListener('click', event => {
       if (!basket.size) event.preventDefault();
     });
-    floatingCart.addEventListener('click', () => {
-      if (cartDrawer.open) return;
-      renderCartDrawer();
-      previousBodyOverflow = document.body.style.overflow;
-      cartDrawer.showModal();
-      document.body.style.overflow = 'hidden';
-      floatingCart.setAttribute('aria-expanded', 'true');
-      cartDrawer.querySelector('.homepage-cart-close').focus();
-    });
-    floatingCart.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        floatingCart.click();
+    cartTriggers.forEach(trigger => {
+      trigger.setAttribute('aria-haspopup', 'dialog');
+      trigger.setAttribute('aria-controls', 'homepage-cart-drawer');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (trigger.tagName !== 'BUTTON') {
+        trigger.setAttribute('role', 'button');
+        trigger.setAttribute('tabindex', '0');
+        trigger.setAttribute('aria-label', 'Open basket');
+        trigger.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            trigger.click();
+          }
+        });
       }
+      trigger.addEventListener('click', () => {
+        if (cartDrawer.open) return;
+        currentCartTrigger = trigger;
+        renderCartDrawer();
+        previousBodyOverflow = document.body.style.overflow;
+        cartDrawer.showModal();
+        document.body.style.overflow = 'hidden';
+        trigger.setAttribute('aria-expanded', 'true');
+        cartDrawer.querySelector('.homepage-cart-close').focus();
+      });
     });
     cartDrawer.querySelector('.homepage-cart-close').addEventListener('click', () => cartDrawer.close());
     cartDrawer.querySelector('.homepage-cart-items').addEventListener('click', event => {
@@ -216,8 +228,8 @@
     });
     cartDrawer.addEventListener('close', () => {
       document.body.style.overflow = previousBodyOverflow;
-      floatingCart.setAttribute('aria-expanded', 'false');
-      floatingCart.focus();
+      currentCartTrigger?.setAttribute('aria-expanded', 'false');
+      currentCartTrigger?.focus();
     });
     cartDrawer.querySelector('.homepage-cart-clear').addEventListener('click', () => {
       editBasket('clear');

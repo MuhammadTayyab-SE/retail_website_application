@@ -413,12 +413,6 @@
 }
 .woocommerce .shop-product .rt-cat-meta-wrap .rt-shop-meta { flex: 0 0 auto; flex-wrap: nowrap; }
 .shop-product .retail-card-heading > .rt-shop-meta:only-child { margin-inline-start: auto; }
-.woocommerce .similar-products .shop-product.sale .rt-cat-meta-wrap .rt-shop-meta {
-  position: absolute;
-  inset-block-start: 30px;
-  inset-inline-end: 0;
-  z-index: 1;
-}
 .elementor-element-e40606d .retail-card-heading:has(> .retail-discount-ticket--corner) > .rtsb-action-buttons {
   inset-block-start: 40px;
 }

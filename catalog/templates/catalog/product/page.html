@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ product.name }} — Zilly</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=77">
-  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=4">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=79">
+  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=5">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=1"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=57"></script>
-  <script defer src="{% static 'catalog/product/product.js' %}?v=3"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=58"></script>
+  <script defer src="{% static 'catalog/product/product.js' %}?v=4"></script>
   <script defer src="{% static 'catalog/product/similar_products.js' %}?v=1"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
@@ -21,7 +21,7 @@
       <button type="button" class="product-main-image" id="product-zoom" aria-label="Enlarge product image" {% if not selected_photos %}disabled{% endif %}>
         <img id="product-image" {% if selected_photos %}src="{{ selected_photos.0.src }}" alt="{{ selected_photos.0.alt }}"{% else %}hidden alt=""{% endif %}>
         <span id="product-no-image" {% if selected_photos %}hidden{% endif %}>No photo available</span>
-        <span class="product-zoom-hint" aria-hidden="true">⌕</span>
+        <span class="product-zoom-hint" aria-hidden="true"><i class="icon-zilly-search"></i></span>
       </button>
       <div class="product-gallery-controls"><button type="button" data-gallery-step="-1" aria-label="Previous image">‹</button><span id="product-image-count" role="status"></span><button type="button" data-gallery-step="1" aria-label="Next image">›</button></div>
       <div id="product-thumbnails" class="product-thumbnails">{% for photo in selected_photos %}<a href="{{ photo.src }}"><img src="{{ photo.src }}" alt="{{ photo.alt }}" width="80" height="80"></a>{% endfor %}</div>
@@ -36,17 +36,26 @@
       <div class="product-price-group" aria-live="polite"><strong id="product-price">PKR {{ selected_option.price }}</strong><del id="product-regular-price" {% if not selected_option.is_on_sale %}hidden{% endif %}>PKR {{ selected_option.regular_price }}</del></div>
       <p id="product-description" class="product-description">{{ selected_option.description|default:'No description available.' }}</p>
       {% if has_variants %}
-      <fieldset class="product-variants"><legend>Choose your options</legend><p>View an option to explore its photos and details. Select one or more to add to your basket.</p>
+      <fieldset class="product-variants"><legend>Product options</legend>
+        <p>Choose an option to view its details. Check the options you want to add.</p>
         {% for option in options %}<div class="product-variant-row" data-variant-row="{{ option.id }}">
-          <input type="checkbox" id="variant-{{ option.id }}" value="{{ option.id }}" class="product-variant-check" {% if option.id == selected_option.id %}checked{% endif %} {% if not option.in_stock %}disabled{% endif %} aria-label="Include {{ option.label }}">
-          <button type="button" class="product-variant-view" data-variant="{{ option.id }}" aria-pressed="{% if option.id == selected_option.id %}true{% else %}false{% endif %}"><span>{{ option.label }}</span><small>PKR {{ option.price }}</small></button>
+          <label class="product-variant-include">
+            <input type="checkbox" id="variant-{{ option.id }}" value="{{ option.id }}" class="product-variant-check" {% if option.id == selected_option.id and option.in_stock %}checked{% endif %} {% if not option.in_stock %}disabled{% endif %} aria-label="Include {{ option.label }}">
+          </label>
+          <button type="button" class="product-variant-view" data-variant="{{ option.id }}" aria-pressed="{% if option.id == selected_option.id %}true{% else %}false{% endif %}">
+            <span>{{ option.label }}{% if not option.in_stock %}<span class="product-variant-stock">Out of stock</span>{% endif %}</span>
+            <small>PKR {{ option.price }}</small>
+          </button>
           <input type="number" min="{{ option.step }}" step="{{ option.step }}" max="{{ option.stock }}" value="{{ option.step }}" class="product-variant-quantity" aria-label="Quantity for {{ option.label }}" {% if not option.in_stock %}disabled{% endif %}>
         </div>{% endfor %}
       </fieldset>
       {% else %}<label class="product-single-quantity">Quantity <input id="product-quantity" type="number" value="{{ selected_option.step }}" min="{{ selected_option.step }}" step="{{ selected_option.step }}" max="{{ selected_option.stock }}" {% if not selected_option.in_stock %}disabled{% endif %}></label>{% endif %}
-      <div class="product-purchase"><button type="button" id="product-add" {% if not selected_option.in_stock %}disabled{% endif %}><i class="icon-zilly-cart" aria-hidden="true"></i> <span id="product-add-label">{% if selected_option.in_stock or has_available_variants %}Add to Cart{% else %}Out of stock{% endif %}</span></button><span id="product-selection-total" aria-live="polite"></span></div>
-      <p class="product-basket-note">Basket preview · Checkout is not available yet.</p>
-      <dl class="product-meta"><div><dt>SKU:</dt><dd id="product-sku">{{ selected_option.sku|default:'—' }}</dd></div><div><dt>Category:</dt><dd>{{ product.category.name }}</dd></div></dl>
+      <div class="product-purchase">
+        <span id="product-selection-total" aria-live="polite"></span>
+        <button type="button" id="product-add" {% if not selected_option.in_stock %}disabled{% endif %}><span id="product-add-label">{% if selected_option.in_stock or has_available_variants %}Add to cart{% else %}Out of stock{% endif %}</span></button>
+        <button type="button" class="product-view-cart" data-cart-open>View cart</button>
+      </div>
+      <dl class="product-meta"><div><dt>SKU:</dt><dd id="product-sku">{{ selected_option.sku|default:'—' }}</dd></div></dl>
       <a href="{% url 'shop' %}" class="product-back" data-live-shop>← Continue shopping</a>
     </section>
   </div>

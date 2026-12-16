@@ -100,10 +100,6 @@ def similar_products(request, pk):
             if candidate.parent_id in scope:
                 scope.add(candidate.pk)
 
-    root = category
-    while root.parent_id is not None:
-        root = categories[root.parent_id]
-
     buyable_variants = ProductVariant.objects.filter(
         is_active=True, inventory_balance__on_hand__gt=F("inventory_balance__reserved")
     )
@@ -126,7 +122,6 @@ def similar_products(request, pk):
         variant = product.display_variant
         if variant is None:  # Stock may change between the product and variant queries.
             continue
-        product.homepage_category = root
         detail_url = reverse("product-detail", args=[product.pk], query={"variant": variant.pk})
         cards.append((product, detail_url))
     html = render_to_string("catalog/product/similar_cards.html", {"cards": cards}, request=request)

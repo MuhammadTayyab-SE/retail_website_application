@@ -26,7 +26,7 @@ class Home02QARegressionTests(SimpleTestCase):
                 html = render_to_string(template, context)
                 self.assertEqual(html.count('id="rtsb-cart-float-menu"'), 1)
                 self.assertEqual(html.count('id="homepage-cart-drawer"'), 1)
-                self.assertIn("snapshot.js?v=57", html)
+                self.assertIn("snapshot.js?v=58", html)
 
     def test_category_cards_and_header_options_link_to_shop_by_category_id(self):
         category = Category(pk=21, name="Food & pantry")

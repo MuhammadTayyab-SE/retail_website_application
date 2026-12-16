@@ -99,7 +99,7 @@
     output.textContent = !anyStock ? '' : !items.length ? 'Select an option'
       : !valid ? 'Enter a valid quantity'
         : lines.includes(null) || !Number.isSafeInteger(total) ? 'Total available at checkout'
-          : money(total / 100);
+          : `Subtotal ${money(total / 100)}`;
     document.querySelector('#product-add').disabled = !valid;
   }
   document.querySelectorAll('[data-variant]').forEach(button => {

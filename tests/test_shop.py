@@ -40,8 +40,11 @@ class ShopCardTemplateTests(SimpleTestCase):
             {"cards": [(product, "/shop/product/11/?variant=12")]},
         )
         self.assertIn("retail-discount-ticket--corner", similar)
-        self.assertIn("product-cat", similar)
-        self.assertIn("rtsb-quick-view-btn", similar)
+        self.assertNotIn("product-cat", similar)
+        self.assertNotIn("rtsb-quick-view-btn", similar)
+        self.assertNotIn("rtsb-wishlist-btn", similar)
+        self.assertIn(actions.strip(), similar)
+        self.assertEqual(similar.count('href="/shop/product/11/?variant=12"'), 2)
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
