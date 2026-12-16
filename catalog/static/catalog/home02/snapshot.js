@@ -438,7 +438,11 @@
       loading = true;
       observer?.unobserve(loader);
       button.disabled = true;
-      message.textContent = 'Loading category…';
+      message.textContent = '';
+      const indicatorTimer = setTimeout(() => {
+        loader.classList.add('is-loading');
+        message.textContent = 'Loading categories…';
+      }, 250);
       try {
         const response = await fetch(urls[0]);
         // A category can be removed or emptied after the homepage is rendered.
@@ -466,6 +470,8 @@
         button.hidden = false;
         return;
       } finally {
+        clearTimeout(indicatorTimer);
+        loader.classList.remove('is-loading');
         loading = false;
         button.disabled = false;
       }

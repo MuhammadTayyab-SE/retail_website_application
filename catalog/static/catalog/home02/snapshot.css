@@ -718,7 +718,32 @@
 .homepage-category-carousel .rtsb-product { margin-bottom: 15px; }
 .homepage-category-carousel .homepage-featured-price .price { font-weight: 600; }
 .homepage-category-loader { min-height: 24px; text-align: center; overflow-anchor: none; }
-.homepage-category-loader p:empty { display: none; }
+.homepage-category-loader [role="status"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  color: #52635b;
+  font-size: 14px;
+}
+.homepage-category-loader [role="status"]:not(:empty) { padding-block: 12px; }
+.homepage-category-loader.is-loading [role="status"]::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid #cce5da;
+  border-top-color: #19815b;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .homepage-category-loader.is-loading [role="status"]::before {
+    animation: homepage-category-spin .75s linear infinite;
+  }
+}
+@keyframes homepage-category-spin { to { transform: rotate(1turn); } }
 @media (min-width: 1025px) {
   .homepage-category-feed { padding-inline: 0; }
   .homepage-category-banner,
