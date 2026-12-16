@@ -1,7 +1,7 @@
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q, prefetch_related_objects
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
@@ -9,6 +9,8 @@ from django.views.decorators.http import require_safe
 from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import Category, Product, ProductPhoto
 from config.admin import site
+
+HOMEPAGE_CAROUSEL_SIZE = 24
 
 
 @require_safe
@@ -61,15 +63,12 @@ def home02(request):
         products = products.filter(Q(name__icontains=query) | Q(variants__sku__icontains=query))
     if selected:
         if selected_category:
-            descendants = {selected_category.pk}
-            for entry in categories:
-                category = entry["category"]
-                if category.parent_id in descendants:
-                    descendants.add(category.pk)
-            products = products.filter(category_id__in=descendants)
+            products = products.filter(
+                category_id__in=storefront_category_scope(categories, selected_category.pk)
+            )
         else:
             products = products.none()
-    page = Paginator(products, 24).get_page(request.GET.get("page"))
+    page = Paginator(products, HOMEPAGE_CAROUSEL_SIZE).get_page(request.GET.get("page"))
     featured = list(page)
     trending = list(products.order_by(F("created_at").desc(nulls_last=True), "-pk")[:6])
     sale_products = list(products.with_selling_price().filter(display_on_sale=True)[:7])
@@ -116,6 +115,15 @@ def home02(request):
             entry for entry in top_categories if entry["category"].pk in parent_category_ids
         ],
         "featured_products": featured,
+        "homepage_category_section_urls": (
+            [
+                reverse("homepage-category-section", args=[entry["category"].pk])
+                for entry in top_categories
+                if entry["product_count"]
+            ]
+            if not (query or selected)
+            else []
+        ),
         "trending_products": trending,
         "homepage_sale_products": sale_products,
         "best_selling_products": best_selling_products,
@@ -129,6 +137,36 @@ def home02(request):
         "invalid_category": bool(selected and not selected_category),
     }
     return render(request, "catalog/home02/home.html", context)
+
+
+@require_safe
+def homepage_category_section(request, pk):
+    categories = storefront_categories()
+    category = next(
+        (
+            entry["category"]
+            for entry in categories
+            if entry["category"].pk == pk and entry["category"].parent_id is None
+        ),
+        None,
+    )
+    if category is None:
+        raise Http404
+    scope = storefront_category_scope(categories, pk)
+    products = list(
+        Product.objects.visible(category_ids=scope).prefetch_related(VARIANTS_WITH_STOCK)[
+            :HOMEPAGE_CAROUSEL_SIZE
+        ]
+    )
+    if not products:
+        return HttpResponse(status=204)
+    for product in products:
+        product.homepage_category = category
+    return render(
+        request,
+        "catalog/home02/dynamic/category-section.html",
+        {"category": category, "products": products},
+    )
 
 
 @require_safe
@@ -157,6 +195,16 @@ def storefront_categories():
         visible.append({"category": category, "path": " / ".join(path)})
         stack.extend((child, path) for child in reversed(children.get(category.pk, [])))
     return visible
+
+
+def storefront_category_scope(categories, category_id):
+    # Storefront categories visit each reachable parent before its children.
+    scope = {category_id}
+    for entry in categories:
+        category = entry["category"]
+        if category.parent_id in scope:
+            scope.add(category.pk)
+    return scope
 
 
 @require_safe

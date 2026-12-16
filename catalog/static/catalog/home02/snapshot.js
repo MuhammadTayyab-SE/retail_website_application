@@ -375,13 +375,12 @@
     statusTimer = setTimeout(() => { output.hidden = true; }, 2500);
   }
 
-  document.querySelectorAll('.rtsb-carousel-slider').forEach(element => {
+  function initializeProductCarousel(element) {
     const options = JSON.parse(element.dataset.options || '{}');
     const widget = element.closest('.rtsb-elementor-container');
-    options.navigation = {
-      nextEl: widget.querySelector('.swiper-button-next'),
-      prevEl: widget.querySelector('.swiper-button-prev'),
-    };
+    const nextEl = widget.querySelector('.swiper-button-next');
+    const prevEl = widget.querySelector('.swiper-button-prev');
+    if (nextEl && prevEl) options.navigation = { nextEl, prevEl };
     options.a11y = { enabled: true };
     if (window.Swiper) {
       const slider = new window.Swiper(element, options);
@@ -389,7 +388,7 @@
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let visible = false;
         let hovered = false;
-        function updateFeaturedAutoplay() {
+        function updateAutoplay() {
           slider.params.speed = reducedMotion.matches ? 0 : options.speed;
           if (slider.isLocked || reducedMotion.matches || !visible || hovered
             || document.hidden || element.matches(':focus-within')) {
@@ -401,24 +400,80 @@
         element.addEventListener('pointerenter', event => {
           if (event.pointerType !== 'mouse') return;
           hovered = true;
-          updateFeaturedAutoplay();
+          updateAutoplay();
         });
-        element.addEventListener('pointerleave', () => { hovered = false; updateFeaturedAutoplay(); });
-        element.addEventListener('focusin', updateFeaturedAutoplay);
-        element.addEventListener('focusout', () => setTimeout(updateFeaturedAutoplay, 0));
-        document.addEventListener('visibilitychange', updateFeaturedAutoplay);
-        reducedMotion.addEventListener('change', updateFeaturedAutoplay);
-        slider.on('lock unlock', updateFeaturedAutoplay);
+        element.addEventListener('pointerleave', () => { hovered = false; updateAutoplay(); });
+        element.addEventListener('focusin', updateAutoplay);
+        element.addEventListener('focusout', () => setTimeout(updateAutoplay, 0));
+        document.addEventListener('visibilitychange', updateAutoplay);
+        reducedMotion.addEventListener('change', updateAutoplay);
+        slider.on('lock unlock', updateAutoplay);
         new IntersectionObserver(([entry]) => {
           visible = entry.isIntersecting;
-          updateFeaturedAutoplay();
+          updateAutoplay();
         }).observe(element);
-        updateFeaturedAutoplay();
+        updateAutoplay();
       }
       element.classList.add('rtsb-swiper-initialized');
     }
     element.classList.remove('slider-loading');
-  });
+  }
+  document.querySelectorAll('.rtsb-carousel-slider').forEach(initializeProductCarousel);
+
+  const categoryFeed = document.querySelector('[data-homepage-category-feed]');
+  if (categoryFeed) {
+    const urls = JSON.parse(categoryFeed.querySelector('#homepage-category-section-urls').textContent);
+    const loader = categoryFeed.querySelector('[data-homepage-category-loader]');
+    const message = loader.querySelector('[role="status"]');
+    const button = loader.querySelector('button');
+    let loading = false;
+    const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) loadNextCategory();
+    }, { rootMargin: '0px 0px 160px' }) : null;
+
+    async function loadNextCategory() {
+      if (loading || !urls.length) return;
+      loading = true;
+      observer?.unobserve(loader);
+      button.disabled = true;
+      message.textContent = 'Loading category…';
+      try {
+        const response = await fetch(urls[0]);
+        // A category can be removed or emptied after the homepage is rendered.
+        if (response.status !== 204 && response.status !== 404) {
+          if (!response.ok) throw new Error('Category request failed');
+          const template = document.createElement('template');
+          template.innerHTML = await response.text();
+          const section = template.content.firstElementChild;
+          const carousel = section?.querySelector('.rtsb-carousel-slider');
+          if (!section?.matches('.homepage-category-section') || !carousel) {
+            throw new Error('Invalid category section');
+          }
+          loader.before(section);
+          initializeProductCarousel(carousel);
+        }
+        urls.shift();
+      } catch {
+        message.textContent = 'Could not load the next category.';
+        button.textContent = 'Retry';
+        button.hidden = false;
+        return;
+      } finally {
+        loading = false;
+        button.disabled = false;
+      }
+      message.textContent = '';
+      button.textContent = 'Load next category';
+      button.hidden = !!observer;
+      if (urls.length) observer?.observe(loader);
+      else loader.remove();
+    }
+
+    loader.hidden = false;
+    button.hidden = !!observer;
+    button.addEventListener('click', loadNextCategory);
+    observer?.observe(loader);
+  }
 
   document.querySelectorAll('.elementor-invisible').forEach(element => {
     element.classList.remove('elementor-invisible');

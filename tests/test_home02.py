@@ -26,7 +26,7 @@ class Home02QARegressionTests(SimpleTestCase):
                 html = render_to_string(template, context)
                 self.assertEqual(html.count('id="rtsb-cart-float-menu"'), 1)
                 self.assertEqual(html.count('id="homepage-cart-drawer"'), 1)
-                self.assertIn("snapshot.js?v=53", html)
+                self.assertIn("snapshot.js?v=54", html)
 
     def test_cart_metadata_uses_existing_discount_and_unlocalized_prices(self):
         product = {
@@ -159,6 +159,40 @@ class Home02DatabaseTests(TestCase):
         self.assertEqual(response.context["homepage_categories"], [])
         self.assertEqual(response.context["featured_products"], [])
         self.assertNotContains(response, "Live apple")
+
+    def test_home_lists_only_populated_category_endpoints_in_position_order(self):
+        create_product(name="Live apple", category=self.category)
+        other = Category.objects.create(name="Earlier by name", position=1)
+        create_product(name="Live rice", category=other)
+        Category.objects.create(name="Empty department")
+
+        response = self.client.get(reverse("home"))
+        self.assertEqual(
+            response.context["homepage_category_section_urls"],
+            [reverse("homepage-category-section", args=[root.pk]) for root in (self.parent, other)],
+        )
+        self.assertNotContains(response, 'class="homepage-category-section"')
+        filtered = self.client.get(reverse("home"), {"q": "apple"})
+        self.assertEqual(filtered.context["homepage_category_section_urls"], [])
+
+    def test_category_section_limits_visible_descendant_products(self):
+        child = Category.objects.create(name="Live citrus", parent=self.category)
+        products = [
+            create_product(name=f"Citrus {index:02}", category=child) for index in range(25)
+        ]
+        create_product(name="Citrus hidden", category=child, is_active=False)
+        outside = Category.objects.create(name="Outside department")
+        create_product(name="Outside product", category=outside)
+
+        url = reverse("homepage-category-section", args=[self.parent.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.context["products"], products[:24])
+        self.assertContains(response, f"/shop/?category={self.parent.pk}")
+        self.assertNotContains(response, "swiper-button-next")
+        self.assertNotContains(response, "Outside product")
+        self.assertNotContains(response, "Citrus hidden")
+        Category.objects.filter(pk=self.parent.pk).update(is_active=False)
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_sale_uses_existing_price_and_stock_rules(self):
         sale = create_product(
