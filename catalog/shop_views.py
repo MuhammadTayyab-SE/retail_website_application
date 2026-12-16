@@ -83,6 +83,11 @@ def shop(request):
         if entry["category"].parent_id is not None
         and str(entry["category"].pk) in selected_categories
     ]
+    has_active_filters = (
+        any(values.get(name) for name in ("category", "unit", "sale", "stock"))
+        or values.get("min_price") is not None
+        or values.get("max_price") is not None
+    )
     context = {
         "homepage_categories": top_categories,
         "page_obj": page,
@@ -93,6 +98,7 @@ def shop(request):
         "selected_categories": selected_categories,
         "selected_child_categories": selected_child_categories,
         "category_filter_scrollable": len(top_categories) + len(selected_child_categories) > 15,
+        "has_active_filters": has_active_filters,
         "query": request.GET.get("q", "")[:200],
         "selected": selected,
         "selected_category": next(

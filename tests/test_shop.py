@@ -46,6 +46,15 @@ class ShopCardTemplateTests(SimpleTestCase):
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class ShopTests(TestCase):
+    def test_mobile_filter_indicator_reflects_applied_filters(self):
+        shop = reverse("shop")
+        for filters in ({"category": self.parent.pk}, {"min_price": "0"}, {"sale": "sale"}):
+            with self.subTest(filters=filters):
+                self.assertContains(self.client.get(shop, filters), 'aria-label="Filters, active"')
+        response = self.client.get(shop, {"q": "apple", "sort": "price"})
+        self.assertContains(response, 'aria-label="Filters"')
+        self.assertNotContains(response, "data-filters-active")
+
     def test_category_name_filters_matching_products_and_subcategories(self):
         response = self.client.get(reverse("shop"), {"category": "fresh"})
         self.assertEqual(list(response.context["page_obj"]), [self.sale])
