@@ -28,8 +28,7 @@ function setup(storage) {
   }
   function descendants(node) { return node.children.flatMap(child => [child, ...descendants(child)]); }
   const floating = element();
-  const inlineCart = element();
-  inlineCart.tagName = 'BUTTON';
+  const headerCart = element();
   const empty = element();
   const items = element();
   const clear = element();
@@ -52,7 +51,7 @@ function setup(storage) {
     querySelector: selector => ({
       '#homepage-cart-drawer': drawer,
     })[selector],
-    querySelectorAll: selector => selector.startsWith('.rtsb-cart-float-inner') ? [floating, inlineCart] : counters,
+    querySelectorAll: selector => selector === '.rtsb-cart-float-inner' ? [floating, headerCart] : counters,
     createElement: element,
     addEventListener(type, callback) { this.listeners[type] = callback; },
   };
@@ -71,7 +70,7 @@ function setup(storage) {
       ${addCard}
     };
   })();`, runtime);
-  return { document, floating, inlineCart, drawer, empty, items, clear, close, amounts, counters, shopping, notices, addCard: runtime.addCard };
+  return { document, floating, headerCart, drawer, empty, items, clear, close, amounts, counters, shopping, notices, addCard: runtime.addCard };
 }
 
 test('floating div opens empty drawer and close restores scrolling and focus', () => {
@@ -105,15 +104,15 @@ test('keyboard opens drawer, inside clicks preserve it, backdrop closes it', () 
   }
 });
 
-test('the inline product cart opens the shared drawer and receives focus on close', () => {
+test('the header cart opens the shared drawer and receives focus on close', () => {
   const ui = setup();
-  ui.inlineCart.click();
+  ui.headerCart.click();
   assert.equal(ui.drawer.open, true);
-  assert.equal(ui.inlineCart.attributes['aria-expanded'], 'true');
+  assert.equal(ui.headerCart.attributes['aria-expanded'], 'true');
   assert.equal(ui.floating.attributes['aria-expanded'], 'false');
   ui.close.click();
-  assert.equal(ui.inlineCart.attributes['aria-expanded'], 'false');
-  assert.equal(ui.inlineCart.focused, true);
+  assert.equal(ui.headerCart.attributes['aria-expanded'], 'false');
+  assert.equal(ui.headerCart.focused, true);
 });
 
 test('preview items and counts survive opening; Clear All returns to empty state', () => {

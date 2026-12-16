@@ -144,7 +144,6 @@
 .product-purchase{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--product-border);padding-top:16px;margin-bottom:20px}
 #product-add{background:var(--product-green);border:0;color:#fff;border-radius:8px;min-height:48px;padding:12px 26px;font-weight:600;cursor:pointer}
 #product-add:not(:disabled):is(:hover,:focus-visible){background:var(--product-green-dark);color:#fff}
-.product-purchase .product-view-cart { display: none; }
 .product-page button:disabled{opacity:.5;cursor:default}
 .product-page :focus-visible,#product-lightbox :focus-visible{outline:3px solid #e9a62e;outline-offset:3px}
 #product-selection-total{order:1;font-size:14px;font-weight:500;color:var(--product-muted)}
@@ -160,29 +159,20 @@
 #product-lightbox>div{display:flex;gap:22px;justify-content:center;align-items:center;margin-top:16px}
 .product-page [hidden],#product-lightbox [hidden]{display:none!important}
 @media (max-width: 767px) {
+  html { scroll-padding-block-end: calc(100px + env(safe-area-inset-bottom, 0px)); }
   .product-layout { grid-template-columns: minmax(0, 1fr); }
   .product-breadcrumb { padding-block: 12px; }
   .product-breadcrumb nav { font-size: 12px; gap: 8px; }
   .product-main-image { max-height: 400px; }
   .product-variant-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
-  .product-purchase { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-  #product-selection-total { order: 0; grid-column: 1 / -1; }
+  .product-purchase { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #product-selection-total { order: 0; }
   #product-add { padding-inline: 12px; }
-  .product-purchase .product-view-cart {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 48px;
-    padding-inline: 12px;
-    border: 1px solid var(--product-border);
-    border-radius: 8px;
-    background: white;
-    color: var(--product-green-dark);
-    font-size: 14px;
-    font-weight: 600;
+  #rtsb-cart-float-menu.right_center {
+    top: auto;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   }
-  .product-purchase .product-view-cart:is(:hover,:focus-visible) { background: var(--product-green-light); }
-  #rtsb-cart-float-menu { display: none; }
 }
 @media (max-width: 360px) {
   .product-variant-row { grid-template-columns: 32px minmax(0, 1fr); }

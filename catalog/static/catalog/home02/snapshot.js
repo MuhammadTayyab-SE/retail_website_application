@@ -48,7 +48,7 @@
   if (staleBasket) status('Your cart was updated. Add your items again from Shop.');
 
   const cartDrawer = document.querySelector('#homepage-cart-drawer');
-  const cartTriggers = document.querySelectorAll('.rtsb-cart-float-inner, [data-cart-open]');
+  const cartTriggers = document.querySelectorAll('.rtsb-cart-float-inner');
   let currentCartTrigger;
   let previousBodyOverflow;
   const formatCartPrice = cents => `PKR ${(cents / 100).toFixed(2)}`;

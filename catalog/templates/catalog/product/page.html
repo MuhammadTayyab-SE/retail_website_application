@@ -7,9 +7,9 @@
   <title>{{ product.name }} — Zilly</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=79">
-  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=8">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=1"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=58"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=59"></script>
   <script defer src="{% static 'catalog/product/product.js' %}?v=5"></script>
   <script defer src="{% static 'catalog/product/similar_products.js' %}?v=1"></script>
 </head>
@@ -58,7 +58,6 @@
       <div class="product-purchase">
         <span id="product-selection-total" aria-live="polite"></span>
         <button type="button" id="product-add" {% if not selected_option.in_stock %}disabled{% endif %}><span id="product-add-label">{% if selected_option.in_stock or has_available_variants %}Add to cart{% else %}Out of stock{% endif %}</span></button>
-        <button type="button" class="product-view-cart" data-cart-open>View cart</button>
       </div>
       <dl class="product-meta"><div><dt>SKU:</dt><dd id="product-sku">{{ selected_option.sku|default:'—' }}</dd></div></dl>
       <a href="{% url 'shop' %}" class="product-back" data-live-shop>← Continue shopping</a>
