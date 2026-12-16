@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ product.name }} — Zilly</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=58">
-  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=3">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=72">
+  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=4">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=1"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=53"></script>
   <script defer src="{% static 'catalog/product/product.js' %}?v=3"></script>
@@ -27,10 +27,13 @@
       <div id="product-thumbnails" class="product-thumbnails">{% for photo in selected_photos %}<a href="{{ photo.src }}"><img src="{{ photo.src }}" alt="{{ photo.alt }}" width="80" height="80"></a>{% endfor %}</div>
     </section>
     <section class="product-summary" aria-labelledby="product-name">
-      <a class="product-category" href="{% url 'shop' %}?category={{ product.category_id }}" data-live-shop>{{ product.category.name }}</a>
+      <div class="retail-card-heading">
+        <a class="product-category" href="{% url 'shop' %}?category={{ product.category_id }}" data-live-shop>{{ product.category.name }}</a>
+        <span class="rtsb-promotion retail-discount-ticket retail-discount-ticket--corner" aria-live="polite"><span id="product-discount" class="rtsb-tag-fill angle-right" {% if not selected_option.is_on_sale %}hidden{% endif %}>-{{ selected_option.discount }}%</span></span>
+      </div>
       <h1 id="product-name">{{ product.name }}</h1>
       <p class="product-availability {% if not selected_option.in_stock %}unavailable{% endif %}"><span id="product-stock-label">{% if selected_option.in_stock %}In stock{% else %}Out of stock{% endif %}</span> · Sold per <span id="product-unit">{{ selected_option.unit }}</span></p>
-      <div class="product-price-group" aria-live="polite"><strong id="product-price">PKR {{ selected_option.price }}</strong><del id="product-regular-price" {% if not selected_option.is_on_sale %}hidden{% endif %}>PKR {{ selected_option.regular_price }}</del><span id="product-discount" class="product-discount" {% if not selected_option.is_on_sale %}hidden{% endif %}>-{{ selected_option.discount }}%</span></div>
+      <div class="product-price-group" aria-live="polite"><strong id="product-price">PKR {{ selected_option.price }}</strong><del id="product-regular-price" {% if not selected_option.is_on_sale %}hidden{% endif %}>PKR {{ selected_option.regular_price }}</del></div>
       <p id="product-description" class="product-description">{{ selected_option.description|default:'No description available.' }}</p>
       {% if has_variants %}
       <fieldset class="product-variants"><legend>Choose your options</legend><p>View an option to explore its photos and details. Select one or more to add to your basket.</p>

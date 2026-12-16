@@ -17,13 +17,13 @@
 .product-thumbnails img{height:66px;width:66px;object-fit:contain}
 .product-thumbnails button[aria-pressed=true]{border:2px solid #267c32;padding:6px;background:#f4f9f1}
 .product-category{font-size:14px;font-weight:500}
+.product-summary .product-category{min-width:0;overflow-wrap:anywhere}
 .product-summary h1{font-size:32px;line-height:1.3;margin:12px 0 14px;font-weight:600;overflow-wrap:anywhere}
 .product-availability{color:#267c32;font-size:14px;margin-bottom:20px}
 .product-availability.unavailable{color:#a12e29}
 .product-price-group{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:22px}
 #product-price{font-size:28px;color:#267c32;line-height:1.3}
 #product-regular-price{font-size:17px;color:#737373}
-.product-discount{font-size:13px;background:#fff0e5;color:#9a4109;border-radius:4px;padding:4px 9px}
 .product-description{white-space:pre-line;overflow-wrap:anywhere;color:#666;line-height:1.8;margin-bottom:26px}
 .product-variants{border:0;border-top:1px solid #e5e8e1;padding:24px 0 0;margin:0 0 24px;min-width:0}
 .product-variants legend{float:none;width:auto;font-size:17px;font-weight:600;padding:0 10px 0 0;margin:0}

@@ -1,10 +1,48 @@
 from decimal import Decimal
 
-from django.test import TestCase, override_settings
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from catalog.models import Category, Product, ProductVariant
 from tests.catalog_fixtures import create_product, create_products, new_product
+
+
+class ShopCardTemplateTests(SimpleTestCase):
+    def test_shop_card_keeps_sale_badge_and_detail_links_without_category_or_quick_view(self):
+        product = {
+            "pk": 11,
+            "name": "Sale juice",
+            "homepage_category": {"pk": 3, "name": "Drinks"},
+            "display_variant": {
+                "pk": 12,
+                "is_on_sale": True,
+                "regular_price": Decimal("50000.00"),
+                "selling_price": Decimal("40000.00"),
+                "discount_percentage": 20,
+                "available_stock": 3,
+            },
+        }
+        html = render_to_string("catalog/shop/product.html", {"product": product})
+        heading, prices = html.split("retail-price-line--wrap", 1)
+        self.assertIn("retail-discount-ticket--corner", heading)
+        self.assertIn("-20%", heading)
+        self.assertNotIn("product-cat", html)
+        self.assertNotIn("rtsb-quick-view-btn", html)
+        button = html.split("add_to_cart_button", 1)[1].split("</a>", 1)[0]
+        self.assertNotIn("icon-zilly-cart", button)
+        self.assertIn("homepage-card-cart", button)
+        self.assertNotIn("retail-discount-ticket", prices)
+        self.assertLess(prices.index("PKR 40000.00"), prices.index("PKR 50000.00"))
+        self.assertEqual(html.count('href="/shop/product/11/"'), 2)
+
+        similar = render_to_string(
+            "catalog/product/similar_cards.html",
+            {"cards": [(product, "/shop/product/11/?variant=12")]},
+        )
+        self.assertIn("retail-discount-ticket--corner", similar)
+        self.assertIn("product-cat", similar)
+        self.assertIn("rtsb-quick-view-btn", similar)
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])

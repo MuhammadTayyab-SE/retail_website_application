@@ -106,7 +106,7 @@ class Home02QARegressionTests(SimpleTestCase):
         self.assertIn('href="/shop/" data-live-shop>See More', html)
         self.assertEqual(carousel_html.count("swiper-slide"), 1)
         self.assertNotIn("rtsb-single-cat", carousel_html)
-        badge, prices = carousel_html.split("homepage-price-line", 1)
+        badge, prices = carousel_html.split("retail-price-line--wrap", 1)
         self.assertIn("retail-discount-ticket--corner", badge)
         self.assertIn("-25%", badge)
         self.assertNotIn("retail-discount-ticket", prices)
@@ -114,7 +114,7 @@ class Home02QARegressionTests(SimpleTestCase):
         self.assertIn("Out of stock", carousel_html)
         self.assertNotIn("Add to cart", carousel_html)
 
-        heading, desktop_prices = desktop_html.split("homepage-price-line", 1)
+        heading, desktop_prices = desktop_html.split("retail-price-line--wrap", 1)
         self.assertNotIn("rtsb-single-cat", heading)
         self.assertIn("retail-discount-ticket--corner", heading)
         self.assertNotIn("retail-discount-ticket", desktop_prices)
