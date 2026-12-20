@@ -36,7 +36,8 @@ class LookupSelect(forms.Select):
             and len(item) <= 19
             and int(item) <= 2**63 - 1
         ]
-        choices = [(str(obj.pk), str(obj)) for obj in original.queryset.filter(pk__in=ids)]
+        records = {str(obj.pk): str(obj) for obj in original.queryset.filter(pk__in=ids)}
+        choices = [(item, records.get(item, "Unavailable selection")) for item in ids]
         self.choices = choices if self.allow_multiple_selected else [("", "---------"), *choices]
         try:
             return super().optgroups(name, value, attrs)

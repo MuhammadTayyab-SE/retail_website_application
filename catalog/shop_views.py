@@ -4,7 +4,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
 from catalog.inventory import VARIANTS_WITH_STOCK
-from catalog.models import Product
+from catalog.models import Brand, Product
 from catalog.shop_forms import ShopFilterForm
 from catalog.shop_targeting import TARGET_ID_FIELDS, apply_catalog_targeting
 from catalog.views import storefront_categories
@@ -113,6 +113,13 @@ def shop(request):
         "has_active_filters": has_active_filters,
         "applied_filters": applied_filters,
         "filter_values": values,
+        "brand_filter_choices": (
+            Brand.objects.filter(Q(is_active=True) | Q(pk__in=values["brand"])).values_list(
+                "pk", "name"
+            )
+            if values.get("brand")
+            else ()
+        ),
         "retained_filters": [
             (name, value) for name in ("unit", "stock") for value in parameters.getlist(name)
         ],

@@ -23,15 +23,15 @@
     <section class="rtsb-product-filters">
       <div class="filter-title-wrapper"><h3 class="widget-title">Subcategories</h3></div>
       <div class="shop-filter-options shop-target-options">{% for value,label in filter_form.fields.subcategory.choices %}
-        {% if value in filter_values.subcategory %}<label><input type="checkbox" name="subcategory" value="{{ value }}" checked><span>{{ label }}</span></label>{% endif %}
+        <label><input type="checkbox" name="subcategory" value="{{ value }}" {% if value in filter_values.subcategory %}checked{% endif %}><span>{{ label }}</span></label>
       {% endfor %}</div>
     </section>
     {% endif %}
     {% if filter_values.brand %}
     <section class="rtsb-product-filters">
-      <div class="filter-title-wrapper"><h3 class="widget-title">Selected brands</h3></div>
-      <div class="shop-filter-options shop-target-options">{% for value,label in filter_form.fields.brand.choices %}
-        <label><input type="checkbox" name="brand" value="{{ value }}" checked><span>{{ label }}</span></label>
+      <div class="filter-title-wrapper"><h3 class="widget-title">Brands</h3></div>
+      <div class="shop-filter-options shop-target-options">{% for value,label in brand_filter_choices %}
+        <label><input type="checkbox" name="brand" value="{{ value }}" {% if value|stringformat:'s' in filter_values.brand %}checked{% endif %}><span>{{ label }}</span></label>
       {% endfor %}</div>
     </section>
     {% endif %}

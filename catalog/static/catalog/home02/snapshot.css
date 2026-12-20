@@ -772,7 +772,7 @@
     overflow: hidden;
     border-radius: 8px;
   }
-  .retail-banner-category {
+  .homepage-category-banner > .retail-banner-category {
     position: absolute;
     inset: 0;
   }

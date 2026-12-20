@@ -142,6 +142,12 @@ class ShopTests(TestCase):
                 response = self.client.get(reverse("shop"), data)
                 self.assertEqual(list(response.context["page_obj"]), [])
 
+    def test_hidden_exact_selection_does_not_disclose_name_or_hide_visible_or_match(self):
+        Product.objects.filter(pk=self.regular.pk).update(is_active=False)
+        response = self.client.get(reverse("shop"), {"product": [self.sale.pk, self.regular.pk]})
+        self.assertEqual(list(response.context["page_obj"]), [self.sale])
+        self.assertNotContains(response, self.regular.name)
+
     def test_database_price_annotation_matches_existing_business_logic(self):
         for product in Product.objects.with_selling_price():
             self.assertEqual(product.selling_price, product.display_variant.selling_price)

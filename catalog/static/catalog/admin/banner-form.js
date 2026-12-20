@@ -13,6 +13,9 @@
     ].map(name => document.querySelector(`#id_${name}`)).filter(Boolean);
     const unavailable = new Set(targetFields.filter(field => field.disabled));
     const categoryUnavailable = category?.disabled;
+    const originalPlacement = document.querySelector('[data-original-banner-placement]')?.dataset.originalBannerPlacement;
+    const targetCategory = document.querySelector('#id_category');
+    let targetingEdited = Boolean(originalPlacement);
     const syncPlacement = () => {
       const usesCategory = placement.value === 'home.category.rail';
       if (categoryRow) categoryRow.hidden = !usesCategory;
@@ -38,18 +41,33 @@
       });
     });
     placement.addEventListener('change', syncPlacement);
-    mode.addEventListener('change', syncTargets);
+    mode.addEventListener('change', () => {
+      targetingEdited = true;
+      syncTargets();
+    });
+    for (const field of targetFields) {
+      $(field).on('change', () => { targetingEdited = true; });
+    }
+    if (category && targetCategory) {
+      $(category).on('select2:select', ({ params }) => {
+        if (targetingEdited || unavailable.has(targetCategory)) return;
+        const { id, text } = params.data;
+        targetCategory.replaceChildren(new Option(text, id, true, true));
+        mode.value = 'filtered';
+        syncTargets();
+        $(targetCategory).trigger('change.select2');
+      });
+    }
     syncPlacement();
     syncTargets();
 
     const frames = JSON.parse(document.querySelector('#banner-placement-frames')?.textContent || '{}');
-    const previous = document.querySelector('[data-original-banner-placement]')?.dataset.originalBannerPlacement;
     const review = document.querySelector('#id_review_crop');
     const dimensions = (key, device) => frames[key]?.[device] || frames[key]?.desktop;
     const syncReview = () => {
       if (!review) return;
-      const changed = previous && ['desktop', 'mobile'].some(device => {
-        const oldSize = dimensions(previous, device);
+      const changed = originalPlacement && ['desktop', 'mobile'].some(device => {
+        const oldSize = dimensions(originalPlacement, device);
         const newSize = dimensions(placement.value, device);
         return oldSize && newSize && oldSize[0] * newSize[1] !== newSize[0] * oldSize[1];
       });

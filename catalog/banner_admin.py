@@ -40,7 +40,13 @@ class BannerAdmin(admin.ModelAdmin):
     )
     list_display_links = ("name",)
     list_select_related = ("placement_category",)
-    list_filter = ("placement", "publication", "is_active", "is_default")
+    list_filter = (
+        "placement",
+        "publication",
+        "is_active",
+        "is_default",
+        ("archived_at", admin.EmptyFieldListFilter),
+    )
     search_fields = ("name", "placement_category__name", "alt_text")
     actions = ("activate", "deactivate", "archive", "restore", "duplicate")
     fieldsets = (

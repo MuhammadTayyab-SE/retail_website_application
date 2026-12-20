@@ -53,7 +53,7 @@ def matching_banner_ids(banners, categories, *, known_products=None):
         "category": category_ids,
         "subcategory": subcategories,
         "brand": set(Brand.objects.filter(pk__in=brand_targets).values_list("pk", flat=True)),
-        "product": set(products.filter(pk__in=product_targets).values_list("pk", flat=True)),
+        "product": set(Product.objects.filter(pk__in=product_targets).values_list("pk", flat=True)),
     }
     outcomes = {}
     if known_products is not None:

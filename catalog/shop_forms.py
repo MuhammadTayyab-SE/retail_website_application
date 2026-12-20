@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Exists, OuterRef
 
 from catalog.models import Brand, Product, ProductVariant
 from catalog.shop_targeting import MAX_TARGET_IDS
@@ -19,7 +20,13 @@ class CatalogIdChoices(forms.MultipleChoiceField):
             raise forms.ValidationError("Enter valid catalog selections.")
         ids = {int(item) for item in values}
         records = self.queryset.in_bulk(ids)
-        self.choices = [(str(pk), records[pk].name) for pk in sorted(records)]
+        self.choices = [
+            (
+                str(pk),
+                record.name if getattr(record, "shop_visible", True) else "Unavailable product",
+            )
+            for pk, record in sorted(records.items())
+        ]
         return super().clean(list(dict.fromkeys(str(int(item)) for item in values)))
 
 
@@ -59,8 +66,11 @@ class ShopFilterForm(forms.Form):
     def __init__(self, *args, categories, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["brand"].queryset = Brand.objects.all()
-        self.fields["product"].queryset = Product.objects.visible(
+        public_products = Product.objects.visible(
             category_ids=[entry["category"].pk for entry in categories]
+        )
+        self.fields["product"].queryset = Product.objects.annotate(
+            shop_visible=Exists(public_products.filter(pk=OuterRef("pk")))
         )
         category_ids = {str(entry["category"].pk) for entry in categories}
         # Resolve readable category links before validating against the live choices.
