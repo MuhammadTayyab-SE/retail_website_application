@@ -138,6 +138,38 @@ class BannerAdminTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
 
+    def test_banner_list_distinguishes_empty_and_filtered_results(self):
+        url = reverse("admin:catalog_banner_changelist")
+        self.assertContains(self.client.get(url), "Create first banner")
+        active = create_banner(name="Summer savings", is_active=True)
+        create_banner(name="Archived holiday", archived_at=timezone.now())
+        response = self.client.get(url, {"q": "", "placement__exact": "", "is_active__exact": "1"})
+        self.assertEqual(list(response.context["cl"].result_list), [active])
+        self.assertContains(response, "1 matching banner")
+        self.assertContains(response, 'value="1" selected')
+        no_results = self.client.get(url, {"q": "Missing promotion"})
+        self.assertContains(no_results, "No matching banners")
+        self.assertNotContains(no_results, "Create first banner")
+
+    def test_placement_directory_links_keep_category_scope_and_prefill_add(self):
+        pantry = Category.objects.create(name="Pantry")
+        other = Category.objects.create(name="Household")
+        banner = create_banner(
+            name="Pantry promotion", placement=CATEGORY_RAIL, placement_category=pantry
+        )
+        create_banner(name="Household promotion", placement=CATEGORY_RAIL, placement_category=other)
+        directory = reverse("admin:catalog_banner_placements")
+        response = self.client.get(directory, {"q": "pantry"})
+        self.assertEqual(response.context["fixed_placements"], [])
+        (card,) = response.context["category_placements"]
+        self.assertEqual(card["count"], 1)
+        self.assertEqual(card["label"], "Pantry")
+        scoped_list = self.client.get(card["list_url"])
+        self.assertEqual(list(scoped_list.context["cl"].result_list), [banner])
+        self.assertContains(scoped_list, "Remove category filter")
+        self.assertEqual(scoped_list.context["banner_add_url"], card["add_url"])
+        self.assertContains(self.client.get(directory, {"q": "Missing"}), "No matching placements")
+
     def test_artwork_crops_are_independent_and_moves_require_review(self):
         banner = create_banner()
         data = {

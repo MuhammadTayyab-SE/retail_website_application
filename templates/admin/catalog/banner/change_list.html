@@ -1,7 +1,80 @@
 {% extends "admin/change_list.html" %}
-{% block content_title %}
-<div class="retail-page-heading">
-  <h1>Banners</h1>
-  <a class="retail-button secondary" href="{% url 'admin:catalog_banner_placements' %}">View placements</a>
-</div>
+{% load admin_list static %}
+
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/admin/banner-management.css' %}">
 {% endblock %}
+
+{% block content_title %}
+  <div class="retail-page-heading banner-page-heading">
+    <div>
+      <h1>Banners</h1>
+      <p>Manage storefront artwork, targeting and publication.</p>
+    </div>
+    <div class="banner-heading-actions">
+      <a class="retail-button secondary" href="{% url 'admin:catalog_banner_placements' %}">Browse placements</a>
+      {% if has_add_permission %}<a class="retail-button" href="{{ banner_add_url }}">Add banner</a>{% endif %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block object-tools %}{% endblock %}
+{% block filters %}{% endblock %}
+
+{% block search %}
+  <form method="get" action="{% url 'admin:catalog_banner_changelist' %}" class="banner-list-filters" aria-label="Banner search and filters">
+    {% if request.GET.o %}<input type="hidden" name="o" value="{{ request.GET.o }}">{% endif %}
+    {% if banner_scope %}<input type="hidden" name="{{ banner_scope_parameter }}" value="{{ banner_scope.pk }}">{% endif %}
+    <div class="banner-filter-main">
+      <label for="banner-search">
+        <span>Search banners</span>
+        <input id="banner-search" name="q" type="search" placeholder="Banner or category name" value="{{ cl.query }}" maxlength="200">
+      </label>
+      {% include "admin/catalog/banner/filter.html" with field=banner_placement_filter only %}
+      <div class="banner-filter-actions">
+        <button class="retail-button" type="submit">Apply filters</button>
+        {% if banner_filtered %}<a href="{% url 'admin:catalog_banner_changelist' %}">Clear all</a>{% endif %}
+      </div>
+    </div>
+    <details class="banner-extra-filters"{% if banner_extra_filters_open %} open{% endif %}>
+      <summary>More filters</summary>
+      <div class="banner-extra-fields">
+        {% for field in banner_extra_filters %}{% include "admin/catalog/banner/filter.html" with field=field only %}{% endfor %}
+      </div>
+    </details>
+    {% if banner_scope %}
+      <p class="banner-scope">
+        Category placement <strong>{{ banner_scope }}</strong>
+        <a href="{{ banner_remove_scope_url }}">Remove category filter</a>
+      </p>
+    {% endif %}
+  </form>
+{% endblock %}
+
+{% block result_list %}
+  {% if cl.result_count %}
+    {% if banner_filtered %}<p class="banner-result-count">{{ cl.result_count }} matching banner{{ cl.result_count|pluralize }}</p>{% endif %}
+    <p class="banner-mobile-table-note">Scroll the table for more columns.</p>
+    {{ block.super }}
+  {% else %}
+    <div class="banner-empty-state">
+      {% if banner_filtered %}
+        <h2>No matching banners</h2>
+        <p>Try a different search or clear the filters.</p>
+        <a class="retail-button secondary" href="{% url 'admin:catalog_banner_changelist' %}">Clear filters</a>
+      {% else %}
+        <h2>No banners yet</h2>
+        {% if has_add_permission %}
+          <p>Choose a storefront placement and upload artwork to create your first banner.</p>
+          <a class="retail-button" href="{{ banner_add_url }}">Create first banner</a>
+        {% else %}
+          <p>There are no banners configured for this storefront.</p>
+          <a class="retail-button secondary" href="{% url 'admin:catalog_banner_placements' %}">Browse placements</a>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block pagination %}{% if cl.result_count %}{{ block.super }}{% endif %}{% endblock %}

@@ -3,20 +3,46 @@ from urllib.parse import urlencode
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.views.decorators.http import require_safe
 
 from catalog.banner_forms import BANNER_LOOKUP_PERMISSIONS, BannerForm, can_lookup_banner_targets
 from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
 from catalog.banners import matching_banner_ids
-from catalog.models import Banner, Brand, Product
+from catalog.models import Banner, Brand, Category, Product
 from config.admin import site
+
+BANNER_LIST_FILTERS = (
+    (
+        "placement__exact",
+        "Placement",
+        "All placements",
+        tuple((key, frame.label) for key, frame in PLACEMENTS.items()),
+    ),
+    ("is_active__exact", "Activation", "Any activation", (("1", "Enabled"), ("0", "Inactive"))),
+    ("publication__exact", "Publication", "Any publication mode", Banner.Publication.choices),
+    (
+        "is_default__exact",
+        "Banner type",
+        "All banner types",
+        (("0", "Promotions"), ("1", "Fallbacks")),
+    ),
+    (
+        "archived_at__isempty",
+        "Archive",
+        "Current and archived",
+        (("1", "Current"), ("0", "Archived")),
+    ),
+)
+CATEGORY_SCOPE = "placement_category__id__exact"
 
 
 @admin.register(Banner, site=site)
@@ -25,20 +51,13 @@ class BannerAdmin(admin.ModelAdmin):
     change_list_template = "admin/catalog/banner/change_list.html"
     change_form_template = "admin/catalog/banner/change_form.html"
     list_display = (
-        "thumbnail",
-        "name",
-        "placement",
-        "placement_category",
+        "banner_identity",
+        "status_badge",
+        "placement_label",
         "target_summary",
-        "publication",
-        "publication_status",
-        "starts_at",
-        "ends_at",
-        "priority",
-        "display_order",
-        "is_default",
+        "publication_details",
     )
-    list_display_links = ("name",)
+    list_display_links = ("banner_identity",)
     list_select_related = ("placement_category",)
     list_filter = (
         "placement",
@@ -132,6 +151,13 @@ class BannerAdmin(admin.ModelAdmin):
     def changelist_view(self, request, extra_context=None):
         from catalog.views import storefront_categories
 
+        query = request.GET.copy()
+        if "placement__exact" in query and query["placement__exact"] != CATEGORY_RAIL:
+            query.pop(CATEGORY_SCOPE, None)
+        for name, *_ in BANNER_LIST_FILTERS:
+            if query.get(name) == "":
+                query.pop(name)
+        request.GET = query
         response = super().changelist_view(request, extra_context)
         if getattr(response, "context_data", None) and (
             change_list := response.context_data.get("cl")
@@ -145,6 +171,45 @@ class BannerAdmin(admin.ModelAdmin):
                 matches = matching_banner_ids(current, storefront_categories())
                 for banner in current:
                     banner._no_matching_products = banner.pk not in matches
+            placement = query.get("placement__exact")
+            category_id = query.get(CATEGORY_SCOPE)
+            category = (
+                Category.objects.filter(pk=category_id).first()
+                if category_id
+                and category_id.isascii()
+                and category_id.isdecimal()
+                and len(category_id) <= 19
+                and int(category_id) <= 2**63 - 1
+                else None
+            )
+            add_query = {}
+            if placement in PLACEMENTS:
+                add_query["placement"] = placement
+                if category and placement == CATEGORY_RAIL:
+                    add_query["placement_category"] = category.pk
+            add_url = reverse("admin:catalog_banner_add")
+            if add_query:
+                add_url = f"{add_url}?{urlencode(add_query)}"
+            filters = [
+                {
+                    "name": name,
+                    "label": label,
+                    "placeholder": placeholder,
+                    "choices": choices,
+                    "selected": query.get(name, ""),
+                }
+                for name, label, placeholder, choices in BANNER_LIST_FILTERS
+            ]
+            response.context_data.update(
+                banner_placement_filter=filters[0],
+                banner_extra_filters=filters[1:],
+                banner_extra_filters_open=any(field["selected"] for field in filters[1:]),
+                banner_filtered=bool(change_list.query or change_list.has_active_filters),
+                banner_add_url=add_url,
+                banner_scope=category,
+                banner_scope_parameter=CATEGORY_SCOPE,
+                banner_remove_scope_url=change_list.get_query_string(remove=[CATEGORY_SCOPE]),
+            )
         return response
 
     @method_decorator(require_safe)
@@ -163,21 +228,31 @@ class BannerAdmin(admin.ModelAdmin):
         )
         change_list = reverse("admin:catalog_banner_changelist")
         add = reverse("admin:catalog_banner_add") if self.has_add_permission(request) else None
-        rows = []
+        term = request.GET.get("q", "").strip()[:100]
+        counts = {
+            (row["placement"], row["placement_category_id"]): row["total"]
+            for row in Banner.objects.order_by()
+            .values("placement", "placement_category_id")
+            .annotate(total=Count("pk"))
+        }
+        fixed_placements, category_placements = [], []
         for key, category, label in groups:
+            if term and term.casefold() not in label.casefold():
+                continue
             filters = {"placement__exact": key}
             initial = {"placement": key}
             if category:
-                filters["placement_category__id__exact"] = category
+                filters[CATEGORY_SCOPE] = category
                 initial["placement_category"] = category
-            rows.append(
-                (
-                    label,
-                    PLACEMENTS[key].desktop,
-                    key == CATEGORY_RAIL,
-                    f"{change_list}?{urlencode(filters)}",
-                    f"{add}?{urlencode(initial)}" if add else "",
-                )
+            section = category_placements if category else fixed_placements
+            section.append(
+                {
+                    "label": label,
+                    "frame": PLACEMENTS[key],
+                    "count": counts.get((key, category), 0),
+                    "list_url": f"{change_list}?{urlencode(filters)}",
+                    "add_url": f"{add}?{urlencode(initial)}" if add else "",
+                }
             )
         return TemplateResponse(
             request,
@@ -185,7 +260,10 @@ class BannerAdmin(admin.ModelAdmin):
             {
                 **self.admin_site.each_context(request),
                 "title": "Banner placements",
-                "groups": rows,
+                "opts": self.model._meta,
+                "fixed_placements": fixed_placements,
+                "category_placements": category_placements,
+                "placement_query": term,
             },
         )
 
@@ -244,12 +322,62 @@ class BannerAdmin(admin.ModelAdmin):
             raise PermissionDenied
         return banner_image_response(banner, device)
 
-    @admin.display(description="Artwork")
-    def thumbnail(self, obj):
+    @admin.display(description="Banner", ordering="name")
+    def banner_identity(self, obj):
         return format_html(
-            '<img src="{}" width="64" height="44" style="object-fit:contain" '
-            'alt="" loading="lazy">',
+            '<span class="banner-list-identity"><img src="{}" width="64" height="44"'
+            ' alt="" loading="lazy"><span>{}</span></span>',
             reverse("admin:catalog_banner_preview", args=[obj.pk, "desktop"]),
+            obj.name,
+        )
+
+    @admin.display(description="Placement", ordering="placement")
+    def placement_label(self, obj):
+        label = obj.get_placement_display()
+        if obj.placement == CATEGORY_RAIL:
+            return format_html(
+                '<span class="banner-list-detail">{}</span>'
+                '<span class="banner-list-muted">{}</span>',
+                obj.placement_category or "Unavailable category",
+                label,
+            )
+        return label
+
+    @admin.display(description="Status")
+    def status_badge(self, obj):
+        status = self.publication_status(obj)
+        tone = {
+            "Active": "active",
+            "Scheduled": "scheduled",
+            "Inactive": "neutral",
+            "Archived": "neutral",
+        }.get(status, "attention")
+        return format_html('<span class="banner-status banner-status--{}">{}</span>', tone, status)
+
+    @admin.display(description="Publication", ordering="publication")
+    def publication_details(self, obj):
+        dates = []
+        if obj.starts_at:
+            dates.append(
+                f"Starts {date_format(timezone.localtime(obj.starts_at), 'SHORT_DATETIME_FORMAT')}"
+            )
+        if obj.ends_at:
+            dates.append(
+                f"Ends {date_format(timezone.localtime(obj.ends_at), 'SHORT_DATETIME_FORMAT')}"
+            )
+        order = (
+            f"Slide order {obj.display_order}"
+            if PLACEMENTS[obj.placement].carousel
+            else f"Priority {obj.priority}"
+        )
+        if obj.is_default:
+            order = f"Fallback · {order}"
+        return format_html(
+            '<span class="banner-list-detail">{}</span>'
+            '<span class="banner-list-muted">{}</span><span class="banner-list-muted">{}</span>',
+            obj.get_publication_display(),
+            " · ".join(dates),
+            order,
         )
 
     @admin.display(description="Targeting")

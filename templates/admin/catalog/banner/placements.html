@@ -1,22 +1,66 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/admin/banner-management.css' %}">
+{% endblock %}
+
+{% block content_title %}
+  <div class="retail-page-heading banner-page-heading">
+    <div>
+      <h1>Banner placements</h1>
+      <p>Choose where a banner appears and check the artwork size for that location.</p>
+    </div>
+    <div class="banner-heading-actions">
+      <a class="retail-button secondary" href="{% url 'admin:catalog_banner_changelist' %}">Back to banners</a>
+    </div>
+  </div>
+{% endblock %}
+
 {% block content %}
-<div class="retail-page-heading">
-  <h1>Banner placements</h1>
-  <a class="retail-button secondary" href="{% url 'admin:catalog_banner_changelist' %}">View all banners</a>
-</div>
-<p>When two category sections share a sidebar, the first displayed category supplies its banner.</p>
-<div class="retail-card">
-  <table>
-    <thead><tr><th scope="col">Placement</th><th scope="col">Desktop artwork</th><th scope="col">Actions</th></tr></thead>
-    <tbody>
-      {% for label,size,is_category,list_url,add_url in groups %}
-      <tr>
-        <th scope="row">{% if is_category %}Category sidebar · {% endif %}{{ label }}</th>
-        <td>{{ size.0 }} × {{ size.1 }} px</td>
-        <td><a href="{{ list_url }}">View banners</a>{% if add_url %} · <a href="{{ add_url }}">Add banner</a>{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+  <div class="banner-placement-directory">
+    <form method="get" class="banner-placement-search retail-card" aria-label="Placement search">
+      <label for="banner-placement-search">
+        <span>Find a placement</span>
+        <input id="banner-placement-search" name="q" type="search" value="{{ placement_query }}" placeholder="Placement or category name" maxlength="100">
+      </label>
+      <div class="banner-filter-actions">
+        <button class="retail-button" type="submit">Search</button>
+        {% if placement_query %}<a href="{% url 'admin:catalog_banner_placements' %}">Clear search</a>{% endif %}
+      </div>
+      {% if fixed_placements and category_placements %}
+        <a class="banner-category-jump" href="#category-banner-placements">Jump to category sidebars</a>
+      {% endif %}
+    </form>
+
+    {% if fixed_placements %}
+      <section class="banner-placement-section" aria-labelledby="homepage-banner-placements">
+        <h2 id="homepage-banner-placements">Homepage placements</h2>
+        <ul class="banner-placement-grid">
+          {% for placement in fixed_placements %}
+            {% include "admin/catalog/banner/placement_card.html" with placement=placement only %}
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if category_placements %}
+      <section class="banner-placement-section" aria-labelledby="category-banner-placements">
+        <h2 id="category-banner-placements">Category sidebars</h2>
+        <p>When two categories share a sidebar, the first displayed category supplies the banner.</p>
+        <ul class="banner-placement-grid">
+          {% for placement in category_placements %}
+            {% include "admin/catalog/banner/placement_card.html" with placement=placement only %}
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if not fixed_placements and not category_placements %}
+      <div class="retail-card banner-empty-state">
+        <h2>No matching placements</h2>
+        <p>Try another placement or category name.</p>
+        <a class="retail-button secondary" href="{% url 'admin:catalog_banner_placements' %}">Clear search</a>
+      </div>
+    {% endif %}
+  </div>
 {% endblock %}
