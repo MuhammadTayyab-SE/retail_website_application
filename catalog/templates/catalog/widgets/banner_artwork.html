@@ -1,0 +1,22 @@
+<div class="banner-adjustment" data-banner-artwork>
+  <p data-banner-dimensions>Choose a placement to see recommended dimensions.</p>
+  <p>JPEG, PNG or WebP, up to 8 MB.</p>
+  <input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>
+  {% if widget.is_initial and not widget.required %}
+  <label><input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.attrs.checked %} checked{% endif %}> Remove mobile artwork</label>
+  {% endif %}
+  <div class="banner-artwork-frame" data-banner-frame>
+    <img alt="Artwork preview" hidden>
+    <span data-banner-empty>No artwork selected</span>
+  </div>
+  <div data-banner-crop-controls hidden>
+    <label>Horizontal position <input type="range" min="0" max="100" value="50" data-crop-key="x"></label>
+    <label>Vertical position <input type="range" min="0" max="100" value="50" data-crop-key="y"></label>
+    <label>Zoom <input type="range" min="100" max="200" value="100" data-crop-key="zoom"></label>
+    <div class="banner-crop-actions">
+      <button type="button" class="retail-button secondary" data-confirm-crop>Confirm crop</button>
+      <button type="button" class="retail-button secondary" data-cancel-crop>Cancel adjustment</button>
+    </div>
+    <p data-banner-crop-status role="status"></p>
+  </div>
+</div>

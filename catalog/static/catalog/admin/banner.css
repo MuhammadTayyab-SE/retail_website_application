@@ -1,0 +1,39 @@
+.banner-adjustment {
+  width: min(100%, 32rem);
+  min-width: 0;
+}
+.banner-artwork-frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  margin-block: .75rem;
+  background: var(--page-bg);
+}
+.banner-artwork-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+}
+.retail-admin .banner-adjustment label {
+  display: block;
+  float: none;
+  width: auto;
+}
+.banner-adjustment input[type="range"] {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
+.banner-crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .5rem;
+}

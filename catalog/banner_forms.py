@@ -2,7 +2,7 @@ from django import forms
 from django.db.models import Q
 from django.urls import reverse
 
-from catalog.banner_placements import CATEGORY_RAIL
+from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
 from catalog.forms import validate_photo_upload
 from catalog.models import Banner, Brand, Category, Product
 from catalog.shop_targeting import MAX_TARGET_IDS, TARGET_ID_FIELDS
@@ -48,6 +48,10 @@ class LookupMultiple(LookupSelect, forms.SelectMultiple):
     allow_multiple_selected = True
 
 
+class BannerArtworkInput(forms.ClearableFileInput):
+    template_name = "catalog/widgets/banner_artwork.html"
+
+
 class BannerForm(forms.ModelForm):
     category = forms.ModelMultipleChoiceField(
         label="Categories", queryset=Category.objects.none(), required=False, widget=LookupMultiple
@@ -65,10 +69,20 @@ class BannerForm(forms.ModelForm):
         label="Products", queryset=Product.objects.none(), required=False, widget=LookupMultiple
     )
 
+    review_crop = forms.BooleanField(
+        label="I reviewed the artwork for the new placement", required=False
+    )
+
     class Meta:
         model = Banner
         exclude = ["target_ids", "archived_at"]
-        widgets = {"placement_category": LookupSelect}
+        widgets = {
+            "placement_category": LookupSelect,
+            "desktop_image": BannerArtworkInput(attrs={"data-device": "desktop"}),
+            "mobile_image": BannerArtworkInput(attrs={"data-device": "mobile"}),
+            "desktop_crop": forms.HiddenInput,
+            "mobile_crop": forms.HiddenInput,
+        }
 
     class Media:
         css = {"screen": ("admin/css/vendor/select2/select2.min.css", "admin/css/autocomplete.css")}
@@ -90,6 +104,14 @@ class BannerForm(forms.ModelForm):
         }
         self.fields["placement"].widget.attrs["data-banner-placement"] = ""
         self.fields["target_mode"].widget.attrs["data-banner-target-mode"] = ""
+        self.previous_placement = self.instance.placement
+        for device in ("desktop", "mobile"):
+            image = self.fields[f"{device}_image"]
+            image.widget.attrs["accept"] = "image/jpeg,image/png,image/webp"
+            if self.instance.pk and getattr(self.instance, f"{device}_image"):
+                image.widget.attrs["data-preview-url"] = reverse(
+                    "admin:catalog_banner_preview", args=[self.instance.pk, device]
+                )
         category_ids = [entry["category"].pk for entry in storefront_categories()]
         visible_categories = Q(pk__in=category_ids)
         self.fields["placement_category"].queryset = Category.objects.filter(
@@ -134,14 +156,42 @@ class BannerForm(forms.ModelForm):
             for name in (*TARGET_ID_FIELDS, "sale_only", "min_price", "max_price"):
                 self.data.pop(name, None)
 
+    def _validate_artwork(self, field):
+        image = validate_photo_upload(self.cleaned_data[field])
+        if (
+            image
+            and hasattr(image, "image")
+            and image.image.width * image.image.height > 24_000_000
+        ):
+            raise forms.ValidationError("Choose artwork with at most 24 megapixels.")
+        return image
+
     def clean_desktop_image(self):
-        return validate_photo_upload(self.cleaned_data["desktop_image"])
+        return self._validate_artwork("desktop_image")
 
     def clean_mobile_image(self):
-        return validate_photo_upload(self.cleaned_data["mobile_image"])
+        return self._validate_artwork("mobile_image")
+
+    def clean_desktop_crop(self):
+        return self.cleaned_data["desktop_crop"] or {}
+
+    def clean_mobile_crop(self):
+        return self.cleaned_data["mobile_crop"] or {}
 
     def clean(self):
         values = super().clean()
+        old_frame = PLACEMENTS.get(self.previous_placement)
+        new_frame = PLACEMENTS.get(values.get("placement"))
+        if self.instance.pk and old_frame and new_frame:
+            old_sizes = (old_frame.desktop, old_frame.mobile or old_frame.desktop)
+            new_sizes = (new_frame.desktop, new_frame.mobile or new_frame.desktop)
+            aspect_changed = any(
+                ow * nh != nw * oh for (ow, oh), (nw, nh) in zip(old_sizes, new_sizes, strict=True)
+            )
+            if aspect_changed and not values.get("review_crop"):
+                self.add_error(
+                    "review_crop", "Review the artwork before moving it to this placement."
+                )
         if values.get("placement") != CATEGORY_RAIL:
             values["placement_category"] = None
         if values.get("target_mode") == Banner.Targeting.ALL:

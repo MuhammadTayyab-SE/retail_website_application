@@ -44,7 +44,18 @@ class BannerAdmin(admin.ModelAdmin):
     actions = ("activate", "deactivate", "archive", "restore", "duplicate")
     fieldsets = (
         ("Placement", {"fields": ("name", "placement", "placement_category", "alt_text")}),
-        ("Artwork", {"fields": ("desktop_image", "desktop_crop", "mobile_image", "mobile_crop")}),
+        (
+            "Artwork",
+            {
+                "fields": (
+                    "desktop_image",
+                    "desktop_crop",
+                    "mobile_image",
+                    "mobile_crop",
+                    "review_crop",
+                )
+            },
+        ),
         (
             "Shop targeting",
             {
@@ -103,6 +114,13 @@ class BannerAdmin(admin.ModelAdmin):
                 name="catalog_banner_preview",
             ),
         ] + super().get_urls()
+
+    def render_change_form(self, request, context, *args, **kwargs):
+        context["banner_frames"] = {
+            key: {"desktop": frame.desktop, "mobile": frame.mobile}
+            for key, frame in PLACEMENTS.items()
+        }
+        return super().render_change_form(request, context, *args, **kwargs)
 
     @method_decorator(require_safe)
     def placement_view(self, request):

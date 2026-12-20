@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
+from catalog.banner_forms import BannerForm
 from catalog.banner_placements import CATEGORY_RAIL
 from catalog.models import Banner, Category
 
@@ -131,3 +132,33 @@ class BannerAdminTests(TestCase):
         self.assertEqual(self.client.post(url).status_code, 405)
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_artwork_crops_are_independent_and_moves_require_review(self):
+        banner = create_banner()
+        data = {
+            "name": banner.name,
+            "placement": "home.promotions.left",
+            "alt_text": banner.alt_text,
+            "target_mode": "all",
+            "publication": "manual",
+            "priority": 0,
+            "display_order": 0,
+            "desktop_crop": '{"x":25,"y":35,"zoom":130}',
+            "mobile_crop": '{"x":80,"zoom":115}',
+        }
+        form = BannerForm(data, instance=banner, user=self.admin)
+        self.assertFalse(form.is_valid())
+        self.assertIn("review_crop", form.errors)
+        form = BannerForm(
+            data | {"review_crop": "on"},
+            {"mobile_image": artwork()},
+            instance=Banner.objects.get(pk=banner.pk),
+            user=self.admin,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.save()
+        self.assertEqual(saved.desktop_crop, {"x": 25, "y": 35, "zoom": 130})
+        self.assertEqual(saved.mobile_crop, {"x": 80, "zoom": 115})
+        invalid = BannerForm(data | {"desktop_crop": '{"x":101}'}, instance=saved, user=self.admin)
+        self.assertFalse(invalid.is_valid())
+        self.assertIn("desktop_crop", invalid.errors)
