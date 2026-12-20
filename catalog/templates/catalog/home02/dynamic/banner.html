@@ -1,0 +1,12 @@
+{% load l10n %}
+<div class="retail-banner-frame {{ frame }}">
+  {% if banner %}
+  <a class="retail-banner-link" href="{{ banner.href }}" data-live-shop{% if banner.mobile %} data-banner-mobile{% endif %}
+     style="--desktop-art-x:{{ banner.desktop.x|unlocalize }}%;--desktop-art-y:{{ banner.desktop.y|unlocalize }}%;--desktop-art-zoom:{{ banner.desktop.zoom|unlocalize }}{% if banner.mobile %};--mobile-art-x:{{ banner.mobile.x|unlocalize }}%;--mobile-art-y:{{ banner.mobile.y|unlocalize }}%;--mobile-art-zoom:{{ banner.mobile.zoom|unlocalize }}{% endif %}">
+    <picture>
+      {% if banner.mobile %}<source srcset="{{ banner.mobile.url }}" media="(max-width: 767px)">{% endif %}
+      <img src="{{ banner.desktop.url }}" alt="{{ banner.alt }}" decoding="async" loading="{% if eager %}eager{% else %}lazy{% endif %}">
+    </picture>
+  </a>
+  {% endif %}
+</div>

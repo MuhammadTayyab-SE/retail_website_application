@@ -4,18 +4,7 @@
         <div class="elementor-element elementor-element-f931471 e-con-full e-flex e-con e-child" data-id="f931471" data-element_type="container" data-e-type="container">
                 <div class="elementor-element elementor-element-bf7cf88 elementor-invisible elementor-widget elementor-widget-rt-hero-banner" data-id="bf7cf88" data-element_type="widget" data-e-type="widget" data-widget_type="rt-hero-banner.default">
                 <div class="elementor-widget-container">
-                    <div class="rt-hero-banner rt-hero-banner-style2">
-    <span class="image-scale"><img loading="lazy" decoding="async" width="310" height="480" src="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2023/11/ads_12.jpg' %}" class="attachment-full size-full wp-image-806 wp-post-image" alt="" srcset="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2023/11/ads_12.jpg' %} 310w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2023/11/ads_12-194x300.jpg' %} 194w" sizes="(max-width: 310px) 100vw, 310px" /></span>
-    <div class="rt-content container">
-                    <h2 class="entry-title hide fadeInUp" data-wow-delay="0.4s" data-wow-duration="1.2s">Premium Quality<br>
-Mixed Bean</h2>
-
-
-                <div class="rt-button hide fadeInUp" data-wow-delay="1.2s" data-wow-duration="1.2s">
-            <a class="shop-button button-style-3 btn-common" href="{% url 'shop' %}" data-live-shop >Shop Now</a>
-        </div>
-            </div>
-</div>              </div>
+                    {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_featured_sidebar.0 frame="retail-banner-feature" %}              </div>
                 </div>
                 <div class="elementor-element elementor-element-7fe13bc homepage-desktop-product-list elementor-invisible elementor-widget elementor-widget-rt-title" data-id="7fe13bc" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
                 <div class="elementor-widget-container">
@@ -54,7 +43,7 @@ Mixed Bean</h2>
                 <div class="elementor-element elementor-element-44dcb4a elementor-widget elementor-widget-rt-image" data-id="44dcb4a" data-element_type="widget" data-e-type="widget" data-widget_type="rt-image.default">
                 <div class="elementor-widget-container">
                     <div class="rt-image">
-            <img loading="lazy" decoding="async" width="1530" height="183" src="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2.jpg' %}" class="attachment-full size-full wp-image-2087 wp-post-image" alt="" srcset="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2.jpg' %} 1530w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2-300x36.jpg' %} 300w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2-1024x122.jpg' %} 1024w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2-768x92.jpg' %} 768w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2-600x72.jpg' %} 600w" sizes="(max-width: 1530px) 100vw, 1530px" />    </div>              </div>
+            {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_featured_strip.0 frame="retail-banner-strip" %}    </div>              </div>
                 </div>
                 <div class="elementor-element elementor-element-0756d00 homepage-desktop-product-list elementor-invisible elementor-widget elementor-widget-rt-title" data-id="0756d00" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
                 <div class="elementor-widget-container">

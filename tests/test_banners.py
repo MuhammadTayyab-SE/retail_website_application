@@ -11,7 +11,7 @@ from django.utils import timezone
 from PIL import Image
 
 from catalog.banner_forms import BannerForm
-from catalog.banner_placements import CATEGORY_RAIL
+from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
 from catalog.banners import resolve_banners
 from catalog.models import Banner, Category
 from catalog.views import storefront_categories
@@ -230,3 +230,27 @@ class BannerResolutionTests(TestCase):
         self.assertEqual(len(slides), 20)
         self.assertEqual(slides[0]["alt"], "Promo 19")
         self.assertEqual(slides[0]["href"], f"/shop/?category={self.category.pk}")
+
+    @override_settings(ALLOWED_HOSTS=["testserver"])
+    def test_home_renders_configured_fixed_placements_and_filtered_links(self):
+        for index, key in enumerate(PLACEMENTS.keys() - {CATEGORY_RAIL}):
+            create_banner(
+                placement=key,
+                is_active=True,
+                alt_text=f"Managed artwork {index}",
+                mobile_image="banners/mobile.png",
+                target_mode=Banner.Targeting.FILTERED,
+                target_ids={"product": [self.product.pk]},
+            )
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="/shop/?product={self.product.pk}"', count=11)
+        self.assertContains(response, 'media="(max-width: 767px)"')
+        self.assertNotContains(response, "15% discount on your first purchase")
+        self.assertNotContains(response, "banner_box10.jpg")
+        self.assertEqual(
+            list(
+                self.client.get(reverse("shop"), {"product": self.product.pk}).context["page_obj"]
+            ),
+            [self.product],
+        )

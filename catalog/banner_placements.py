@@ -19,8 +19,8 @@ PLACEMENTS = {
     "home.promotions.left": Placement("Promotional row left", (494, 250), (494, 250)),
     "home.promotions.center": Placement("Promotional row center", (494, 250), (494, 250)),
     "home.promotions.right": Placement("Promotional row right", (494, 250), (494, 250)),
-    "home.weekly.left": Placement("Deal of the Week left", (266, 489), None),
-    "home.weekly.right": Placement("Deal of the Week right", (266, 489), None),
+    "home.weekly.left": Placement("Deal of the Week left", (266, 489), (266, 489)),
+    "home.weekly.right": Placement("Deal of the Week right", (266, 489), (266, 489)),
     "home.presale.strip": Placement("Before On Sale Products", (1530, 183), (1530, 183)),
     CATEGORY_RAIL: Placement("Category sidebar", (310, 480), None),
 }
