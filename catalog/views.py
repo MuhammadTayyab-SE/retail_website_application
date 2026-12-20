@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
+from catalog.banner_placements import CATEGORY_RAIL
 from catalog.banners import resolve_banners
 from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import Category, Product, ProductPhoto
@@ -150,10 +151,15 @@ def homepage_category_section(request, pk):
         return HttpResponse(status=204)
     for product in products:
         product.homepage_category = category
+    banners = resolve_banners(categories, category_id=category.pk, known_products=True)
     return render(
         request,
         "catalog/home02/dynamic/category-section.html",
-        {"category": category, "products": products},
+        {
+            "category": category,
+            "products": products,
+            "category_banners": banners.get(CATEGORY_RAIL),
+        },
     )
 
 

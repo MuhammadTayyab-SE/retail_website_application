@@ -166,6 +166,24 @@ class BannerAdminTests(TestCase):
         self.assertFalse(invalid.is_valid())
         self.assertIn("desktop_crop", invalid.errors)
 
+    def test_public_artwork_requires_current_version_and_publication(self):
+        banner = create_banner(desktop_image=artwork(), is_active=True)
+        version = banner.desktop_image.name.rsplit("/", 1)[-1].split(".", 1)[0]
+        url = reverse("banner-artwork", args=[banner.pk, "desktop", version])
+        self.client.logout()
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+        self.assertTrue(b"".join(response.streaming_content).startswith(b"\x89PNG"))
+        self.assertEqual(
+            self.client.get(
+                reverse("banner-artwork", args=[banner.pk, "desktop", "old-version"])
+            ).status_code,
+            404,
+        )
+        Banner.objects.filter(pk=banner.pk).update(is_active=False)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
 
 class BannerResolutionTests(TestCase):
     def setUp(self):
@@ -254,3 +272,31 @@ class BannerResolutionTests(TestCase):
             ),
             [self.product],
         )
+
+    @override_settings(ALLOWED_HOSTS=["testserver"])
+    def test_category_fragments_expose_only_the_associated_rail(self):
+        other = Category.objects.create(name="Household")
+        create_product(name="Cleaner", category=other, unit="each", regular_price="200.00")
+        for category in (self.category, other):
+            create_banner(
+                placement=CATEGORY_RAIL,
+                placement_category=category,
+                is_active=True,
+                alt_text=f"{category.name} rail",
+            )
+        home = self.client.get(reverse("home"))
+        self.assertNotContains(home, "Pantry rail")
+        self.assertNotContains(home, "Household rail")
+        url = reverse("homepage-category-section", args=[self.category.pk])
+        section = self.client.get(url)
+        self.assertContains(section, "Pantry rail")
+        self.assertNotContains(section, "Household rail")
+        self.assertTrue(section.content.startswith(b'<section class="homepage-category-section"'))
+        self.category.position = 99
+        self.category.save()
+        home = self.client.get(reverse("home"))
+        self.assertEqual(home.context["homepage_category_section_urls"][-1], url)
+        self.assertContains(self.client.get(url), "Pantry rail")
+        self.category.is_active = False
+        self.category.save()
+        self.assertEqual(self.client.get(url).status_code, 404)

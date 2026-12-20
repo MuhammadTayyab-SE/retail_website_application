@@ -12,3 +12,8 @@
     {% include 'catalog/home02/dynamic/product-carousel.html' with hide_navigation=True %}
   </div>
 </section>
+{% if category_banners %}
+<template data-category-rail-artwork>
+  {% include 'catalog/home02/dynamic/banner.html' with banner=category_banners.0 frame="retail-banner-category" %}
+</template>
+{% endif %}

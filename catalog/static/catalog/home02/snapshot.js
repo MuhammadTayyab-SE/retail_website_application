@@ -470,6 +470,10 @@
           if (!groupSections || groupSections.childElementCount === 2) {
             const group = groupTemplate.content.firstElementChild.cloneNode(true);
             groupSections = group.querySelector('.homepage-category-group-sections');
+            const artwork = template.content.querySelector('template[data-category-rail-artwork]');
+            if (artwork) {
+              group.querySelector('.homepage-category-banner').append(artwork.content);
+            }
             loader.before(group);
           }
           groupSections.append(section);
