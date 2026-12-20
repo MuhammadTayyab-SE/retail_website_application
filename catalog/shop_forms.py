@@ -1,11 +1,34 @@
 from django import forms
 
-from catalog.models import ProductVariant
+from catalog.models import Brand, Product, ProductVariant
+from catalog.shop_targeting import MAX_TARGET_IDS
+
+
+class CatalogIdChoices(forms.MultipleChoiceField):
+    """Validate and label only the catalog IDs submitted with this request."""
+
+    def clean(self, value):
+        values = self.to_python(value)
+        if len(values) > MAX_TARGET_IDS or any(
+            not item.isascii()
+            or not item.isdecimal()
+            or len(item) > 19
+            or not 0 < int(item) <= 9223372036854775807
+            for item in values
+        ):
+            raise forms.ValidationError("Enter valid catalog selections.")
+        ids = {int(item) for item in values}
+        records = self.queryset.in_bulk(ids)
+        self.choices = [(str(pk), records[pk].name) for pk in sorted(records)]
+        return super().clean(list(dict.fromkeys(str(int(item)) for item in values)))
 
 
 class ShopFilterForm(forms.Form):
     q = forms.CharField(required=False, max_length=200, label="Search products")
     category = forms.MultipleChoiceField(required=False)
+    subcategory = forms.MultipleChoiceField(required=False)
+    brand = CatalogIdChoices(required=False)
+    product = CatalogIdChoices(required=False)
     unit = forms.MultipleChoiceField(required=False, choices=ProductVariant.Unit.choices)
     min_price = forms.DecimalField(
         required=False, min_value=0, max_digits=12, decimal_places=2, label="Minimum price"
@@ -35,6 +58,11 @@ class ShopFilterForm(forms.Form):
 
     def __init__(self, *args, categories, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["brand"].queryset = Brand.objects.all()
+        self.fields["product"].queryset = Product.objects.visible(
+            category_ids=[entry["category"].pk for entry in categories]
+        )
+        category_ids = {str(entry["category"].pk) for entry in categories}
         # Resolve readable category links before validating against the live choices.
         if self.is_bound:
             category_names = {
@@ -47,7 +75,10 @@ class ShopFilterForm(forms.Form):
             if isinstance(supplied, str):
                 supplied = [supplied]
             resolved = [
-                category_names.get(str(value).strip().casefold(), str(value)) for value in supplied
+                str(value)
+                if str(value) in category_ids
+                else category_names.get(str(value).strip().casefold(), str(value))
+                for value in supplied
             ]
             if hasattr(data, "setlist"):
                 data.setlist("category", resolved)
@@ -56,6 +87,11 @@ class ShopFilterForm(forms.Form):
             self.data = data
         self.fields["category"].choices = [
             (str(entry["category"].pk), entry["category"].name) for entry in categories
+        ]
+        self.fields["subcategory"].choices = [
+            (str(entry["category"].pk), entry["path"])
+            for entry in categories
+            if entry["category"].parent_id is not None
         ]
 
     def clean(self):

@@ -292,3 +292,22 @@
   .woo-shop-top .limit-sort-wrap { width: 100%; }
   .shop-list .shop-product .rt-thumb img { height: 180px; }
 }
+.shop-applied-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.shop-applied-filters a {
+  display: inline-block;
+  padding: .35rem .65rem;
+  border: 1px solid currentColor;
+  border-radius: .375rem;
+  overflow-wrap: anywhere;
+}
+.shop-target-options {
+  max-height: 15rem;
+  overflow-y: auto;
+}

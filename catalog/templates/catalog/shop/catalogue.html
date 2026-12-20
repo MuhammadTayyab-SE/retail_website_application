@@ -21,6 +21,14 @@
       <span class="shop-page-size">25 products per page</span>
     </div>
   </div>
+  {% if applied_filters %}
+  <ul class="shop-applied-filters" aria-label="Applied filters">
+    {% for label,parameters in applied_filters %}
+    <li><a href="{% url 'shop' %}{% if parameters %}?{{ parameters }}{% endif %}" data-live-shop aria-label="Remove {{ label }} filter">{{ label }} <span aria-hidden="true">&times;</span></a></li>
+    {% endfor %}
+    <li><a href="{% url 'shop' %}" data-live-shop>Clear all</a></li>
+  </ul>
+  {% endif %}
   {% if filter_form.errors %}<div class="shop-filter-errors" role="alert"><strong>Check your filters</strong>{{ filter_form.non_field_errors }}{% for field in filter_form %}{% if field.errors %}<p>{{ field.label }}: {{ field.errors|striptags }}</p>{% endif %}{% endfor %}</div>{% endif %}
   <ul class="products columns-4">{% for product in page_obj %}{% include 'catalog/shop/product.html' %}{% empty %}<li class="shop-empty"><h2>No matching products</h2><p>Try a wider price range or remove a filter.</p><a href="{% url 'shop' %}" class="shop-apply" data-live-shop>Show all products</a></li>{% endfor %}</ul>
   {% if page_obj.has_other_pages %}<nav class="woocommerce-pagination shop-pagination" aria-label="Shop pages"><ul class="page-numbers">{% if page_obj.has_previous %}<li><a href="?{{ filters_query }}&amp;page={{ page_obj.previous_page_number }}#shop-results" data-live-shop>Previous</a></li>{% endif %}{% for number in page_numbers %}<li>{% if number == page_obj.paginator.ELLIPSIS %}<span class="page-numbers">{{ number }}</span>{% elif number == page_obj.number %}<span class="page-numbers current" aria-current="page">{{ number }}</span>{% else %}<a class="page-numbers" href="?{{ filters_query }}&amp;page={{ number }}#shop-results" data-live-shop>{{ number }}</a>{% endif %}</li>{% endfor %}{% if page_obj.has_next %}<li><a href="?{{ filters_query }}&amp;page={{ page_obj.next_page_number }}#shop-results" data-live-shop>Next</a></li>{% endif %}</ul></nav>{% endif %}
