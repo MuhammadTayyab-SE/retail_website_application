@@ -1,15 +1,16 @@
 # Dynamic Banner Management
 
-**Status** · Product Manager and Technical Lead proposal, 2026-12-20. Reviewed against
-`development` at `3129227` (merged PR #76). The current storefront is the layout
-reference. [Implementation backlog](tickets/BANNER-01-08.md).
+**Status** · BANNER-01 through BANNER-07 implemented on `feature/banner-management`.
+Independent QA remains deferred. The audit used `development` at `3129227`
+(merged PR #76) as its storefront layout reference.
+[Implementation backlog](tickets/BANNER-01-08.md).
 
 The review covers the approved routes and their included templates, not the unused
 pages embedded in the archived theme. The proposal leaves the storefront's section
 order, slot sizes and responsive layout under code control. It adds central
 image-based promotion management through the retailer's existing Django admin.
-Implementation and migration work require approval of this plan and its open
-placement decisions.
+Migration `catalog.0019_banner_management` adds the banner table. In an environment
+running this branch, apply forward migrations before opening the storefront.
 
 ## 1. Placement inventory
 
@@ -22,12 +23,12 @@ actual responsive containers and preserve their CSS constraints and slot counts.
 | --- | --- | --- |
 | `home.hero.carousel` | Main hero. Up to three live catalog photos selected in `home02`, each linking to its category in Shop. Existing Swiper provides controls and reduced-motion behavior. | `hero.html` and `dynamic/hero-slider.html`. Reference 810 × 520. Desktop height 522 px, smaller screens use `clamp(280px, 56vw, 440px)`. |
 | `home.hero.side.top`, `home.hero.side.bottom` | Two independent static positions beside the hero. Current content is selected catalog photos linking to Shop categories. | `dynamic/hero-promos.html`. Each 360 × 249 reference, hidden through 1024 px. |
-| `home.featured.sidebar` | Tall artwork beside Featured Products and above the Best Selling list. A separate Shop Now link opens unfiltered Shop. | `featured-and-sidebar.html`, `ads_12.jpg`, 310 × 480. |
+| `home.featured.sidebar` | Tall artwork beside Featured Products and above the Best Selling list. A separate Shop Now link opens unfiltered Shop. | `featured-and-sidebar.html`, `ads_12.jpg`, 310 × 480 source, 462 px frame. |
 | `home.featured.strip` | Horizontal artwork below Featured Products and before Trending Products. The image has no link. | `featured-and-sidebar.html`, `home_01_sl_4-2.jpg`, 1530 × 183. |
 | `home.promotions.left`, `home.promotions.center`, `home.promotions.right` | Three independently configurable slots in the existing promotional row. Each currently pairs static artwork and HTML copy/Shop Now with an unfiltered Shop link. | `promotions.html`, `banner_box10.jpg`, `banner_box7.jpg`, `banner_box3.jpg`. Each 494 × 250. Preserve existing stacking order. |
-| `home.weekly.left`, `home.weekly.right` | Artwork on either side of Deal of the Week. Both images currently stand alone. | `weekly-deals.html`, `ads_8.jpg` and `ads_9.jpg`. Each 266 × 489 reference. Preserve the current two side positions. |
+| `home.weekly.left`, `home.weekly.right` | Artwork on either side of Deal of the Week. Both images stood alone before this work. | `weekly-deals.html`, `ads_8.jpg` and `ads_9.jpg`. Each 266 × 489 reference. The existing frames are 535 px on wider screens and 489 px on mobile. |
 | `home.presale.strip` | Horizontal artwork between Deal of the Week and On Sale Products, immediately before the progressively loaded category feed. Currently no link. | `section-spacing.html`, `home_01_sl_5s.jpg`, 1530 × 183. It is one fixed slot even when categories reorder. |
-| `home.category.rail` + root category PK | One artwork rail for each rendered group of up to two consecutive category sections. JavaScript currently builds each group as the sections arrive. CSS alternates two static background images by group parity. | `content.html`, `snapshot.js`, `snapshot.css` desktop category group. Rail hidden through 1024 px. Existing source artwork is 266 × 489 or 310 × 480 within the same responsive column. Approve ownership before converting this slot. |
+| `home.category.rail` + root category PK | One artwork rail for each rendered group of up to two consecutive category sections. JavaScript builds each group as the sections arrive. The original CSS alternated two static background images by group parity. | `content.html`, `snapshot.js`, `snapshot.css` desktop category group. Rail hidden through 1024 px. Source artwork used 266 × 489 or 310 × 480 within the same responsive column. |
 
 That is **11 fixed image placements**, including one carousel group, plus the
 existing repeated rail. No separate image slot exists above or between individual
@@ -43,8 +44,8 @@ an additional image promotion slot.
   links. It is not an image slot today. The footer shared by home, product and
   checkout, and the separate Shop footer, display an app-download discount
   placeholder. The images are app-store badges. Footer brand logos are
-  decorative. Decide whether to clear the demo content or treat any of these
-  existing areas as a managed image slot.
+  decorative. The implementation clears the demo promotion in both existing
+  locations and preserves their containers.
 - Weekly Discount in the header is a text navigation link to Deal of the Week.
   The weekly countdown and captured product cards are separate from its two
   image placements. Preserve the anchor. The broken demo card checkout flow and
@@ -62,7 +63,7 @@ an additional image promotion slot.
 | Admin and authorization | `RetailAdminSite`, Catalog sidebar, Brand tables/forms, per-action model permissions through `RoleBackend`, `AttributedModel` and audit middleware. Roles opt in to supported catalog permissions. | Register one Banners module with list, placement view and one edit form. Gate form, target searches, preview files and lifecycle actions on server permissions and safe methods. No default role grants. |
 | Media and cache | Existing JPEG/PNG/WebP decoding and 8 MiB upload limits, UUID-style storage paths, category image position/zoom preview, guarded `FileResponse` views, existing `MEDIA_ROOT`, and commit-time media cleanup. Django uses aware timestamps and the configured timezone, currently UTC. No suitable homepage/category data cache is configured. | Reuse validation, storage, admin preview patterns and local timezone. Evaluate current state during ordinary requests. No new storage, caching services, job runner or database. |
 
-## 3. Proposed design
+## 3. Technical design
 
 ### Model and lifecycle
 
@@ -178,8 +179,8 @@ which is the second in a pair does not replace the lead's chosen artwork.
 
 Validate candidate target references in bulk. Reuse loaded reachable categories
 and fetch only referenced brands and products. Canonicalize distinct targeting
-specifications and reuse results within the request. For static groups probe
-top-ranked candidates first, advance only when needed, then consider defaults.
+specifications and reuse results within the request. Resolve each static group's
+highest-priority promotion or default after evaluating its eligible candidates.
 Use SQL `Exists` expressions from the shared Shop filters in bounded batches of
 distinct specs. A batch can annotate a one-row candidate queryset with these
 expressions, returning booleans without materializing matching products or exact
@@ -207,8 +208,18 @@ HTML responses are counted here, with no browser image requests.
 | `/shop/` | 200 | 6 | 120,900 |
 | `/home/categories/19/` | 200 | 4 | 11,680 |
 
-Repeat the same fixtures and compare repeated measurements on the candidate
-SHA. Add fixed and lazy candidates with duplicate and distinct targets, empty
+Developer validation at `6c8eb32` used isolated PostgreSQL and synthetic media.
+All 352 repository Django tests, 29 JavaScript tests and one additional
+Chromium smoke test passed. The browser check covered responsive art and
+filtered Shop navigation at 390, 768 and 1440 px, the desktop category rail,
+and separate desktop and mobile crop controls in admin. The query regression
+resolved 20 slides sharing a target in two statements after category data
+was loaded. Ruff lint and format checks for changed Python files and the
+migration drift check passed. The repository-wide format check still flags
+the existing catalog migration 0011.
+
+For independent QA, repeat the same fixtures and compare measurements on the
+candidate SHA. Add fixed and lazy candidates with duplicate and distinct targets, empty
 placements, and scheduled and expired rows. Record query counts, elapsed
 times, response size, browser request counts and representative PostgreSQL
 plans. Verify that unrelated rail groups do not affect an initial request and
@@ -223,20 +234,13 @@ current examples. The release handoff should inventory and populate desired
 slots in admin before rollout if the retailer wants them filled from day one.
 Empty groups are a supported state.
 
-## 5. Decisions for approval
+## 5. Placement decisions
 
 1. **Owner of a shared category rail.** Keep one physical rail per current
    pair and use the first displayed category as owner, keyed by its stable ID.
    This preserves layout and stored settings across reordering. A category
    which moves to second keeps its settings and sits beside the lead category's
-   banner. Guaranteeing that both categories' banners always appear would
-   require a changed layout or a rotating rail. Confirm first-category ownership
-   or choose how the single rail should represent both categories.
-2. **Demo text surfaces.** Treat the marquee and app-download discount as demo
-   claims and clear them from public content while preserving their layout
-   boundaries, unless those existing positions should become managed image
-   slots. Keep header navigation and footer logos outside banner management.
-   Confirm this boundary before fixed-placement implementation.
-
-The design and backlog are proposed. Application implementation stays gated on
-approval.
+   banner. This is the ownership rule used when implementation was authorized.
+2. **Demo text surfaces.** Clear the marquee subscription copy and footer app
+   discount placeholders while preserving their layout containers. Header
+   navigation and footer logos continue to serve their existing roles.

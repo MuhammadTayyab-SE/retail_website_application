@@ -1,6 +1,6 @@
 # Architecture
 
-## Proposed Dynamic Banner Management
+## Dynamic Banner Management
 
 Keep banners in the catalog app and the retailer's existing database and image
 storage. A fixed placement registry determines supported layout frames. A
@@ -16,7 +16,7 @@ selection uses bounded database batches and deterministic priority and order.
 Publication and expiry use the retailer's configured timezone. Independent
 retailer deployments retain their existing infrastructure.
 
-See the [placement audit and proposed design](banner-management-plan.md) for
+See the [placement audit and design](banner-management-plan.md) for
 model, request, media and query details.
 
 ## Repository evidence and proposed stack

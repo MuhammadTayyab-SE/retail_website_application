@@ -14,10 +14,10 @@ values are ORed within each type and configured types are ANDed together.
 Publication uses current catalog visibility and the existing Shop price and
 discount rules. Customers can modify or clear applied filters.
 
-The [placement audit and proposed design](banner-management-plan.md) and
-[delivery backlog](tickets/BANNER-01-08.md) require approval before application
-implementation. Release requires responsive, lifecycle, targeting, regression
-and database query checks. Banner delivery and clicks do not collect analytics.
+The [placement audit and design](banner-management-plan.md) and
+[delivery backlog](tickets/BANNER-01-08.md) record the implementation. Release
+requires independent responsive, lifecycle, targeting, regression and database
+query checks. Banner delivery and clicks do not collect analytics.
 
 ## Current MVP strategy - 2026-11-04
 

@@ -1,11 +1,9 @@
 # Banner Management development tickets
 
 Parent [MVP-009](../backlog.md#mvp-009---branding-and-homepage-banners). All tickets
-are **Backlog**, priority **P1**, pending approval of the
-[technical design and placement decisions](../banner-management-plan.md#5-decisions-for-approval).
-Dependencies below are logical. Start with BANNER-01 after approval and keep one
-implementation ticket active at a time. Use the current `development` and normal
-draft PR, independent QA and merge approval workflow.
+are **P1**. BANNER-01 through BANNER-07 are implemented on `feature/banner-management`
+and queued for independent QA. BANNER-08 remains in **Backlog** while QA is paused.
+The implementation follows the [design and placement decisions](../banner-management-plan.md#5-placement-decisions).
 
 ## BANNER-01 · Shop targeting and filter state
 

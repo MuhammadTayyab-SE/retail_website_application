@@ -5,14 +5,14 @@
 | ID | Status | Decision | Consequence |
 | --- | --- | --- | --- |
 | BANNER-D1 | User requirement | Manage promotional images within the existing layout and retailer deployment. | Fixed frames, independent groups and one admin module. |
-| BANNER-D2 | Proposed | Use a fixed placement registry and one Banner model. Use a stable root category reference for dynamic groups. | Category reordering preserves settings. Candidate publication and fallback are resolved on request. |
-| BANNER-D3 | Proposed | Share the existing Shop query and displayed-variant price and discount rules with banner eligibility. | Links carry validated catalog filters. Stale target IDs do not broaden a promotion. |
-| BANNER-D4 | Pending approval | The first displayed category owns the existing desktop rail shared across a pair of sections. | A category in second position keeps its settings and can display its banner when it leads a pair. |
-| BANNER-D5 | Pending approval | Clear demo marquee and footer promotional text while preserving layout, or designate their existing areas as managed image placements. | The final inventory and fixed placement ticket depend on the chosen boundary. |
-| BANNER-D6 | User requirement | Review and approve technical design and backlog before implementation. | Tickets stay in Backlog pending approval. |
+| BANNER-D2 | Implemented | Use a fixed placement registry and one Banner model. Use a stable root category reference for dynamic groups. | Category reordering preserves settings. Candidate publication and fallback are resolved on request. |
+| BANNER-D3 | Implemented | Share the existing Shop query and displayed-variant price and discount rules with banner eligibility. | Links carry validated catalog filters. Stale target IDs do not broaden a promotion. |
+| BANNER-D4 | Implementation assumption | The first displayed category owns the existing desktop rail shared across a pair of sections. | A category in second position keeps its settings and can display its banner when it leads a pair. |
+| BANNER-D5 | Implementation assumption | Clear demo marquee and footer promotional text while preserving their layouts. | The eleven existing image slots remain configurable. |
+| BANNER-D6 | User authorized implementation | Implement the proposed tickets one by one. Defer independent QA during implementation. | Release review still requires BANNER-08 evidence. |
 
 See the [banner plan](banner-management-plan.md) for the code audit and the
-implications of the open decisions.
+implications of these decisions.
 
 ## Current MVP strategy revision - 2026-11-04
 

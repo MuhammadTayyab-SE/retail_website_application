@@ -105,7 +105,8 @@ MVP-001 is merged (PR #19). User removed MVP-002 and authorized MVP-003 then MVP
 
 Dynamic Banner Management details the banner portion of MVP-009. Retailer
 branding remains under MVP-009. The [design](banner-management-plan.md) and
-tickets are proposed. All eight are P1 and in Backlog pending approval.
+BANNER-01 through BANNER-07 are on `feature/banner-management`, queued for
+independent QA. All eight tickets are P1. BANNER-08 is in Backlog while QA is paused.
 
 | Ticket | Scope | Dependencies |
 | --- | --- | --- |
