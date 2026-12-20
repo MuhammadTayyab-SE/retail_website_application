@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import connection, models, transaction
+from django.db import connection, models, router, transaction
 from django.db.models.functions import Coalesce, Lower, Round, Trim
 from django.db.models.lookups import Exact
 from django.db.models.signals import post_delete
@@ -11,6 +11,8 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from access.models import AttributedModel
+from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
+from catalog.shop_targeting import MAX_TARGET_IDS, TARGET_ID_FIELDS
 from catalog.skus import generated_sku, sku_write, validate_sku
 
 
@@ -151,6 +153,228 @@ def delete_category_photo(sender, instance, using, **kwargs):
     if instance.photo:
         storage, name = instance.photo.storage, instance.photo.name
         transaction.on_commit(lambda: storage.delete(name), using=using)
+
+
+def banner_image_path(instance, filename):
+    extension = filename.rsplit(".", 1)[-1].lower()
+    return f"banners/{uuid4().hex}.{extension}"
+
+
+class Banner(AttributedModel):
+    class Publication(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        SCHEDULED = "scheduled", "Scheduled"
+
+    class Targeting(models.TextChoices):
+        FILTERED = "filtered", "Selected filters"
+        ALL = "all", "All products"
+
+    name = models.CharField(max_length=150)
+    placement = models.CharField(
+        max_length=32, choices=[(key, frame.label) for key, frame in PLACEMENTS.items()]
+    )
+    placement_category = models.ForeignKey(
+        Category, null=True, blank=True, on_delete=models.SET_NULL, related_name="banners"
+    )
+    desktop_image = models.ImageField(upload_to=banner_image_path)
+    mobile_image = models.ImageField(upload_to=banner_image_path, blank=True)
+    alt_text = models.CharField(max_length=220)
+    desktop_crop = models.JSONField(default=dict, blank=True)
+    mobile_crop = models.JSONField(default=dict, blank=True)
+    target_mode = models.CharField(max_length=8, choices=Targeting.choices, default=Targeting.ALL)
+    target_ids = models.JSONField(default=dict, blank=True)
+    sale_only = models.BooleanField(default=False)
+    min_price = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    max_price = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    publication = models.CharField(
+        max_length=9, choices=Publication.choices, default=Publication.MANUAL
+    )
+    is_active = models.BooleanField(default=False)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    priority = models.PositiveIntegerField(default=0, help_text="Higher numbers appear first.")
+    display_order = models.PositiveIntegerField(default=0, help_text="Lower numbers appear first.")
+    is_default = models.BooleanField(default=False)
+    archived_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    image_fields = ("desktop_image", "mobile_image")
+
+    class Meta:
+        ordering = ["placement", "placement_category_id", "-priority", "pk"]
+        indexes = [
+            models.Index(
+                fields=["placement", "placement_category"],
+                condition=models.Q(is_active=True, archived_at__isnull=True),
+                name="banner_active_placement_idx",
+            )
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(placement=CATEGORY_RAIL)
+                | models.Q(placement_category__isnull=True),
+                name="banner_fixed_without_category",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(starts_at__isnull=True)
+                | models.Q(ends_at__isnull=True)
+                | models.Q(ends_at__gt=models.F("starts_at")),
+                name="banner_valid_window",
+            ),
+            models.UniqueConstraint(
+                fields=["placement"],
+                condition=models.Q(is_default=True, placement_category__isnull=True)
+                & ~models.Q(placement=CATEGORY_RAIL),
+                name="banner_one_fixed_default",
+            ),
+            models.UniqueConstraint(
+                fields=["placement", "placement_category"],
+                condition=models.Q(is_default=True, placement_category__isnull=False),
+                name="banner_one_category_default",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.placement == CATEGORY_RAIL:
+            original = (
+                Banner.objects.filter(pk=self.pk)
+                .values_list("placement", "placement_category_id")
+                .first()
+                if self.pk
+                else None
+            )
+            if (self.placement, self.placement_category_id) != original and not (
+                self.placement_category_id
+                and Category.objects.filter(
+                    pk=self.placement_category_id, parent__isnull=True, is_active=True
+                ).exists()
+            ):
+                errors["placement_category"] = "Select an active top-level category."
+        elif self.placement_category_id:
+            errors["placement_category"] = "Fixed placements do not take a category."
+        if self.target_mode == self.Targeting.ALL:
+            self.target_ids, self.sale_only, self.min_price, self.max_price = {}, False, None, None
+        elif not isinstance(self.target_ids, dict) or any(
+            key not in TARGET_ID_FIELDS
+            or not isinstance(values, list)
+            or len(values) > MAX_TARGET_IDS
+            or any(type(value) is not int or not 0 < value <= 2**63 - 1 for value in values)
+            for key, values in self.target_ids.items()
+        ):
+            errors["target_ids"] = "Enter valid catalog selections."
+        else:
+            self.target_ids = {
+                key: sorted(set(values)) for key, values in self.target_ids.items() if values
+            }
+            if not any(
+                (
+                    self.target_ids,
+                    self.sale_only,
+                    self.min_price is not None,
+                    self.max_price is not None,
+                )
+            ):
+                errors["target_ids"] = "Choose a targeting filter or All products."
+        if (
+            isinstance(self.min_price, Decimal)
+            and isinstance(self.max_price, Decimal)
+            and self.min_price > self.max_price
+        ):
+            errors["max_price"] = "Maximum price must be at least the minimum price."
+        if self.starts_at and self.ends_at and self.starts_at >= self.ends_at:
+            errors["ends_at"] = "End time must be after the start time."
+        for field in ("desktop_crop", "mobile_crop"):
+            crop = getattr(self, field)
+            if not isinstance(crop, dict) or any(
+                key not in ("x", "y", "zoom")
+                or type(value) is not int
+                or not (100 <= value <= 200 if key == "zoom" else 0 <= value <= 100)
+                for key, value in crop.items()
+            ):
+                errors[field] = "Use positions from 0 to 100 and zoom from 100 to 200."
+        if errors:
+            raise ValidationError(errors)
+
+    def copy_inactive(self):
+        with transaction.atomic():
+            source = Banner.objects.select_for_update().get(pk=self.pk)
+            values = {
+                field.attname: getattr(source, field.attname)
+                for field in Banner._meta.concrete_fields
+                if field.editable and not field.primary_key
+            }
+            values.update(
+                name=f"{source.name[:143]} (copy)",
+                is_active=False,
+                is_default=False,
+                desktop_image=source.desktop_image.name,
+                mobile_image=source.mobile_image.name,
+            )
+            return Banner.objects.create(**values)
+
+    def save(self, *args, **kwargs):
+        using = kwargs.get("using") or router.db_for_write(Banner, instance=self)
+        pending = [
+            getattr(self, field)
+            for field in self.image_fields
+            if not getattr(self, field)._committed
+        ]
+        try:
+            with transaction.atomic(using=using):
+                originals = (
+                    Banner.objects.using(using)
+                    .select_for_update()
+                    .filter(pk=self.pk)
+                    .values_list(*self.image_fields)
+                    .first()
+                    if self.pk
+                    else None
+                )
+                self.full_clean()
+                super().save(*args, **kwargs)
+                if originals:
+                    fields = kwargs.get("update_fields")
+                    for field, previous in zip(self.image_fields, originals, strict=True):
+                        image = getattr(self, field)
+                        if (
+                            previous
+                            and previous != image.name
+                            and (fields is None or field in fields)
+                        ):
+                            schedule_banner_image_cleanup(image.storage, previous, using)
+        except Exception:
+            for image in pending:
+                if image._committed:
+                    image.storage.delete(image.name)
+            raise
+
+
+def schedule_banner_image_cleanup(storage, name, using):
+    def cleanup():
+        if (
+            not Banner.objects.using(using)
+            .filter(models.Q(desktop_image=name) | models.Q(mobile_image=name))
+            .exists()
+        ):
+            storage.delete(name)
+
+    transaction.on_commit(cleanup, using=using, robust=True)
+
+
+@receiver(post_delete, sender=Banner)
+def delete_banner_images(sender, instance, using, **kwargs):
+    for field in instance.image_fields:
+        image = getattr(instance, field)
+        if image:
+            schedule_banner_image_cleanup(image.storage, image.name, using)
 
 
 def product_photo_path(instance, filename):
