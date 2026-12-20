@@ -14,6 +14,7 @@ from django.views.decorators.http import require_safe
 
 from catalog.banner_forms import BANNER_LOOKUP_PERMISSIONS, BannerForm, can_lookup_banner_targets
 from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
+from catalog.banners import matching_banner_ids
 from catalog.models import Banner, Brand, Product
 from config.admin import site
 
@@ -121,6 +122,24 @@ class BannerAdmin(admin.ModelAdmin):
             for key, frame in PLACEMENTS.items()
         }
         return super().render_change_form(request, context, *args, **kwargs)
+
+    def changelist_view(self, request, extra_context=None):
+        from catalog.views import storefront_categories
+
+        response = super().changelist_view(request, extra_context)
+        if getattr(response, "context_data", None) and (
+            change_list := response.context_data.get("cl")
+        ):
+            current = [
+                banner
+                for banner in change_list.result_list
+                if self.publication_status(banner) == "Active"
+            ]
+            if current:
+                matches = matching_banner_ids(current, storefront_categories())
+                for banner in current:
+                    banner._no_matching_products = banner.pk not in matches
+        return response
 
     @method_decorator(require_safe)
     def placement_view(self, request):
@@ -258,6 +277,8 @@ class BannerAdmin(admin.ModelAdmin):
                 return "Expired"
             if obj.starts_at and obj.starts_at > now:
                 return "Scheduled"
+        if getattr(obj, "_no_matching_products", False):
+            return "Active · no matching products"
         return "Active"
 
     def _update(self, request, queryset, **values):

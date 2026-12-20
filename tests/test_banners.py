@@ -12,7 +12,10 @@ from PIL import Image
 
 from catalog.banner_forms import BannerForm
 from catalog.banner_placements import CATEGORY_RAIL
+from catalog.banners import resolve_banners
 from catalog.models import Banner, Category
+from catalog.views import storefront_categories
+from tests.catalog_fixtures import create_product
 
 
 def create_banner(**fields):
@@ -162,3 +165,68 @@ class BannerAdminTests(TestCase):
         invalid = BannerForm(data | {"desktop_crop": '{"x":101}'}, instance=saved, user=self.admin)
         self.assertFalse(invalid.is_valid())
         self.assertIn("desktop_crop", invalid.errors)
+
+
+class BannerResolutionTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name="Pantry")
+        self.product = create_product(
+            name="Rice", category=self.category, unit="each", regular_price="500.00", stock=0
+        )
+        self.now = timezone.now()
+
+    def test_precedence_windows_and_return_to_eligibility(self):
+        key = "home.hero.side.top"
+        create_banner(is_default=True, is_active=True, alt_text="Fallback artwork")
+        create_banner(
+            is_active=True,
+            priority=10,
+            publication=Banner.Publication.SCHEDULED,
+            starts_at=self.now,
+            ends_at=self.now + timedelta(hours=1),
+            target_mode=Banner.Targeting.FILTERED,
+            target_ids={"product": [self.product.pk]},
+            alt_text="Targeted artwork",
+        )
+        create_banner(is_active=True, priority=10, alt_text="Later tie")
+        self.assertEqual(
+            resolve_banners(storefront_categories(), now=self.now)[key][0]["alt"],
+            "Targeted artwork",
+        )
+        later = self.now + timedelta(hours=1)
+        self.assertEqual(
+            resolve_banners(storefront_categories(), now=later)[key][0]["alt"], "Later tie"
+        )
+        Banner.objects.filter(alt_text="Later tie").update(is_active=False)
+        self.product.is_active = False
+        self.product.save()
+        self.assertNotIn(key, resolve_banners(storefront_categories(), now=self.now))
+        create_product(name="Flour", category=self.category, unit="each", regular_price="200.00")
+        self.assertEqual(
+            resolve_banners(storefront_categories(), now=self.now)[key][0]["alt"],
+            "Fallback artwork",
+        )
+        self.product.is_active = True
+        self.product.save()
+        self.assertEqual(
+            resolve_banners(storefront_categories(), now=self.now)[key][0]["alt"],
+            "Targeted artwork",
+        )
+
+    def test_carousel_orders_slides_and_batches_shared_target(self):
+        key = "home.hero.carousel"
+        for index in range(20):
+            create_banner(
+                placement=key,
+                is_active=True,
+                display_order=20 - index,
+                alt_text=f"Promo {index}",
+                target_mode=Banner.Targeting.FILTERED,
+                target_ids={"category": [self.category.pk]},
+            )
+        categories = storefront_categories()
+        with self.assertNumQueries(2):
+            slides = resolve_banners(categories)[key]
+        self.assertEqual(len(slides), 20)
+        self.assertEqual(slides[0]["alt"], "Promo 19")
+        self.assertEqual(slides[0]["href"], f"/shop/?category={self.category.pk}")
