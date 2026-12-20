@@ -159,7 +159,104 @@
       "inactive banners are hidden",
       "missing configuration has safe defaults."
     ],
-    "description": "- Priority: P1. Dependencies: MVP-003, MVP-007; D-009.\n- Acceptance: staff configure retailer name, logo, agreed colors/contact fields and ordered active banners; configured branding appears responsively; invalid images/links are rejected; inactive banners are hidden; missing configuration has safe defaults."
+    "description": "- Priority: P1. Dependencies: MVP-003, MVP-007; D-009.\n- Acceptance: staff configure retailer name, logo, agreed colors/contact fields and ordered active banners; configured branding appears responsively; invalid images/links are rejected; inactive banners are hidden; missing configuration has safe defaults.\n- Proposed Dynamic Banner Management scope and acceptance criteria are detailed in BANNER-01 through BANNER-08."
+  },
+  {
+    "id": "BANNER-01",
+    "title": "Shop targeting and filter state",
+    "priority": "P1",
+    "status": "Backlog",
+    "dependencies": "MVP-007, public category and variant catalog, design approval.",
+    "acceptanceCriteria": [
+      "all seven targeting options use existing catalog visibility, pricing and discounts",
+      "combine values with OR within a type and AND across types",
+      "retain filters through Shop navigation and reject invalid or deleted IDs"
+    ],
+    "description": "Extend the existing Shop page and share its catalog predicates with banner eligibility. See docs/tickets/BANNER-01-08.md."
+  },
+  {
+    "id": "BANNER-02",
+    "title": "Placement registry, banner model and lifecycle",
+    "priority": "P1",
+    "status": "Backlog",
+    "dependencies": "Existing category lifecycle and media, design approval.",
+    "acceptanceCriteria": [
+      "validate fixed and category placements, state and schedules",
+      "enforce default uniqueness and protect shared media through lifecycle changes"
+    ],
+    "description": "Add the fixed placement registry, the catalog Banner model and forward migrations. See docs/tickets/BANNER-01-08.md."
+  },
+  {
+    "id": "BANNER-03",
+    "title": "Central Banners admin and placement view",
+    "priority": "P1",
+    "status": "Backlog",
+    "dependencies": "BANNER-01, BANNER-02.",
+    "acceptanceCriteria": [
+      "authorized staff find, preview and manage banner records in one module",
+      "discover supported category groups and keep banner placement independent from targeting"
+    ],
+    "description": "Reuse the Catalog admin shell, permissions, audit and list/form patterns. See docs/tickets/BANNER-01-08.md."
+  },
+  {
+    "id": "BANNER-04",
+    "title": "Image uploads, previews and crop adjustment",
+    "priority": "P1",
+    "status": "Backlog",
+    "dependencies": "BANNER-02, BANNER-03.",
+    "acceptanceCriteria": [
+      "validate required desktop and optional mobile raster uploads and independent crops",
+      "preview existing desktop and mobile frames and fall back to desktop artwork"
+    ],
+    "description": "Reuse the current image storage and implement fixed-frame adjustment and preview. See docs/tickets/BANNER-01-08.md."
+  },
+  {
+    "id": "BANNER-05",
+    "title": "Request-time publication and product eligibility",
+    "priority": "P1",
+    "status": "Backlog",
+    "dependencies": "BANNER-01, BANNER-02.",
+    "acceptanceCriteria": [
+      "apply publication windows, deterministic selection and default fallback",
+      "batch shared Shop eligibility checks and recover on later matching catalog changes"
+    ],
+    "description": "Resolve active banners on normal storefront requests and serve guarded artwork. See docs/tickets/BANNER-01-08.md."
+  },
+  {
+    "id": "BANNER-06",
+    "title": "Fixed storefront placements",
+    "priority": "P1",
+    "status": "Backlog",
+    "dependencies": "BANNER-04, BANNER-05, demo content decision.",
+    "acceptanceCriteria": [
+      "render all agreed fixed placements with existing responsive geometry and carousel behavior",
+      "the entire banner opens filtered Shop and empty placements retain their frame"
+    ],
+    "description": "Integrate fixed managed images into homepage SSR and apply the approved demo content boundary. See docs/tickets/BANNER-01-08.md."
+  },
+  {
+    "id": "BANNER-07",
+    "title": "Dynamic category rail integration",
+    "priority": "P1",
+    "status": "Backlog",
+    "dependencies": "BANNER-05, BANNER-06, rail ownership decision.",
+    "acceptanceCriteria": [
+      "preserve category associations through ordering changes and hide ineligible placements",
+      "load only relevant artwork in existing lazy fragments with no additional network calls"
+    ],
+    "description": "Connect category-associated banners to the existing desktop rail and progressive category feed. See docs/tickets/BANNER-01-08.md."
+  },
+  {
+    "id": "BANNER-08",
+    "title": "Independent QA and release evidence",
+    "priority": "P1",
+    "status": "Backlog",
+    "dependencies": "BANNER-01 through BANNER-07, independent PM review.",
+    "acceptanceCriteria": [
+      "record exact tested SHA, isolated fixtures, responsive results, query cost and retests",
+      "verify lifecycle, eligibility, sorting, pagination, category loading, cart and checkout"
+    ],
+    "description": "Run automated and manual release validation on the candidate with isolated QA data. See docs/tickets/BANNER-01-08.md."
   },
   {
     "id": "MVP-010",

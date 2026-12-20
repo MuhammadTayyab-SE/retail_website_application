@@ -1,5 +1,24 @@
 # Product requirements
 
+## Dynamic Banner Management
+
+Retailers manage image promotions in a single admin module with list and
+placement views. Staff can upload, crop and preview desktop and optional mobile
+artwork, schedule or manually publish, and configure priorities and fallback
+banners. The storefront retains its existing fixed layout and progressive
+category sections. Category placements are associated with stable catalog IDs.
+
+Each banner opens the existing Shop with the saved category, subcategory,
+brand, exact product, sale and price filters, or with All Products. Selected
+values are ORed within each type and configured types are ANDed together.
+Publication uses current catalog visibility and the existing Shop price and
+discount rules. Customers can modify or clear applied filters.
+
+The [placement audit and proposed design](banner-management-plan.md) and
+[delivery backlog](tickets/BANNER-01-08.md) require approval before application
+implementation. Release requires responsive, lifecycle, targeting, regression
+and database query checks. Banner delivery and clicks do not collect analytics.
+
 ## Current MVP strategy - 2026-11-04
 
 The existing Django catalog/checkout/admin is implemented; the early setup-only

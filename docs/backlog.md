@@ -103,6 +103,21 @@ MVP-001 is merged (PR #19). User removed MVP-002 and authorized MVP-003 then MVP
 - Priority: P1. Dependencies: MVP-003, MVP-007; D-009.
 - Acceptance: staff configure retailer name, logo, agreed colors/contact fields and ordered active banners; configured branding appears responsively; invalid images/links are rejected; inactive banners are hidden; missing configuration has safe defaults.
 
+Dynamic Banner Management details the banner portion of MVP-009. Retailer
+branding remains under MVP-009. The [design](banner-management-plan.md) and
+tickets are proposed. All eight are P1 and in Backlog pending approval.
+
+| Ticket | Scope | Dependencies |
+| --- | --- | --- |
+| [BANNER-01](tickets/BANNER-01-08.md#banner-01--shop-targeting-and-filter-state) | Shop targeting and filter state | MVP-007, public catalog and design approval |
+| [BANNER-02](tickets/BANNER-01-08.md#banner-02--placement-registry-banner-model-and-lifecycle) | Placement registry, banner model and lifecycle | Existing category lifecycle and media, design approval |
+| [BANNER-03](tickets/BANNER-01-08.md#banner-03--central-banners-admin-and-placement-view) | Central Banners admin and placement view | BANNER-01, BANNER-02 |
+| [BANNER-04](tickets/BANNER-01-08.md#banner-04--image-uploads-previews-and-crop-adjustment) | Image uploads, previews and crop adjustment | BANNER-02, BANNER-03 |
+| [BANNER-05](tickets/BANNER-01-08.md#banner-05--request-time-publication-and-product-eligibility) | Request-time publication and product eligibility | BANNER-01, BANNER-02 |
+| [BANNER-06](tickets/BANNER-01-08.md#banner-06--fixed-storefront-placements) | Fixed storefront placements | BANNER-04, BANNER-05, demo content decision |
+| [BANNER-07](tickets/BANNER-01-08.md#banner-07--dynamic-category-rail-integration) | Dynamic category rail integration | BANNER-05, BANNER-06, rail ownership decision |
+| [BANNER-08](tickets/BANNER-01-08.md#banner-08--independent-qa-and-release-evidence) | Independent QA and release evidence | BANNER-01 through BANNER-07, independent PM review |
+
 ### MVP-010 - Delivery settings and checkout eligibility
 - Priority: P0. Dependencies: MVP-003, MVP-008; D-011 delivery model.
 - Acceptance: staff configure agreed zones, charges, minimums and availability; checkout validates address/zone and delivery eligibility server-side; out-of-zone, closed-window and threshold failures are clear; fee boundaries are tested; customers see final delivery cost before submitting.
