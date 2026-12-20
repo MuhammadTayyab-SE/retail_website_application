@@ -1,8 +1,14 @@
 from datetime import timedelta
+from io import BytesIO
+from tempfile import TemporaryDirectory
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from catalog.banner_placements import CATEGORY_RAIL
 from catalog.models import Banner, Category
@@ -58,3 +64,70 @@ class BannerModelTests(TestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 duplicate.delete()
             delete.assert_called_once_with("banners/desktop.png")
+
+
+def artwork():
+    buffer = BytesIO()
+    Image.new("RGB", (25, 25), "green").save(buffer, format="PNG")
+    return SimpleUploadedFile("promo.png", buffer.getvalue(), content_type="image/png")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class BannerAdminTests(TestCase):
+    def setUp(self):
+        self.media = TemporaryDirectory()
+        self.addCleanup(self.media.cleanup)
+        self.settings_override = override_settings(MEDIA_ROOT=self.media.name)
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.admin = get_user_model().objects.create_superuser("banner-admin")
+        self.client.force_login(self.admin)
+
+    def test_create_banner_and_find_placement(self):
+        category = Category.objects.create(name="Pantry")
+        placement = self.client.get(reverse("admin:catalog_banner_placements"))
+        self.assertContains(placement, "Pantry")
+        add = reverse("admin:catalog_banner_add")
+        prefilled = self.client.get(
+            add, {"placement": CATEGORY_RAIL, "placement_category": category.pk}
+        )
+        self.assertContains(prefilled, f'<option value="{category.pk}" selected>Pantry</option>')
+        response = self.client.post(
+            add,
+            {
+                "name": "Pantry promotion",
+                "placement": CATEGORY_RAIL,
+                "placement_category": category.pk,
+                "alt_text": "Pantry promotion",
+                "desktop_image": artwork(),
+                "target_mode": "filtered",
+                "category": [category.pk],
+                "publication": "manual",
+                "priority": 0,
+                "display_order": 0,
+                "_save": "Save",
+            },
+        )
+        self.assertEqual(
+            response.status_code,
+            302,
+            response.context and response.context["adminform"].form.errors,
+        )
+        banner = Banner.objects.get()
+        self.assertEqual(banner.target_ids, {"category": [category.pk]})
+        preview_url = reverse("admin:catalog_banner_preview", args=[banner.pk, "desktop"])
+        self.assertEqual(self.client.get(preview_url).headers["Content-Type"], "image/png")
+        self.assertEqual(
+            self.client.get(reverse("admin:catalog_banner_changelist")).status_code, 200
+        )
+
+    def test_lookup_is_searchable_and_staff_only(self):
+        category = Category.objects.create(name="Beverages")
+        url = reverse("admin:catalog_banner_lookup", args=["category"])
+        self.assertEqual(
+            self.client.get(url, {"q": "bever"}).json()["results"],
+            [{"id": category.pk, "text": "Beverages"}],
+        )
+        self.assertEqual(self.client.post(url).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)

@@ -269,7 +269,7 @@ class Banner(AttributedModel):
             or any(type(value) is not int or not 0 < value <= 2**63 - 1 for value in values)
             for key, values in self.target_ids.items()
         ):
-            errors["target_ids"] = "Enter valid catalog selections."
+            errors["target_mode"] = "Enter valid catalog selections."
         else:
             self.target_ids = {
                 key: sorted(set(values)) for key, values in self.target_ids.items() if values
@@ -282,7 +282,7 @@ class Banner(AttributedModel):
                     self.max_price is not None,
                 )
             ):
-                errors["target_ids"] = "Choose a targeting filter or All products."
+                errors["target_mode"] = "Choose a targeting filter or All products."
         if (
             isinstance(self.min_price, Decimal)
             and isinstance(self.max_price, Decimal)

@@ -1,0 +1,22 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div class="retail-page-heading">
+  <h1>Banner placements</h1>
+  <a class="retail-button secondary" href="{% url 'admin:catalog_banner_changelist' %}">View all banners</a>
+</div>
+<p>When two category sections share a sidebar, the first displayed category supplies its banner.</p>
+<div class="retail-card">
+  <table>
+    <thead><tr><th scope="col">Placement</th><th scope="col">Desktop artwork</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+      {% for label,size,is_category,list_url,add_url in groups %}
+      <tr>
+        <th scope="row">{% if is_category %}Category sidebar · {% endif %}{{ label }}</th>
+        <td>{{ size.0 }} × {{ size.1 }} px</td>
+        <td><a href="{{ list_url }}">View banners</a>{% if add_url %} · <a href="{{ add_url }}">Add banner</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

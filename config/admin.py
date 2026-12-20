@@ -64,6 +64,10 @@ class RetailAdminSite(AdminSite):
             "catalog_brand_changelist": "Brands",
             "catalog_brand_add": "Brands / Add brand",
             "catalog_brand_change": "Brands / Details",
+            "catalog_banner_changelist": "Banners",
+            "catalog_banner_add": "Banners / Add banner",
+            "catalog_banner_change": "Banners / Details",
+            "catalog_banner_placements": "Banners / Placements",
             "catalog_parent_categories": "Parent Categories",
             "settings": "Settings",
             "orders": "All orders",
@@ -129,6 +133,9 @@ class RetailAdminSite(AdminSite):
         context["can_view_brands"] = request.user.has_perm(
             "catalog.view_brand"
         ) or request.user.has_perm("catalog.change_brand")
+        context["can_view_banners"] = request.user.has_perm(
+            "catalog.view_banner"
+        ) or request.user.has_perm("catalog.change_banner")
         context["can_view_orders"] = request.user.has_perm(
             "checkout.view_order"
         ) or request.user.has_perm("checkout.change_order")
