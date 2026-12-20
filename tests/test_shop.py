@@ -1,14 +1,63 @@
 from decimal import Decimal
 
-from django.test import TestCase, override_settings
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from catalog.models import Category, Product, ProductVariant
 from tests.catalog_fixtures import create_product, create_products, new_product
 
 
+class ShopCardTemplateTests(SimpleTestCase):
+    def test_shop_card_keeps_sale_badge_and_detail_links_without_category_or_quick_view(self):
+        product = {
+            "pk": 11,
+            "name": "Sale juice",
+            "homepage_category": {"pk": 3, "name": "Drinks"},
+            "display_variant": {
+                "pk": 12,
+                "is_on_sale": True,
+                "regular_price": Decimal("50000.00"),
+                "selling_price": Decimal("40000.00"),
+                "discount_percentage": 20,
+                "available_stock": 3,
+            },
+        }
+        html = render_to_string("catalog/shop/product.html", {"product": product})
+        heading, prices = html.split("retail-price-line--wrap", 1)
+        self.assertIn("retail-discount-ticket--corner", heading)
+        self.assertIn("-20%", heading)
+        self.assertNotIn("product-cat", html)
+        self.assertNotIn("rtsb-quick-view-btn", html)
+        actions = render_to_string("catalog/home02/dynamic/card-actions.html", {"product": product})
+        self.assertIn(actions.strip(), html)
+        self.assertNotIn("retail-discount-ticket", prices)
+        self.assertLess(prices.index("PKR 40000.00"), prices.index("PKR 50000.00"))
+        self.assertEqual(html.count('href="/shop/product/11/"'), 2)
+
+        similar = render_to_string(
+            "catalog/product/similar_cards.html",
+            {"cards": [(product, "/shop/product/11/?variant=12")]},
+        )
+        self.assertIn("retail-discount-ticket--corner", similar)
+        self.assertNotIn("product-cat", similar)
+        self.assertNotIn("rtsb-quick-view-btn", similar)
+        self.assertNotIn("rtsb-wishlist-btn", similar)
+        self.assertIn(actions.strip(), similar)
+        self.assertEqual(similar.count('href="/shop/product/11/?variant=12"'), 2)
+
+
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class ShopTests(TestCase):
+    def test_mobile_filter_indicator_reflects_applied_filters(self):
+        shop = reverse("shop")
+        for filters in ({"category": self.parent.pk}, {"min_price": "0"}, {"sale": "sale"}):
+            with self.subTest(filters=filters):
+                self.assertContains(self.client.get(shop, filters), 'aria-label="Filters, active"')
+        response = self.client.get(shop, {"q": "apple", "sort": "price"})
+        self.assertContains(response, 'aria-label="Filters"')
+        self.assertNotContains(response, "data-filters-active")
+
     def test_category_name_filters_matching_products_and_subcategories(self):
         response = self.client.get(reverse("shop"), {"category": "fresh"})
         self.assertEqual(list(response.context["page_obj"]), [self.sale])

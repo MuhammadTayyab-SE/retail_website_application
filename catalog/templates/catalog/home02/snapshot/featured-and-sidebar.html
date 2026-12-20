@@ -17,7 +17,7 @@ Mixed Bean</h2>
             </div>
 </div>              </div>
                 </div>
-                <div class="elementor-element elementor-element-7fe13bc elementor-invisible elementor-widget elementor-widget-rt-title" data-id="7fe13bc" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
+                <div class="elementor-element elementor-element-7fe13bc homepage-desktop-product-list elementor-invisible elementor-widget elementor-widget-rt-title" data-id="7fe13bc" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
                 <div class="elementor-widget-container">
                     <div class="rt-section-title style1">
     <div class="title-holder">
@@ -26,7 +26,7 @@ Mixed Bean</h2>
 </div>
                 </div>
                 </div>
-                <div class="elementor-element elementor-element-9f402fa elementor-widget elementor-widget-rtsb-products-list" data-id="9f402fa" data-element_type="widget" data-e-type="widget" data-widget_type="rtsb-products-list.default">
+                <div class="elementor-element elementor-element-9f402fa homepage-desktop-product-list elementor-widget elementor-widget-rtsb-products-list" data-id="9f402fa" data-element_type="widget" data-e-type="widget" data-widget_type="rtsb-products-list.default">
                 <div class="elementor-widget-container">
                     <div id="rtsb-container-882578271" class="rtsb-elementor-container products rtsb-pos-r rtsb-products-container no-clear-btn rtsb-no-pagination badge-top badge-left no-cart-text img-hover-zoom_in gallery-hover-fade excerpt-below no-compare-icon no-quick-view-icon no-wishlist-icon no-quick_checkout-icon" style="--rtsb-default-columns: 4; --rtsb-products-per-column: 3" data-layout="zilly-list-layout2" data-tooltip-position="top"><div class="rtsb-row rtsb-content-loader element-loading rtsb-mobile-flex-row rtsb-zilly-list-layout2 rtsb-even rtsb-pre-loader">
 {% include 'catalog/home02/dynamic/best-selling.html' %}
@@ -45,23 +45,18 @@ Mixed Bean</h2>
                 </div>
                 <div id="products" class="elementor-element elementor-element-0f9e5fa elementor-widget elementor-widget-rtsb-products-slider" data-id="0f9e5fa" data-element_type="widget" data-e-type="widget" data-widget_type="rtsb-products-slider.default">
                 <div class="elementor-widget-container">
-                    <div id="rtsb-container-138192095" class="rtsb-elementor-container products rtsb-pos-r rtsb-products-container no-clear-btn rtsb-no-pagination badge-top badge-left show-cart-text img-hover-zoom_in gallery-hover-fade excerpt-below show-single-cat no-quick_checkout-icon" style="--rtsb-default-columns: 4; --rtsb-products-per-column: 3" data-layout="zilly-slider-layout1" data-tooltip-position="left">{% include 'catalog/home02/dynamic/featured_tabs.html' %}{% include 'catalog/home02/dynamic/results.html' %}<div class="rtsb-row rtsb-content-loader element-loading rtsb-mobile-flex-row rtsb-zilly-slider-layout1 rtsb-even rtsb-pre-loader"><div class="rtsb-col-grid rtsb-carousel-slider slider-loading rtsb-pos-s top-nav no-dot has-nav" data-options="{&quot;slidesPerView&quot;:4,&quot;slidesPerGroup&quot;:1,&quot;speed&quot;:2000,&quot;loop&quot;:false,&quot;autoHeight&quot;:false,&quot;preloadImages&quot;:true,&quot;lazy&quot;:false,&quot;breakpoints&quot;:{&quot;0&quot;:{&quot;slidesPerView&quot;:1,&quot;slidesPerGroup&quot;:1,&quot;grid&quot;:{&quot;rows&quot;:1},&quot;pagination&quot;:{&quot;dynamicBullets&quot;:false}},&quot;768&quot;:{&quot;slidesPerView&quot;:3,&quot;slidesPerGroup&quot;:1,&quot;pagination&quot;:{&quot;dynamicBullets&quot;:false}},&quot;1025&quot;:{&quot;slidesPerView&quot;:3,&quot;slidesPerGroup&quot;:1,&quot;pagination&quot;:{&quot;dynamicBullets&quot;:false}},&quot;1201&quot;:{&quot;slidesPerView&quot;:4,&quot;slidesPerGroup&quot;:1,&quot;pagination&quot;:{&quot;dynamicBullets&quot;:false}},&quot;1367&quot;:{&quot;slidesPerView&quot;:4,&quot;slidesPerGroup&quot;:1,&quot;pagination&quot;:{&quot;dynamicBullets&quot;:false}}},&quot;grid&quot;:{&quot;rows&quot;:1,&quot;fill&quot;:&quot;row&quot;}}"><div class="swiper-wrapper">
-{% for product in featured_products %}{% include 'catalog/home02/dynamic/product.html' with variant='featured' %}{% empty %}<p class="homepage-empty">{% if selected or query %}No matching products. Choose another category or search.{% else %}No products are available yet.{% endif %}</p>{% endfor %}<!-- .rtsb-product -->
-</div><!-- .swiper-wrapper -->{% include 'catalog/home02/dynamic/pagination.html' %}<div class="swiper-nav">
-                    <div class="swiper-arrow swiper-button-next">
-                        <i aria-hidden="true" class=" icon-zilly-right-arrow"></i>
+                    <div id="rtsb-container-138192095" class="rtsb-elementor-container products rtsb-pos-r rtsb-products-container no-clear-btn rtsb-no-pagination badge-top badge-left show-cart-text img-hover-zoom_in gallery-hover-fade excerpt-below show-single-cat no-quick_checkout-icon" style="--rtsb-default-columns: 4; --rtsb-products-per-column: 3" data-layout="zilly-slider-layout1" data-tooltip-position="left">
+                      {% include 'catalog/home02/dynamic/results.html' %}
+                      {% include 'catalog/home02/dynamic/product-carousel.html' with products=featured_products %}
                     </div>
-                    <div class="swiper-arrow swiper-button-prev">
-                        <i aria-hidden="true" class=" icon-zilly-left-arrow"></i>
-                    </div>
-                </div></div><!-- .rtsb-carousel-slider --></div><!-- .rtsb-row --><div class="rtsb-elements-loading rtsb-ball-clip-rotate"><div></div></div></div><!-- .rtsb-elementor-container -->                </div>
+                </div>
                 </div>
                 <div class="elementor-element elementor-element-44dcb4a elementor-widget elementor-widget-rt-image" data-id="44dcb4a" data-element_type="widget" data-e-type="widget" data-widget_type="rt-image.default">
                 <div class="elementor-widget-container">
                     <div class="rt-image">
             <img loading="lazy" decoding="async" width="1530" height="183" src="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2.jpg' %}" class="attachment-full size-full wp-image-2087 wp-post-image" alt="" srcset="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2.jpg' %} 1530w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2-300x36.jpg' %} 300w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2-1024x122.jpg' %} 1024w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2-768x92.jpg' %} 768w, {% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/01/home_01_sl_4-2-600x72.jpg' %} 600w" sizes="(max-width: 1530px) 100vw, 1530px" />    </div>              </div>
                 </div>
-                <div class="elementor-element elementor-element-0756d00 elementor-invisible elementor-widget elementor-widget-rt-title" data-id="0756d00" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
+                <div class="elementor-element elementor-element-0756d00 homepage-desktop-product-list elementor-invisible elementor-widget elementor-widget-rt-title" data-id="0756d00" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
                 <div class="elementor-widget-container">
                     <div class="rt-section-title style1">
     <div class="title-holder">
@@ -70,7 +65,7 @@ Mixed Bean</h2>
 </div>
                 </div>
                 </div>
-                <div class="elementor-element elementor-element-2744989 elementor-widget elementor-widget-rtsb-products-grid" data-id="2744989" data-element_type="widget" data-e-type="widget" data-widget_type="rtsb-products-grid.default">
+                <div class="elementor-element elementor-element-2744989 homepage-desktop-product-list elementor-widget elementor-widget-rtsb-products-grid" data-id="2744989" data-element_type="widget" data-e-type="widget" data-widget_type="rtsb-products-grid.default">
                 <div class="elementor-widget-container">
                     <div id="rtsb-container-973080080" class="rtsb-elementor-container products rtsb-pos-r rtsb-products-container no-clear-btn rtsb-no-pagination badge-top badge-left no-cart-text img-hover-zoom_in gallery-hover-fade excerpt-below show-single-cat no-quick_checkout-icon" style="--rtsb-default-columns: 4; --rtsb-products-per-column: 3" data-layout="zilly-grid-layout2" data-tooltip-position="left"><div class="rtsb-row rtsb-content-loader element-loading rtsb-mobile-flex-row rtsb-zilly-grid-layout2 rtsb-even rtsb-pre-loader">
 {% for product in trending_products %}{% include 'catalog/home02/dynamic/trending-card.html' %}{% empty %}<p class="homepage-empty">{% if selected or query %}No matching products. Choose another category or search.{% else %}No products are available yet.{% endif %}</p>{% endfor %}<!-- .rtsb-product -->

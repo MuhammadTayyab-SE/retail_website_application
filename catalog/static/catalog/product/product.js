@@ -9,6 +9,17 @@
   let images = [];
   let index = 0;
   const money = value => `PKR ${Number(value).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const quantityControls = [...document.querySelectorAll('.product-quantity-control')].map(control => {
+    const input = control.querySelector('input');
+    const unit = control.dataset.unit;
+    return {
+      input, unit,
+      step: quantities.step(unit),
+      maximum: quantities.limit(input.max, unit),
+      decrease: control.querySelector('[data-quantity-step="-1"]'),
+      increase: control.querySelector('[data-quantity-step="1"]'),
+    };
+  });
 
   function showImage(next) {
     index = images.length ? (next + images.length) % images.length : 0;
@@ -84,6 +95,11 @@
   }
 
   function updateTotal() {
+    for (const { input, unit, step, maximum, decrease, increase } of quantityControls) {
+      const current = quantities.ticks(input.value, unit) ?? 0;
+      decrease.disabled = input.disabled || current <= step;
+      increase.disabled = input.disabled || current + step > maximum;
+    }
     const items = selection();
     const anyStock = data.options.some(option => option.in_stock);
     const valid = items.length && items.every(item => (
@@ -99,7 +115,7 @@
     output.textContent = !anyStock ? '' : !items.length ? 'Select an option'
       : !valid ? 'Enter a valid quantity'
         : lines.includes(null) || !Number.isSafeInteger(total) ? 'Total available at checkout'
-          : money(total / 100);
+          : `Subtotal ${money(total / 100)}`;
     document.querySelector('#product-add').disabled = !valid;
   }
   document.querySelectorAll('[data-variant]').forEach(button => {
@@ -108,7 +124,23 @@
   document.querySelectorAll('.product-variant-check').forEach(input => {
     input.addEventListener('change', () => { if (input.checked) viewOption(input.value); updateTotal(); });
   });
-  document.querySelectorAll('.product-summary input[type="number"]').forEach(input => input.addEventListener('input', updateTotal));
+  for (const { input, unit, step, maximum, decrease, increase } of quantityControls) {
+    input.addEventListener('input', updateTotal);
+    input.addEventListener('change', () => {
+      if (!input.value || input.valueAsNumber < Number(input.min)) {
+        input.value = input.min;
+        updateTotal();
+      }
+    });
+    for (const button of [decrease, increase]) {
+      button.addEventListener('click', () => {
+        const current = quantities.ticks(input.value, unit) ?? 0;
+        const next = current + Number(button.dataset.quantityStep) * step;
+        input.value = quantities.text(Math.min(maximum, Math.max(step, next)));
+        updateTotal();
+      });
+    }
+  }
   document.querySelectorAll('[data-gallery-step]').forEach(button => {
     button.addEventListener('click', () => showImage(index + Number(button.dataset.galleryStep)));
   });

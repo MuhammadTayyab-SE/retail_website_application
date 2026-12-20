@@ -28,6 +28,8 @@ function setup(storage) {
   }
   function descendants(node) { return node.children.flatMap(child => [child, ...descendants(child)]); }
   const floating = element();
+  const headerCart = element();
+  headerCart.tagName = 'BUTTON';
   const empty = element();
   const items = element();
   const clear = element();
@@ -48,9 +50,9 @@ function setup(storage) {
   const document = {
     body: { style: { overflow: 'auto' } }, listeners: {},
     querySelector: selector => ({
-      '#homepage-cart-drawer': drawer, '.rtsb-cart-float-inner': floating,
+      '#homepage-cart-drawer': drawer,
     })[selector],
-    querySelectorAll: () => counters,
+    querySelectorAll: selector => selector === '.rtsb-cart-float-inner, .storefront-header-cart' ? [floating, headerCart] : counters,
     createElement: element,
     addEventListener(type, callback) { this.listeners[type] = callback; },
   };
@@ -69,7 +71,7 @@ function setup(storage) {
       ${addCard}
     };
   })();`, runtime);
-  return { document, floating, drawer, empty, items, clear, close, amounts, counters, shopping, notices, addCard: runtime.addCard };
+  return { document, floating, headerCart, drawer, empty, items, clear, close, amounts, counters, shopping, notices, addCard: runtime.addCard };
 }
 
 test('floating div opens empty drawer and close restores scrolling and focus', () => {
@@ -101,6 +103,17 @@ test('keyboard opens drawer, inside clicks preserve it, backdrop closes it', () 
     ui.drawer.listeners.click({ target: ui.drawer, clientX: 50, clientY: 200 });
     assert.equal(ui.drawer.open, false);
   }
+});
+
+test('the header cart opens the shared drawer and receives focus on close', () => {
+  const ui = setup();
+  ui.headerCart.click();
+  assert.equal(ui.drawer.open, true);
+  assert.equal(ui.headerCart.attributes['aria-expanded'], 'true');
+  assert.equal(ui.floating.attributes['aria-expanded'], 'false');
+  ui.close.click();
+  assert.equal(ui.headerCart.attributes['aria-expanded'], 'false');
+  assert.equal(ui.headerCart.focused, true);
 });
 
 test('preview items and counts survive opening; Clear All returns to empty state', () => {

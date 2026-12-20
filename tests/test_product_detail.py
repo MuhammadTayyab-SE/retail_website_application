@@ -1,11 +1,30 @@
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from catalog.models import Category, ProductVariant
 from tests.catalog_fixtures import create_photo, create_product, set_variant_stock
+
+
+class ProductQuantityTemplateTests(SimpleTestCase):
+    def test_quantity_controls_start_at_the_selling_increment(self):
+        for unit, step in (("each", "1"), ("kg", "0.1")):
+            with self.subTest(unit=unit):
+                html = render_to_string(
+                    "catalog/product/quantity.html",
+                    {
+                        "option": {"unit": unit, "step": step, "stock": "3", "in_stock": True},
+                        "quantity_id": "product-quantity",
+                    },
+                )
+                self.assertIn(f'min="{step}" step="{step}" max="3" value="{step}"', html)
+                self.assertIn(
+                    'data-quantity-step="-1" aria-label="Decrease quantity" disabled', html
+                )
+                self.assertIn('data-quantity-step="1" aria-label="Increase quantity"', html)
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])

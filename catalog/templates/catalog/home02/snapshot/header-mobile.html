@@ -1,0 +1,23 @@
+{% load static %}
+<div class="rt-header-menu mean-container" id="meanmenu">
+  <div class="mobile-mene-bar">
+    <div class="mean-bar">
+      <a class="mobile-logo dark-logo" aria-label="Store home" href="{% url 'home' %}" data-live-catalogue><img width="126" height="50" src="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/09/dark_logo.svg' %}" alt=""></a>
+      <a class="mobile-logo light-logo" aria-label="Store home" href="{% url 'home' %}" data-live-catalogue><img width="126" height="50" src="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/09/light_logo.svg' %}" alt=""></a>
+      <div class="mean-bar-search">
+        <div class="info header-icon-area">{% include 'catalog/home02/snapshot/header-actions.html' %}</div>
+        <span class="sidebarBtn" role="button" tabindex="0" aria-label="Toggle mobile navigation" aria-expanded="false" aria-controls="storefront-mobile-menu">
+          <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+        </span>
+      </div>
+    </div>
+    <div class="rt-slide-nav" id="storefront-mobile-menu">
+      <div class="mean-bar-scroll">
+        {% include 'catalog/home02/snapshot/header-category-search.html' with dropdown_id='dropdownMenuButton3' %}
+        <div class="offscreen-navigation">
+          {% include 'catalog/home02/snapshot/header-navigation.html' with mobile=True %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

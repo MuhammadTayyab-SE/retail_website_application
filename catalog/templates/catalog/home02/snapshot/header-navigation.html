@@ -1,0 +1,9 @@
+{% with current_page=request.resolver_match.url_name %}
+<nav class="menu-main-menu-container" aria-label="Store navigation">
+  <ul class="menu">
+    <li class="menu-item menu-item-home{% if current_page == 'home' %} current-menu-item{% endif %}"><a href="{% url 'home' %}" data-live-catalogue{% if current_page == 'home' %} aria-current="page"{% endif %}>Home</a></li>
+    <li class="menu-item{% if current_page == 'shop' %} current-menu-item{% endif %}"><a href="{% url 'shop' %}" data-live-shop{% if current_page == 'shop' %} aria-current="page"{% endif %}>Shop</a></li>
+    {% if mobile %}<li class="menu-item"><a href="{% url 'home' %}#deal-of-the-week" data-live-catalogue>Weekly Discount!</a></li>{% endif %}
+  </ul>
+</nav>
+{% endwith %}

@@ -1,6 +1,6 @@
 {% for entry in category_entries %}
 <div class="rtsb-col-grid even-grid-item rtsb-category-grid homepage-category-{{ category_group }}{% if forloop.last %} homepage-category-last{% endif %}">
-  <a class="category-wrapper rtsb-category-item" {% if category_group == 'department' %}href="{% url 'shop' %}?category={{ entry.category.name|urlencode:'' }}" data-live-shop{% else %}href="{% url 'home' %}?category={{ entry.category.pk }}#rtsb-container-138192095" data-live-catalogue{% endif %}>
+  <a class="category-wrapper rtsb-category-item" href="{% url 'shop' %}?category={{ entry.category.pk }}" data-live-shop>
     <div class="rtsb-product-img">
       <figure>
         <span class="rtsb-img-link">

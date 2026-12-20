@@ -10,6 +10,7 @@ from catalog.views import (
     category_list,
     category_photo,
     home02,
+    homepage_category_section,
     product_list,
     product_photo,
     public_category_photo,
@@ -29,6 +30,7 @@ def health(request):
 
 urlpatterns = [
     path("", home02, name="home"),
+    path("home/categories/<int:pk>/", homepage_category_section, name="homepage-category-section"),
     path("shop/", shop, name="shop"),
     path("checkout/", checkout_views.checkout_page, name="checkout"),
     path("checkout/quote/", checkout_views.checkout_quote, name="checkout-quote"),

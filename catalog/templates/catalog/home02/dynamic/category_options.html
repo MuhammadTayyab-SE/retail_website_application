@@ -1,4 +1,4 @@
-<li data-slug="" role="option" tabindex="0">All Categories</li>
+<li><a href="{% url 'shop' %}" data-live-shop data-search-category="">All Categories</a></li>
 {% for entry in homepage_categories %}
-<li data-slug="{{ entry.category.pk }}" role="option" tabindex="0"><span>{{ entry.path }}</span></li>
+<li><a href="{% url 'shop' %}?category={{ entry.category.pk }}" data-live-shop data-search-category="{{ entry.category.pk }}">{{ entry.path }}</a></li>
 {% endfor %}

@@ -1,0 +1,6 @@
+<div class="product-quantity-control" data-unit="{{ option.unit }}">
+  <button type="button" data-quantity-step="-1" aria-label="Decrease quantity{% if not quantity_id %} for {{ option.label }}{% endif %}" disabled>−</button>
+  <input type="number"{% if quantity_id %} id="{{ quantity_id }}"{% endif %} inputmode="{% if option.unit == 'kg' %}decimal{% else %}numeric{% endif %}" min="{{ option.step }}" step="{{ option.step }}" max="{{ option.stock }}" value="{{ option.step }}"
+    aria-label="Quantity{% if not quantity_id %} for {{ option.label }}{% endif %}" {% if not option.in_stock %}disabled{% endif %}>
+  <button type="button" data-quantity-step="1" aria-label="Increase quantity{% if not quantity_id %} for {{ option.label }}{% endif %}" {% if not option.in_stock %}disabled{% endif %}>+</button>
+</div>

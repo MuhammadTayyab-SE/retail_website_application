@@ -26,7 +26,47 @@ class Home02QARegressionTests(SimpleTestCase):
                 html = render_to_string(template, context)
                 self.assertEqual(html.count('id="rtsb-cart-float-menu"'), 1)
                 self.assertEqual(html.count('id="homepage-cart-drawer"'), 1)
-                self.assertIn("snapshot.js?v=50", html)
+                self.assertIn("snapshot.js?v=60", html)
+
+    def test_storefront_headers_keep_shopping_links_and_remove_demo_destinations(self):
+        for template in ("catalog/home02/snapshot/header.html", "catalog/shop/header.html"):
+            with self.subTest(template=template):
+                html = render_to_string(template)
+                self.assertEqual(html.count('href="/" data-live-catalogue>Home</a>'), 2)
+                self.assertEqual(html.count('href="/shop/" data-live-shop>Shop</a>'), 2)
+                self.assertEqual(html.count('href="/#deal-of-the-week"'), 2)
+                self.assertEqual(html.count('aria-label="Open basket"'), 2)
+                self.assertEqual(html.count('aria-label="Customer account"'), 2)
+                self.assertIn('action="/shop/"', html)
+                for placeholder in (
+                    "/my-account/",
+                    "/compare/",
+                    "/wishlist/",
+                    "/contact/",
+                    "/about-us/",
+                    "Hotline Number",
+                    "info@zillystore.com",
+                    "tophead-social",
+                ):
+                    self.assertNotIn(placeholder, html)
+
+    def test_category_cards_and_header_options_link_to_shop_by_category_id(self):
+        category = Category(pk=21, name="Food & pantry")
+        entry = {"category": category, "path": category.name, "product_count": 2}
+        href = f'href="{reverse("shop")}?category={category.pk}"'
+        for group in ("desktop", "department"):
+            with self.subTest(group=group):
+                html = render_to_string(
+                    "catalog/home02/dynamic/categories.html",
+                    {"category_entries": [entry], "category_group": group},
+                )
+                self.assertIn(href, html)
+        header = render_to_string(
+            "catalog/home02/snapshot/header.html", {"homepage_categories": [entry]}
+        )
+        self.assertIn(f'{href} data-live-shop data-search-category="21"', header)
+        self.assertIn(f'action="{reverse("shop")}" role="search"', header)
+        self.assertIn('aria-label="Store products" data-shop-filters', header)
 
     def test_cart_metadata_uses_existing_discount_and_unlocalized_prices(self):
         product = {
@@ -78,12 +118,47 @@ class Home02QARegressionTests(SimpleTestCase):
                 self.assertEqual(html.count('id="products"'), 1)
                 results = html.split('id="products"', 1)[1]
                 self.assertIn('id="rtsb-container-138192095"', results)
+                self.assertNotIn('data-taxonomy="product_cat"', results)
                 if query:
                     self.assertIn('class="homepage-results"', results)
                     self.assertIn(
                         "No matching products. Choose another category or search.", results
                     )
                     self.assertIn("Show all products", results)
+
+    def test_sale_carousel_uses_sale_cards_and_preserves_shop_link(self):
+        path = "catalog/home02/snapshot/sale-and-top-rated.html"
+        product = {
+            "pk": 11,
+            "name": "Sale apple",
+            "display_variant": {
+                "pk": 12,
+                "is_on_sale": True,
+                "regular_price": Decimal("100.00"),
+                "selling_price": Decimal("75.00"),
+                "discount_percentage": 25,
+                "available_stock": 0,
+            },
+        }
+        html = render_to_string(path, {"homepage_sale_products": [product]})
+        _, sale_html = html.split('id="homepage-sale-carousel"', 1)
+        carousel_html, desktop_html = sale_html.split("homepage-sale-grid", 1)
+        self.assertIn('href="/shop/?sale=sale" data-live-shop>See More', html)
+        self.assertEqual(carousel_html.count("swiper-slide"), 1)
+        self.assertNotIn("rtsb-single-cat", carousel_html)
+        badge, prices = carousel_html.split("retail-price-line--wrap", 1)
+        self.assertIn("retail-discount-ticket--corner", badge)
+        self.assertIn("-25%", badge)
+        self.assertNotIn("retail-discount-ticket", prices)
+        self.assertLess(prices.index("PKR 75.00"), prices.index("PKR 100.00"))
+        self.assertIn("Out of stock", carousel_html)
+        self.assertNotIn("Add to cart", carousel_html)
+
+        heading, desktop_prices = desktop_html.split("retail-price-line--wrap", 1)
+        self.assertNotIn("rtsb-single-cat", heading)
+        self.assertIn("retail-discount-ticket--corner", heading)
+        self.assertNotIn("retail-discount-ticket", desktop_prices)
+        self.assertLess(desktop_prices.index("PKR 75.00"), desktop_prices.index("PKR 100.00"))
 
 
 class DiscountTicketTemplateTests(SimpleTestCase):
@@ -118,12 +193,47 @@ class Home02DatabaseTests(TestCase):
             [self.category.pk],
         )
         self.assertEqual(response.context["featured_products"], [product])
-        self.assertContains(response, f"/?category={self.parent.pk}#rtsb-container-138192095")
+        self.assertContains(response, f"/shop/?category={self.parent.pk}")
+        self.assertContains(response, f"/shop/?category={self.category.pk}")
         Category.objects.filter(pk=self.parent.pk).update(is_active=False)
         response = self.client.get(reverse("home"))
         self.assertEqual(response.context["homepage_categories"], [])
         self.assertEqual(response.context["featured_products"], [])
         self.assertNotContains(response, "Live apple")
+
+    def test_home_lists_only_populated_category_endpoints_in_position_order(self):
+        create_product(name="Live apple", category=self.category)
+        other = Category.objects.create(name="Earlier by name", position=1)
+        create_product(name="Live rice", category=other)
+        Category.objects.create(name="Empty department")
+
+        response = self.client.get(reverse("home"))
+        self.assertEqual(
+            response.context["homepage_category_section_urls"],
+            [reverse("homepage-category-section", args=[root.pk]) for root in (self.parent, other)],
+        )
+        self.assertNotContains(response, 'class="homepage-category-section"')
+        filtered = self.client.get(reverse("home"), {"q": "apple"})
+        self.assertEqual(filtered.context["homepage_category_section_urls"], [])
+
+    def test_category_section_limits_visible_descendant_products(self):
+        child = Category.objects.create(name="Live citrus", parent=self.category)
+        products = [
+            create_product(name=f"Citrus {index:02}", category=child) for index in range(25)
+        ]
+        create_product(name="Citrus hidden", category=child, is_active=False)
+        outside = Category.objects.create(name="Outside department")
+        create_product(name="Outside product", category=outside)
+
+        url = reverse("homepage-category-section", args=[self.parent.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.context["products"], products[:24])
+        self.assertContains(response, f"/shop/?category={self.parent.pk}")
+        self.assertNotContains(response, "swiper-button-next")
+        self.assertNotContains(response, "Outside product")
+        self.assertNotContains(response, "Citrus hidden")
+        Category.objects.filter(pk=self.parent.pk).update(is_active=False)
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_sale_uses_existing_price_and_stock_rules(self):
         sale = create_product(
@@ -227,13 +337,12 @@ class Home02DatabaseTests(TestCase):
             [self.parent.pk],
         )
         self.assertEqual(response.context["featured_products"], [product])
-        self.assertEqual(response.context["featured_categories"][0]["category"], self.parent)
         self.assertEqual(response.context["featured_products"][0].homepage_category, self.parent)
         self.assertContains(response, "Live fruit")
         self.assertNotContains(response, ">Home 01</a>")
         self.assertNotContains(response, ">Home 02</a>")
         self.assertContains(
-            response, '<a href="/" data-live-catalogue aria-current="page">Home</a>', count=3
+            response, '<a href="/" data-live-catalogue aria-current="page">Home</a>', count=2
         )
         filtered = self.client.get(reverse("home"), {"category": self.parent.pk})
         self.assertEqual(filtered.context["featured_products"], [product])

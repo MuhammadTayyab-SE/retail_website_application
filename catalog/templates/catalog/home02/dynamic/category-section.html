@@ -1,0 +1,14 @@
+<section class="homepage-category-section" aria-labelledby="homepage-category-{{ category.pk }}">
+  <div class="rt-section-title style1">
+    <div class="title-holder">
+      <div class="heading-wrap button-display">
+        <h2 id="homepage-category-{{ category.pk }}" class="entry-title">{{ category.name }}</h2>
+        <div class="more-button"><a href="{% url 'shop' %}?category={{ category.pk }}" data-live-shop aria-label="See more in {{ category.name }}">See More</a></div>
+      </div>
+      <div class="line-wrap"><span class="title-line"></span><span class="title-border"></span></div>
+    </div>
+  </div>
+  <div class="homepage-category-carousel rtsb-elementor-container products rtsb-pos-r rtsb-products-container rtsb-no-pagination show-cart-text" style="--rtsb-default-columns: 4; --rtsb-products-per-column: 3">
+    {% include 'catalog/home02/dynamic/product-carousel.html' with hide_navigation=True %}
+  </div>
+</section>
