@@ -30,9 +30,10 @@
     };
     $('[data-banner-lookup]').each(function () {
       $(this).select2({
-        width: 'resolve',
+        width: '100%',
+        theme: 'admin-autocomplete',
         allowClear: true,
-        placeholder: 'Search the catalog',
+        placeholder: this.dataset.bannerPlaceholder,
         ajax: {
           url: this.dataset.bannerLookup,
           delay: 250,

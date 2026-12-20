@@ -87,6 +87,7 @@ class BannerAdmin(admin.ModelAdmin):
         (
             "Shop targeting",
             {
+                "classes": ("banner-shop-targeting",),
                 "fields": (
                     "target_mode",
                     "category",
@@ -96,7 +97,7 @@ class BannerAdmin(admin.ModelAdmin):
                     "sale_only",
                     "min_price",
                     "max_price",
-                )
+                ),
             },
         ),
         (

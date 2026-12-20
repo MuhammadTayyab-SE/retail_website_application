@@ -37,3 +37,104 @@
   gap: .5rem;
   margin-top: .5rem;
 }
+.retail-admin.model-banner.change-form .banner-shop-targeting .form-row,
+.retail-admin.model-banner.change-form .aligned .form-row.field-placement_category {
+  min-width: 0;
+  padding: .875rem 1rem;
+}
+
+.retail-admin.model-banner.change-form :is(.banner-shop-targeting, .field-placement_category) .flex-container:not(.checkbox-row) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .375rem;
+}
+
+.retail-admin.model-banner.change-form :is(.banner-shop-targeting, .field-placement_category) .flex-container:not(.checkbox-row) > label {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.retail-admin.model-banner.change-form :is(
+  [data-banner-lookup] + .select2-container,
+  .banner-shop-targeting .flex-container > :is(select:not(.select2-hidden-accessible), input[type="number"])
+) {
+  width: 100%;
+  min-width: 0;
+  max-width: min(32rem, 100%);
+}
+
+.retail-admin.model-banner.change-form .select2-container--admin-autocomplete .select2-selection {
+  min-height: 44px;
+  border-color: var(--border);
+  border-radius: 6px;
+  background: var(--card-bg);
+}
+
+.retail-admin.model-banner.change-form .select2-container--admin-autocomplete :is(.select2-selection--single .select2-selection__rendered, .select2-selection__arrow) {
+  line-height: 42px;
+  height: 42px;
+}
+
+.retail-admin.model-banner.change-form .select2-container--admin-autocomplete .select2-selection--multiple .select2-selection__rendered {
+  align-items: center;
+  padding: 0 1.5rem 0 .625rem;
+}
+
+.retail-admin.model-banner.change-form .select2-container--admin-autocomplete .select2-search--inline {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.retail-admin.model-banner.change-form .select2-container--admin-autocomplete .select2-search--inline:only-child {
+  flex: 1 1 100%;
+}
+
+.retail-admin.model-banner.change-form .select2-container--admin-autocomplete .select2-search--inline .select2-search__field {
+  min-height: 40px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.retail-admin.model-banner.change-form .select2-container--admin-autocomplete .select2-selection__choice {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.retail-admin.model-banner.change-form .banner-shop-targeting .checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.retail-admin.model-banner.change-form .banner-shop-targeting .checkbox-row > label {
+  width: auto;
+  padding: 0;
+}
+
+.retail-admin.model-banner.change-form .select2-container--admin-autocomplete:is(.select2-container--focus, .select2-container--open) .select2-selection {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.retail-admin.model-banner.change-form .errors .select2-container--admin-autocomplete .select2-selection {
+  border-color: var(--error);
+}
+
+@media (min-width: 850px) {
+  .retail-admin.model-banner.change-form .banner-shop-targeting {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .banner-shop-targeting > :is(.fieldset-heading, .field-target_mode, .field-sale_only) {
+    grid-column: 1 / -1;
+  }
+}

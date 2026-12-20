@@ -1,6 +1,6 @@
 {% extends "admin/change_form.html" %}
 {% load static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/banner.css' %}">{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/banner.css' %}?v=2">{% endblock %}
 {% block form_top %}
   {{ banner_frames|json_script:"banner-placement-frames" }}
   <span data-original-banner-placement="{{ original.placement|default:'' }}" hidden></span>

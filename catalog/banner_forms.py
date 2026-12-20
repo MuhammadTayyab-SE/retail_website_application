@@ -14,6 +14,13 @@ BANNER_LOOKUP_PERMISSIONS = {
     "brand": ("brand",),
     "product": ("product",),
 }
+BANNER_LOOKUP_PLACEHOLDERS = {
+    "placement_category": "Search for a category",
+    "category": "Search categories",
+    "subcategory": "Search subcategories",
+    "brand": "Search brands",
+    "product": "Search products",
+}
 
 
 def can_lookup_banner_targets(user, field):
@@ -145,6 +152,7 @@ class BannerForm(forms.ModelForm):
                 field.widget.attrs["data-banner-lookup"] = reverse(
                     "admin:catalog_banner_lookup", args=[name]
                 )
+                field.widget.attrs["data-banner-placeholder"] = BANNER_LOOKUP_PLACEHOLDERS[name]
             else:
                 field.disabled = True
                 field.help_text = "Catalog view permission is required to change this selection."
