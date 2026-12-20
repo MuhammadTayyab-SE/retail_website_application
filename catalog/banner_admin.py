@@ -312,7 +312,10 @@ class BannerAdmin(admin.ModelAdmin):
     @admin.action(description="Archive selected banners", permissions=["change"])
     def archive(self, request, queryset):
         self._update(
-            request, queryset, archived_at=timezone.now(), is_active=False, is_default=False
+            request,
+            queryset.filter(archived_at__isnull=True),
+            archived_at=timezone.now(),
+            is_active=False,
         )
 
     @admin.action(description="Restore selected banners as inactive", permissions=["change"])

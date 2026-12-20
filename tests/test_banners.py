@@ -120,7 +120,9 @@ class BannerAdminTests(TestCase):
         banner = Banner.objects.get()
         self.assertEqual(banner.target_ids, {"category": [category.pk]})
         preview_url = reverse("admin:catalog_banner_preview", args=[banner.pk, "desktop"])
-        self.assertEqual(self.client.get(preview_url).headers["Content-Type"], "image/png")
+        preview = self.client.get(preview_url)
+        self.assertEqual(preview.headers["Content-Type"], "image/png")
+        self.assertTrue(b"".join(preview.streaming_content).startswith(b"\x89PNG"))
         self.assertEqual(
             self.client.get(reverse("admin:catalog_banner_changelist")).status_code, 200
         )
@@ -183,6 +185,19 @@ class BannerAdminTests(TestCase):
         )
         Banner.objects.filter(pk=banner.pk).update(is_active=False)
         self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_archive_and_restore_preserve_default_without_republishing(self):
+        banner = create_banner(is_default=True, is_active=True)
+        url = reverse("admin:catalog_banner_changelist")
+        for action in ("archive", "restore"):
+            response = self.client.post(
+                url, {"action": action, "index": 0, "_selected_action": [banner.pk]}
+            )
+            self.assertEqual(response.status_code, 302)
+            banner.refresh_from_db()
+            self.assertTrue(banner.is_default)
+            self.assertFalse(banner.is_active)
+            self.assertEqual(banner.archived_at is not None, action == "archive")
 
 
 class BannerResolutionTests(TestCase):
