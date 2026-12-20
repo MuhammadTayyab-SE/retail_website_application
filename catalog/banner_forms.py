@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 from django.db.models import Q
 from django.urls import reverse
 
@@ -86,6 +87,7 @@ class BannerForm(forms.ModelForm):
         exclude = ["target_ids", "archived_at"]
         widgets = {
             "placement_category": LookupSelect,
+            "target_mode": forms.RadioSelect,
             "desktop_image": BannerArtworkInput(attrs={"data-device": "desktop"}),
             "mobile_image": BannerArtworkInput(attrs={"data-device": "mobile"}),
             "desktop_crop": forms.HiddenInput,
@@ -111,7 +113,27 @@ class BannerForm(forms.ModelForm):
             name for name in BANNER_LOOKUP_PERMISSIONS if can_lookup_banner_targets(user, name)
         }
         self.fields["placement"].widget.attrs["data-banner-placement"] = ""
-        self.fields["target_mode"].widget.attrs["data-banner-target-mode"] = ""
+        self.fields["placement"].choices = [
+            ("", "Choose a placement"),
+            *((key, frame.label) for key, frame in PLACEMENTS.items()),
+        ]
+        self.fields["target_mode"].choices = [
+            (mode, mode.label) for mode in (Banner.Targeting.ALL, Banner.Targeting.FILTERED)
+        ]
+        self.fields["name"].label = "Banner name"
+        self.fields["name"].widget.attrs["placeholder"] = "e.g. Weekend sale"
+        self.fields["alt_text"].label = "Alternative text"
+        self.fields["alt_text"].widget.attrs["placeholder"] = "Describe the promotional image"
+        self.fields["publication"].label = "Publication mode"
+        self.fields["starts_at"].label = "Start date and time"
+        self.fields["ends_at"].label = "End date and time"
+        self.fields["sale_only"].label = "Discounted products only"
+        self.fields["min_price"].widget.attrs["placeholder"] = "No minimum"
+        self.fields["max_price"].widget.attrs["placeholder"] = "No maximum"
+        self.fields["is_active"].label = "Active"
+        self.fields["is_active"].help_text = "Allow this banner to appear when it is eligible."
+        self.fields["is_default"].label = "Use as default banner"
+        self.fields["is_default"].help_text = "Displayed when no promotion is eligible."
         self.previous_placement = self.instance.placement
         for device in ("desktop", "mobile"):
             image = self.fields[f"{device}_image"]
@@ -149,10 +171,15 @@ class BannerForm(forms.ModelForm):
         for name in BANNER_LOOKUP_PERMISSIONS:
             field = self.fields[name]
             if name in self.allowed_lookups:
-                field.widget.attrs["data-banner-lookup"] = reverse(
-                    "admin:catalog_banner_lookup", args=[name]
+                widget = field.widget
+                if isinstance(widget, RelatedFieldWidgetWrapper):
+                    widget = widget.widget
+                widget.attrs.update(
+                    {
+                        "data-banner-lookup": reverse("admin:catalog_banner_lookup", args=[name]),
+                        "data-banner-placeholder": BANNER_LOOKUP_PLACEHOLDERS[name],
+                    }
                 )
-                field.widget.attrs["data-banner-placeholder"] = BANNER_LOOKUP_PLACEHOLDERS[name]
             else:
                 field.disabled = True
                 field.help_text = "Catalog view permission is required to change this selection."

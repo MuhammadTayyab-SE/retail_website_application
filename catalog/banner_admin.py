@@ -146,7 +146,7 @@ class BannerAdmin(admin.ModelAdmin):
 
     def render_change_form(self, request, context, *args, **kwargs):
         context["banner_frames"] = {
-            key: {"desktop": frame.desktop, "mobile": frame.mobile}
+            key: {"desktop": frame.desktop, "mobile": frame.mobile, "carousel": frame.carousel}
             for key, frame in PLACEMENTS.items()
         }
         return super().render_change_form(request, context, *args, **kwargs)

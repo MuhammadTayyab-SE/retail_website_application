@@ -96,6 +96,12 @@ class BannerAdminTests(TestCase):
             add, {"placement": CATEGORY_RAIL, "placement_category": category.pk}
         )
         self.assertContains(prefilled, f'<option value="{category.pk}" selected>Pantry</option>')
+        category_lookup = reverse("admin:catalog_banner_lookup", args=["placement_category"])
+        self.assertContains(prefilled, f'data-banner-lookup="{category_lookup}"')
+        self.assertContains(prefilled, 'name="desktop_image"', count=1)
+        self.assertContains(prefilled, 'name="mobile_image"', count=1)
+        self.assertContains(prefilled, 'name="target_mode" value="filtered"')
+        self.assertContains(prefilled, 'name="_continue"')
         response = self.client.post(
             add,
             {

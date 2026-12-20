@@ -1,0 +1,13 @@
+<div class="banner-editor-field{% if wide %} banner-editor-wide{% endif %}{% if field.errors %} banner-editor-field-error{% endif %}" data-banner-field="{{ field.name }}">
+  {% if check %}
+    <label class="banner-editor-check" for="{{ field.id_for_label }}">
+      {{ field }}
+      <span>{{ field.label }}{% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}</span>
+    </label>
+  {% else %}
+    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="banner-required" aria-hidden="true">*</span>{% endif %}</label>
+    {{ field }}
+    {% if field.help_text %}<p class="banner-editor-muted" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+  {% endif %}
+  {{ field.errors }}
+</div>
