@@ -7,4 +7,10 @@
   <div class="retail-card-heading"><div><h2 id="account-settings-title">Account security</h2><p>Manage the password for your administrator account.</p></div></div>
   <div class="retail-settings-body">{% if user.has_usable_password %}<a class="retail-button" href="{% url 'admin:password_change' %}">Change password</a>{% else %}<p>Password changes are managed by your sign-in provider.</p>{% endif %}</div>
 </section>
+{% if can_view_banners %}
+<section class="retail-card retail-settings-card" aria-labelledby="banner-settings-title">
+  <div class="retail-card-heading"><div><h2 id="banner-settings-title">Storefront banners</h2><p>Manage the artwork and promotions customers see on the storefront.</p></div></div>
+  <div class="retail-settings-body"><a class="retail-button" href="{% url 'admin:catalog_banner_changelist' %}">Manage banners</a></div>
+</section>
+{% endif %}
 {% endblock %}

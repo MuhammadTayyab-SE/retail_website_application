@@ -58,16 +58,32 @@ class RetailAdminSite(AdminSite):
         context["is_inventory_workspace"] = (
             route.startswith("catalog_stock_") or route in stock_forms
         )
+        context["is_banner_workspace"] = route.startswith("catalog_banner_")
+        context["is_settings_workspace"] = context["is_banner_workspace"] or route in {
+            "settings",
+            "order-settings",
+            "password_change",
+            "password_change_done",
+        }
+        context["is_catalog_navigation"] = (
+            context["is_catalog_workspace"]
+            or route.startswith(("catalog_category_", "catalog_parent_", "catalog_brand_"))
+            or (route.startswith("catalog_product_") and not context["is_inventory_workspace"])
+        )
+        context["is_order_navigation"] = route == "orders" or (
+            route.startswith("order-") and route != "order-settings"
+        )
+        context["is_team_navigation"] = route.startswith(("auth_user_", "access_"))
         context["workspace_header"] = {
             "index": "Overview",
             "catalog_category_changelist": "Categories",
             "catalog_brand_changelist": "Brands",
             "catalog_brand_add": "Brands / Add brand",
             "catalog_brand_change": "Brands / Details",
-            "catalog_banner_changelist": "Banners",
-            "catalog_banner_add": "Banners / Add banner",
-            "catalog_banner_change": "Banners / Details",
-            "catalog_banner_placements": "Banners / Placements",
+            "catalog_banner_changelist": "Settings / Banners",
+            "catalog_banner_add": "Settings / Banners / Add banner",
+            "catalog_banner_change": "Settings / Banners / Details",
+            "catalog_banner_placements": "Settings / Banners / Placements",
             "catalog_parent_categories": "Parent Categories",
             "settings": "Settings",
             "orders": "All orders",

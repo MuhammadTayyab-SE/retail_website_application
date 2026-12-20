@@ -3,18 +3,17 @@
 
 {% block responsive %}
   {{ block.super }}
-  <link rel="stylesheet" href="{% static 'catalog/admin/banner-management.css' %}">
+  <link rel="stylesheet" href="{% static 'catalog/admin/banner-management.css' %}?v=2">
 {% endblock %}
 
 {% block content_title %}
   <div class="retail-page-heading banner-page-heading">
     <div>
       <h1>Banners</h1>
-      <p>Manage storefront artwork, targeting and publication.</p>
     </div>
     <div class="banner-heading-actions">
-      <a class="retail-button secondary" href="{% url 'admin:catalog_banner_placements' %}">Browse placements</a>
       {% if has_add_permission %}<a class="retail-button" href="{{ banner_add_url }}">Add banner</a>{% endif %}
+      <a class="retail-button secondary" href="{% url 'admin:catalog_banner_placements' %}">Browse placements</a>
     </div>
   </div>
 {% endblock %}
@@ -24,39 +23,53 @@
 
 {% block search %}
   <form method="get" action="{% url 'admin:catalog_banner_changelist' %}" class="banner-list-filters" aria-label="Banner search and filters">
-    {% if request.GET.o %}<input type="hidden" name="o" value="{{ request.GET.o }}">{% endif %}
     {% if banner_scope %}<input type="hidden" name="{{ banner_scope_parameter }}" value="{{ banner_scope.pk }}">{% endif %}
     <div class="banner-filter-main">
       <label for="banner-search">
         <span>Search banners</span>
         <input id="banner-search" name="q" type="search" placeholder="Banner or category name" value="{{ cl.query }}" maxlength="200">
       </label>
-      {% include "admin/catalog/banner/filter.html" with field=banner_placement_filter only %}
       <div class="banner-filter-actions">
-        <button class="retail-button" type="submit">Apply filters</button>
-        {% if banner_filtered %}<a href="{% url 'admin:catalog_banner_changelist' %}">Clear all</a>{% endif %}
+        <button class="retail-button" type="submit">Search</button>
       </div>
     </div>
-    <details class="banner-extra-filters"{% if banner_extra_filters_open %} open{% endif %}>
-      <summary>More filters</summary>
+    <details class="banner-extra-filters">
+      <summary>Filters and sorting</summary>
       <div class="banner-extra-fields">
+        {% include "admin/catalog/banner/filter.html" with field=banner_placement_filter only %}
         {% for field in banner_extra_filters %}{% include "admin/catalog/banner/filter.html" with field=field only %}{% endfor %}
+        <div class="banner-filter-field">
+          <label for="banner-sort">Sort by</label>
+          <select id="banner-sort" name="o">
+            <option value="">Default order</option>
+            {% for value,label in banner_sort_options %}<option value="{{ value }}"{% if request.GET.o == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="banner-filter-actions banner-apply-actions">
+        <button class="retail-button" type="submit">Apply filters</button>
       </div>
     </details>
-    {% if banner_scope %}
-      <p class="banner-scope">
-        Category placement <strong>{{ banner_scope }}</strong>
-        <a href="{{ banner_remove_scope_url }}">Remove category filter</a>
-      </p>
+    {% if banner_filtered %}
+      <div class="banner-selection" aria-label="Applied filters">
+        {% for label,url in banner_active_filters %}<a class="banner-filter-chip" href="{{ url }}" aria-label="Remove {{ label }} filter">{{ label }} <span aria-hidden="true">×</span></a>{% endfor %}
+        {% if banner_scope %}<a class="banner-filter-chip" href="{{ banner_remove_scope_url }}" aria-label="Remove category filter">{{ banner_scope }} <span aria-hidden="true">×</span></a>{% endif %}
+        <a class="banner-clear-filters" href="{% url 'admin:catalog_banner_changelist' %}">Clear all</a>
+      </div>
     {% endif %}
   </form>
 {% endblock %}
 
 {% block result_list %}
   {% if cl.result_count %}
-    {% if banner_filtered %}<p class="banner-result-count">{{ cl.result_count }} matching banner{{ cl.result_count|pluralize }}</p>{% endif %}
-    <p class="banner-mobile-table-note">Scroll the table for more columns.</p>
-    {{ block.super }}
+    <p class="banner-result-count">{{ cl.result_count }} {% if banner_filtered %}matching {% endif %}banner{{ cl.result_count|pluralize }}</p>
+    {% result_list cl %}
+    {% if action_form and cl.show_admin_actions %}
+      <details class="banner-bulk-actions">
+        <summary>Bulk actions</summary>
+        {% admin_actions %}
+      </details>
+    {% endif %}
   {% else %}
     <div class="banner-empty-state">
       {% if banner_filtered %}

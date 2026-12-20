@@ -6,6 +6,16 @@
   const workspace = document.querySelector('.retail-workspace');
   if (!menu || !sidebar || !backdrop || !workspace) return;
   const mobile = window.matchMedia('(max-width: 1024px)');
+  const closeButton = sidebar.querySelector('.retail-menu-close');
+  for (const group of sidebar.querySelectorAll('[data-nav-group]')) {
+    const key = `retail-admin-nav:${group.dataset.navGroup}`;
+    try {
+      if (!group.hasAttribute('data-nav-current')) group.open = sessionStorage.getItem(key) === 'open';
+      group.addEventListener('toggle', () => {
+        try { sessionStorage.setItem(key, group.open ? 'open' : 'closed'); } catch {}
+      });
+    } catch {}
+  }
   function setOpen(open, restoreFocus = false) {
     document.body.classList.toggle('retail-menu-open', open);
     menu.setAttribute('aria-expanded', String(open));
@@ -14,7 +24,7 @@
     if (open) {
       sidebar.setAttribute('role', 'dialog');
       sidebar.setAttribute('aria-modal', 'true');
-      sidebar.querySelector('a[href], summary, button:not([disabled])')?.focus();
+      closeButton?.focus();
     } else {
       sidebar.removeAttribute('role');
       sidebar.removeAttribute('aria-modal');
@@ -27,6 +37,7 @@
   }
   document.body.classList.add('retail-menu-ready');
   menu.addEventListener('click', () => setOpen(menu.getAttribute('aria-expanded') !== 'true'));
+  closeButton?.addEventListener('click', () => setOpen(false, true));
   backdrop.addEventListener('click', () => setOpen(false, true));
   document.addEventListener('keydown', event => {
     if (menu.getAttribute('aria-expanded') !== 'true') return;

@@ -68,6 +68,8 @@ class BannerAdmin(admin.ModelAdmin):
     )
     search_fields = ("name", "placement_category__name", "alt_text")
     actions = ("activate", "deactivate", "archive", "restore", "duplicate")
+    actions_on_top = False
+    actions_on_bottom = True
     fieldsets = (
         ("Placement", {"fields": ("name", "placement", "placement_category", "alt_text")}),
         (
@@ -203,12 +205,26 @@ class BannerAdmin(admin.ModelAdmin):
             response.context_data.update(
                 banner_placement_filter=filters[0],
                 banner_extra_filters=filters[1:],
-                banner_extra_filters_open=any(field["selected"] for field in filters[1:]),
                 banner_filtered=bool(change_list.query or change_list.has_active_filters),
                 banner_add_url=add_url,
                 banner_scope=category,
                 banner_scope_parameter=CATEGORY_SCOPE,
                 banner_remove_scope_url=change_list.get_query_string(remove=[CATEGORY_SCOPE]),
+                banner_active_filters=[
+                    (label, change_list.get_query_string(remove=[field["name"]]))
+                    for field in filters
+                    for value, label in field["choices"]
+                    if value == field["selected"]
+                ],
+                banner_sort_options=[
+                    (f"{prefix}{change_list.list_display.index(name)}", label)
+                    for name, prefix, label in (
+                        ("banner_identity", "", "Banner name A to Z"),
+                        ("banner_identity", "-", "Banner name Z to A"),
+                        ("placement_label", "", "Placement"),
+                        ("publication_details", "", "Publication mode"),
+                    )
+                ],
             )
         return response
 
