@@ -3,6 +3,7 @@ from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -10,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
+from access.models import Role, WorkerProfile
 from catalog.banner_forms import BannerForm
 from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
 from catalog.banners import resolve_banners
@@ -86,6 +88,39 @@ class BannerAdminTests(TestCase):
         self.addCleanup(self.settings_override.disable)
         self.admin = get_user_model().objects.create_superuser("banner-admin")
         self.client.force_login(self.admin)
+
+    def test_settings_overview_and_announcement_controls_respect_permissions(self):
+        overview = reverse("admin:settings")
+        listing = reverse("admin:catalog_homepagenews_changelist")
+        self.admin.set_password("settings-test-password")
+        self.admin.save(update_fields=["password"])
+        self.client.force_login(self.admin)
+        for route in ("password_change", "order-settings", "catalog_banner_changelist"):
+            self.assertContains(self.client.get(overview), reverse(f"admin:{route}"))
+        self.assertContains(self.client.get(overview), listing)
+
+        item = HomepageNews.objects.create(text="Delivery update")
+        HomepageNews.objects.create(text="Welcome offer", is_active=False)
+        status = reverse("admin:catalog_homepagenews_status", args=[item.pk])
+        self.assertEqual(self.client.get(status).status_code, 405)
+        self.assertEqual(self.client.post(status, {"active": "invalid"}).status_code, 400)
+        self.assertRedirects(self.client.post(status, {"active": "0"}), listing)
+        self.assertNotContains(self.client.get(reverse("home")), "Delivery update")
+        filtered = self.client.get(listing, {"q": "Delivery", "is_active__exact": "0"})
+        self.assertContains(filtered, "Delivery update")
+        self.assertNotContains(filtered, "Welcome offer")
+        self.assertContains(filtered, "Clear filters")
+
+        reader = get_user_model().objects.create_user("announcement-reader", is_staff=True)
+        role = Role.objects.create(name="Announcement reader")
+        role.permissions.add(Permission.objects.get(codename="view_homepagenews"))
+        WorkerProfile.objects.create(user=reader, role=role)
+        self.client.force_login(reader)
+        self.assertContains(self.client.get(overview), listing)
+        self.assertNotContains(self.client.get(listing), 'role="switch"')
+        self.assertEqual(self.client.post(status, {"active": "1"}).status_code, 403)
+        visibility = reverse("admin:catalog_homepagenews_visibility")
+        self.assertEqual(self.client.post(visibility, {"enabled": "0"}).status_code, 403)
 
     def test_admin_can_manage_homepage_news_and_pause_the_section(self):
         listing = reverse("admin:catalog_homepagenews_changelist")

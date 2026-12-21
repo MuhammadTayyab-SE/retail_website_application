@@ -3,7 +3,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q
-from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.http import Http404, HttpResponseBadRequest, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.decorators import method_decorator
 from django.utils.html import format_html, format_html_join
@@ -29,6 +29,7 @@ class HomepageNewsAdmin(admin.ModelAdmin):
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == "text":
+            kwargs["label"] = "Announcement text"
             kwargs["widget"] = forms.Textarea(
                 attrs={"rows": 4, "placeholder": "Write an announcement for your customers"}
             )
@@ -40,6 +41,11 @@ class HomepageNewsAdmin(admin.ModelAdmin):
                 "visibility/",
                 self.admin_site.admin_view(self.set_visibility),
                 name="catalog_homepagenews_visibility",
+            ),
+            path(
+                "<int:object_id>/status/",
+                self.admin_site.admin_view(self.set_status),
+                name="catalog_homepagenews_status",
             ),
         ] + super().get_urls()
 
@@ -67,7 +73,33 @@ class HomepageNewsAdmin(admin.ModelAdmin):
             "Announcements enabled." if state == "1" else "Announcements paused.",
             messages.SUCCESS,
         )
-        return HttpResponseRedirect(reverse("admin:catalog_homepagenews_changelist"))
+        return HttpResponseRedirect(self.get_list_url(request))
+
+    @method_decorator(require_POST)
+    def set_status(self, request, object_id):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        item = self.get_object(request, str(object_id))
+        if item is None:
+            raise Http404
+        if not self.has_change_permission(request, item):
+            raise PermissionDenied
+        state = request.POST.get("active")
+        if state not in {"0", "1"}:
+            return HttpResponseBadRequest("Choose whether this announcement is active.")
+        item.is_active = state == "1"
+        with transaction.atomic():
+            item.save(update_fields=["is_active"])
+            self.log_change(request, item, "Activated." if item.is_active else "Deactivated.")
+        self.message_user(
+            request, "Announcement activated." if item.is_active else "Announcement deactivated."
+        )
+        return HttpResponseRedirect(self.get_list_url(request))
+
+    def get_list_url(self, request):
+        url = reverse("admin:catalog_homepagenews_changelist")
+        query = request.GET.urlencode()
+        return f"{url}?{query}" if query else url
 
 
 @admin.register(Category, site=site)
