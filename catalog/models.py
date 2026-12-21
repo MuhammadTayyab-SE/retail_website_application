@@ -14,6 +14,7 @@ from access.models import AttributedModel
 from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
 from catalog.shop_targeting import MAX_TARGET_IDS, TARGET_ID_FIELDS
 from catalog.skus import generated_sku, sku_write, validate_sku
+from catalog.weights import MAX_WEIGHT_GRAMS, WeightUnit, validate_purchase_weight
 
 
 def category_photo_path(instance, filename):
@@ -513,6 +514,10 @@ class ProductQuerySet(models.QuerySet):
 
 
 class Product(AttributedModel):
+    class InventoryType(models.TextChoices):
+        EACH = "each", "Each"
+        WEIGHT = "weight", "Weight"
+
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
@@ -521,6 +526,10 @@ class Product(AttributedModel):
     )
     is_active = models.BooleanField(default=True)
     is_featured = models.BooleanField("Featured product", default=False)
+    # Existing products retain their SKU unit until the legacy catalog is reconciled.
+    inventory_type = models.CharField(
+        max_length=6, choices=InventoryType.choices, null=True, blank=True
+    )
     objects = ProductQuerySet.as_manager()
 
     class Meta:
@@ -528,6 +537,15 @@ class Product(AttributedModel):
         permissions = [("override_sku", "Can override or correct a SKU before its first order")]
         constraints = [
             models.CheckConstraint(condition=~models.Q(name=""), name="product_name_not_empty"),
+            models.CheckConstraint(
+                condition=models.Q(inventory_type__in=["each", "weight"])
+                | models.Q(inventory_type__isnull=True),
+                name="product_inventory_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(inventory_type="weight") | models.Q(is_active=False),
+                name="product_weight_staged",
+            ),
         ]
 
     def __str__(self):
@@ -562,6 +580,18 @@ class Product(AttributedModel):
     def clean(self):
         super().clean()
         self.name = self.name.strip()
+        if self.inventory_type == self.InventoryType.WEIGHT and self.is_active:
+            raise ValidationError(
+                {"is_active": "Weight checkout must be enabled before publication."}
+            )
+        if not self._state.adding:
+            previous_type = (
+                Product.objects.filter(pk=self.pk).values_list("inventory_type", flat=True).first()
+            )
+            if previous_type != self.inventory_type:
+                raise ValidationError(
+                    {"inventory_type": "Existing products cannot change inventory type."}
+                )
         if self.brand_id:
             previous_brand = (
                 Product.objects.filter(pk=self.pk).values_list("brand_id", flat=True).first()
@@ -602,10 +632,13 @@ class Product(AttributedModel):
             self.full_clean()
             result = super().save(*args, **kwargs)
             if creating:
+                initial = dict(getattr(self, "_default_variant_initial", {}))
+                if self.inventory_type == self.InventoryType.WEIGHT:
+                    initial.setdefault("inventory_unit", ProductVariant.Unit.KG)
                 variant = ProductVariant(
                     product=self,
                     is_default=True,
-                    **getattr(self, "_default_variant_initial", {}),
+                    **initial,
                 )
                 variant._creating_product = True
                 variant.save(force_insert=True)
@@ -735,6 +768,23 @@ class ProductVariant(AttributedModel):
 
     def clean(self):
         super().clean()
+        product_type = (
+            Product.objects.filter(pk=self.product_id)
+            .values_list("inventory_type", flat=True)
+            .first()
+            if self.product_id
+            else None
+        )
+        if product_type == Product.InventoryType.EACH and self.inventory_unit != self.Unit.EACH:
+            raise ValidationError({"inventory_unit": "Each products require Each SKUs."})
+        if product_type == Product.InventoryType.WEIGHT and (
+            not self.is_default
+            or self.inventory_unit != self.Unit.KG
+            or ProductVariant.objects.filter(product_id=self.product_id)
+            .exclude(pk=self.pk)
+            .exists()
+        ):
+            raise ValidationError("A weight product must have one default weight SKU.")
         if self.is_on_sale and (
             self.sale_price is None
             or (
@@ -813,9 +863,14 @@ class ProductVariant(AttributedModel):
             if self.is_default and (
                 kwargs.get("update_fields") is None or "is_default" in kwargs["update_fields"]
             ):
-                ProductVariant.objects.filter(product_id=self.product_id, is_default=True).exclude(
-                    pk=self.pk
-                ).update(is_default=False)
+                previous_defaults = ProductVariant.objects.filter(
+                    product_id=self.product_id, is_default=True
+                ).exclude(pk=self.pk)
+                if previous_defaults.filter(
+                    product__inventory_type=Product.InventoryType.WEIGHT
+                ).exists():
+                    raise ValidationError("A weight product must have one default weight SKU.")
+                previous_defaults.update(is_default=False)
             try:
                 self.full_clean()
                 return super().save(*args, **kwargs)
@@ -828,6 +883,68 @@ class ProductVariant(AttributedModel):
             if type(self).objects.filter(pk=self.pk, is_default=True).exists():
                 raise ValidationError("Choose another default before deleting this variant.")
             return super().delete(*args, **kwargs)
+
+
+class WeightPurchaseRule(models.Model):
+    variant = models.OneToOneField(
+        ProductVariant, on_delete=models.CASCADE, related_name="weight_purchase_rule"
+    )
+    pricing_unit = models.CharField(max_length=2, choices=WeightUnit.choices)
+    minimum_grams = models.PositiveBigIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_WEIGHT_GRAMS)]
+    )
+    increment_grams = models.PositiveBigIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_WEIGHT_GRAMS)]
+    )
+    preset_grams = models.JSONField(default=list, blank=True)
+    allow_custom_weight = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    pricing_unit__in=WeightUnit.values,
+                    minimum_grams__range=(1, MAX_WEIGHT_GRAMS),
+                    increment_grams__range=(1, MAX_WEIGHT_GRAMS),
+                ),
+                name="weight_purchase_rule_bounds",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if (
+            self.variant_id
+            and not ProductVariant.objects.filter(
+                pk=self.variant_id, product__inventory_type=Product.InventoryType.WEIGHT
+            ).exists()
+        ):
+            raise ValidationError({"variant": "Select the default SKU of a weight product."})
+        if not isinstance(self.preset_grams, list):
+            raise ValidationError({"preset_grams": "Enter a list of preset weights in grams."})
+        if not self.preset_grams and not self.allow_custom_weight:
+            raise ValidationError({"preset_grams": "Add a preset or allow custom weights."})
+        if not all(
+            type(value) is int and 0 < value <= MAX_WEIGHT_GRAMS
+            for value in (self.minimum_grams, self.increment_grams)
+        ):
+            return
+        seen = set()
+        for grams in self.preset_grams:
+            try:
+                validate_purchase_weight(
+                    grams, minimum=self.minimum_grams, increment=self.increment_grams
+                )
+            except ValidationError as exc:
+                raise ValidationError({"preset_grams": exc}) from exc
+            if grams in seen:
+                raise ValidationError({"preset_grams": "Preset weights must be unique."})
+            seen.add(grams)
+        self.preset_grams = sorted(seen)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
 
 def stock_unit_constraint(*fields):

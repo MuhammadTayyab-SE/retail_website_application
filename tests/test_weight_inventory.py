@@ -1,0 +1,131 @@
+import json
+from decimal import Decimal, localcontext
+from io import StringIO
+
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.db import IntegrityError, transaction
+from django.test import SimpleTestCase, TestCase
+
+from catalog.models import Category, Product, ProductVariant, WeightPurchaseRule
+from catalog.weights import WeightUnit, validate_purchase_weight, weight_in_grams
+from tests.catalog_fixtures import create_product
+
+
+class ExactWeightTests(SimpleTestCase):
+    def test_converts_to_grams_without_using_decimal_context_precision(self):
+        with localcontext(prec=3):
+            for value, unit, expected in (
+                ("1", WeightUnit.KG, 1000),
+                ("0.25", WeightUnit.KG, 250),
+                (Decimal("1.75"), WeightUnit.KG, 1750),
+                ("50.5", WeightUnit.KG, 50500),
+                (1000, WeightUnit.G, 1000),
+            ):
+                with self.subTest(value=value, unit=unit):
+                    self.assertEqual(weight_in_grams(value, unit), expected)
+
+    def test_rejects_fractional_negative_non_numeric_and_overflow(self):
+        for value, unit in (
+            ("1.01", "g"),
+            ("0.0001", "kg"),
+            ("-1", "g"),
+            ("NaN", "kg"),
+            (True, "g"),
+            (1.5, "kg"),
+            ("1e100", "g"),
+            ("1", "lb"),
+        ):
+            with self.subTest(value=value, unit=unit), self.assertRaises(ValidationError):
+                weight_in_grams(value, unit)
+
+    def test_increment_is_relative_to_minimum(self):
+        validate_purchase_weight(450, minimum=200, increment=250)
+        for grams in (0, 100, 500):
+            with self.subTest(grams=grams), self.assertRaises(ValidationError):
+                validate_purchase_weight(grams, minimum=200, increment=250)
+
+
+class WeightFoundationTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name="Pantry")
+        self.product = Product.objects.create(
+            name="Loose rice",
+            category=self.category,
+            inventory_type=Product.InventoryType.WEIGHT,
+            is_active=False,
+        )
+        self.variant = self.product.default_variant
+
+    def test_weight_draft_has_one_default_sku_and_cannot_publish_or_add_variants(self):
+        self.assertTrue(self.variant.sku)
+        self.assertEqual(self.variant.inventory_unit, ProductVariant.Unit.KG)
+        self.assertEqual(self.product.variants.count(), 1)
+        self.assertFalse(Product.objects.visible().filter(pk=self.product.pk).exists())
+        with self.assertRaises(ValidationError):
+            ProductVariant.objects.create(product=self.product, is_default=True)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            ProductVariant.objects.bulk_create([ProductVariant(product=self.product)])
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Product.objects.filter(pk=self.product.pk).update(is_active=True)
+        self.assertEqual(self.product.variants.count(), 1)
+
+    def test_presets_are_sorted_and_revalidated_after_increment_changes(self):
+        rule = WeightPurchaseRule.objects.create(
+            variant=self.variant,
+            pricing_unit=WeightUnit.G,
+            minimum_grams=250,
+            increment_grams=250,
+            preset_grams=[1000, 250, 500],
+        )
+        rule.refresh_from_db()
+        self.assertEqual(rule.preset_grams, [250, 500, 1000])
+        self.assertEqual(rule.pricing_unit, WeightUnit.G)
+        rule.increment_grams = 500
+        with self.assertRaises(ValidationError):
+            rule.save()
+        rule.refresh_from_db()
+        self.assertEqual(rule.increment_grams, 250)
+        for presets in ([250, 250], [300], [0], [True], [["250"]], []):
+            rule.preset_grams = presets
+            with self.subTest(presets=presets), self.assertRaises(ValidationError):
+                rule.save()
+        rule.allow_custom_weight = True
+        rule.preset_grams = []
+        rule.save()
+        for field in ("minimum_grams", "increment_grams"):
+            setattr(rule, field, 0)
+            with self.subTest(field=field), self.assertRaises(ValidationError):
+                rule.save()
+            rule.refresh_from_db()
+
+    def test_legacy_kg_and_each_stay_sellable_without_weight_configuration(self):
+        legacy = create_product(name="Legacy flour", category=self.category, unit="kg", stock="2.5")
+        each = create_product(
+            name="Packaged flour",
+            category=self.category,
+            stock=3,
+            inventory_type=Product.InventoryType.EACH,
+        )
+        ProductVariant.objects.create(product=legacy, inventory_unit="kg")
+        self.assertIsNone(legacy.inventory_type)
+        self.assertEqual(Product.objects.visible().count(), 2)
+        self.assertEqual(each.default_variant.available_stock, 3)
+        with self.assertRaises(ValidationError):
+            ProductVariant.objects.create(product=each, inventory_unit=ProductVariant.Unit.KG)
+        self.assertEqual(legacy.default_variant.available_stock, Decimal("2.5"))
+        with self.assertRaises(ValidationError):
+            WeightPurchaseRule.objects.create(
+                variant=legacy.default_variant,
+                pricing_unit=WeightUnit.KG,
+                minimum_grams=250,
+                increment_grams=250,
+                allow_custom_weight=True,
+            )
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Product.objects.filter(pk=legacy.pk).update(inventory_type=Product.InventoryType.WEIGHT)
+        out = StringIO()
+        call_command("check_weight_inventory", stdout=out)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["multiple_sku_product_ids"], [legacy.pk])
+        self.assertEqual(report["kg_balances"], 1)
