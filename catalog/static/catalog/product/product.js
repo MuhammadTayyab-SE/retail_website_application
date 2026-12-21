@@ -116,6 +116,12 @@
       : !valid ? 'Enter a valid quantity'
         : lines.includes(null) || !Number.isSafeInteger(total) ? 'Total available at checkout'
           : `Subtotal ${money(total / 100)}`;
+    const weight = document.querySelector('#product-selection-weight');
+    const weightTicks = valid ? items.reduce((sum, item) => (
+      item.option.unit === 'kg' ? sum + quantities.ticks(item.input.value, 'kg') : sum
+    ), 0) : 0;
+    weight.hidden = weightTicks === 0;
+    weight.textContent = weightTicks ? `Total weight ${quantities.weightLabel(weightTicks)}` : '';
     document.querySelector('#product-add').disabled = !valid;
   }
   document.querySelectorAll('[data-variant]').forEach(button => {

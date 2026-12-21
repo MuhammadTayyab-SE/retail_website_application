@@ -1,4 +1,4 @@
-<header class="label-manifest-header"><div><strong>retail.</strong><small>PACKING SLIP &amp; DISPATCH MANIFEST</small></div><div><strong>{{ label.order.number }}</strong><small>{{ label.receipt.date }}</small></div></header>
+<header class="label-manifest-header"><div><strong>Shera Store</strong><small>PACKING SLIP &amp; DISPATCH MANIFEST</small></div><div><strong>{{ label.order.number }}</strong><small>{{ label.receipt.date }}</small></div></header>
 <div class="label-manifest-grid"><div>{% include "retail_admin/labels/ship_to.html" %}</div><div class="label-shipment-meta"><strong>SHIPMENT METADATA</strong><p>{{ label.courier }} / {{ label.service }}</p><p>Tracking: {{ label.tracking }}</p><p>{{ label.specs }}</p><p>Dimensions: {{ label.settings.dimensions|default:"Not set" }}</p><p>Payment: {{ label.order.payment_status }}</p></div></div>
 {% include "retail_admin/labels/contents.html" %}
 <div class="label-packer">PACKER CHECK: [ ] Items verified &nbsp; [ ] Security seal applied <strong>{{ label.receipt.quantity_summary }}</strong></div>

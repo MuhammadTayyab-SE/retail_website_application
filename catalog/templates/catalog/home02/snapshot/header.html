@@ -9,8 +9,8 @@
         <div class="container">
           <div class="menu-full-wrap">
             <div class="site-branding">
-              <a class="dark-logo" aria-label="Store home" href="{% url 'home' %}" data-live-catalogue><img width="126" height="50" src="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/09/light_logo.svg' %}" alt=""></a>
-              <a class="light-logo" aria-label="Store home" href="{% url 'home' %}" data-live-catalogue><img width="126" height="50" src="{% static 'catalog/home02/reference/www.radiustheme.com/demo/wordpress/themes/zilly/wp-content/uploads/2024/09/dark_logo.svg' %}" alt=""></a>
+              <a class="dark-logo" aria-label="Shera Store home" href="{% url 'home' %}" data-live-catalogue><img class="shera-store-logo" width="126" height="66" src="{% static 'catalog/shera-store-logo.png' %}" alt="Shera Store" style="width:126px;height:66px;object-fit:contain;background:#1b8057;border-radius:6px;"></a>
+              <a class="light-logo" aria-label="Shera Store home" href="{% url 'home' %}" data-live-catalogue><img class="shera-store-logo" width="126" height="66" src="{% static 'catalog/shera-store-logo.png' %}" alt="Shera Store" style="width:126px;height:66px;object-fit:contain;background:#1b8057;border-radius:6px;"></a>
             </div>
             {% include 'catalog/home02/snapshot/header-category-search.html' with dropdown_id='dropdownMenuButton1' %}
             <div class="header-icon-area header-top-icon">{% include 'catalog/home02/snapshot/header-actions.html' %}</div>

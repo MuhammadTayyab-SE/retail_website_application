@@ -67,7 +67,10 @@ class VariantMigrationTests(TransactionTestCase):
                 "SELECT tgname FROM pg_trigger "
                 "WHERE tgrelid='catalog_product'::regclass AND NOT tgisinternal"
             )
-            self.assertEqual([row[0] for row in cursor.fetchall()], ["catalog_product_default"])
+            self.assertCountEqual(
+                [row[0] for row in cursor.fetchall()],
+                ["catalog_product_default", "catalog_product_weight_type"],
+            )
 
 
 class HistoricalCatalogMigrationTests(TransactionTestCase):

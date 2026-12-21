@@ -1027,16 +1027,15 @@ class ProductTests(TestCase):
         for user in [self.owner, self.worker]:
             self.client.force_login(user)
             response = self.client.get(reverse("admin:index"))
-            self.assertContains(response, "Latest products")
-            self.assertEqual(response.context["product_summary"]["total"], 1)
-            self.assertEqual(response.context["product_summary"]["on_sale"], 1)
+            if user.is_superuser:
+                self.assertContains(response, "Inventory health")
+                self.assertEqual(response.context["dashboard"]["inventory"]["total"], 1)
+                self.assertEqual(response.context["dashboard"]["inventory"]["on_sale"], 1)
+            else:
+                self.assertContains(response, "Latest products")
+                self.assertEqual(response.context["product_summary"]["total"], 1)
+                self.assertEqual(response.context["product_summary"]["on_sale"], 1)
             self.assertContains(response, "Items on sale")
-            product_metrics = (
-                response.content.decode()
-                .split('aria-label="Product summary"', 1)[1]
-                .split("</section>", 1)[0]
-            )
-            self.assertEqual(product_metrics.count('class="retail-kpi-icon"'), 4)
             self.assertNotContains(response, "/admin/catalog/productvariant/")
             self.assertEqual(self.client.get("/admin/catalog/productvariant/").status_code, 404)
         self.role.permissions.clear()

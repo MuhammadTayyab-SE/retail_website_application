@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
-from catalog.inventory import VARIANTS_WITH_STOCK, quantity_text
+from catalog.inventory import KG_QUANTITY_STEP, VARIANTS_WITH_STOCK, quantity_text
 from catalog.models import Product, ProductPhoto, ProductVariant
 from catalog.views import storefront_categories
 
@@ -32,6 +32,7 @@ def product_detail(request, pk):
     options = []
     for variant in variants:
         variant.product = product
+        stock = variant.available_stock
         options.append(
             {
                 "id": str(variant.pk),
@@ -42,9 +43,10 @@ def product_detail(request, pk):
                 "regular_price": str(variant.regular_price),
                 "is_on_sale": variant.is_on_sale,
                 "discount": str(variant.discount_percentage) if variant.is_on_sale else "",
-                "stock": quantity_text(variant.available_stock),
-                "in_stock": variant.available_stock > 0,
-                "step": "0.1" if variant.inventory_unit == "kg" else "1",
+                "stock": quantity_text(stock),
+                "in_stock": stock > 0,
+                "step": str(KG_QUANTITY_STEP) if variant.inventory_unit == "kg" else "1",
+                "initial_quantity": quantity_text(min(1, stock)) if stock > 0 else "1",
                 "description": variant.description or product.description,
             }
         )

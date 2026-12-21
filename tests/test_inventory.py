@@ -17,10 +17,11 @@ from tests.catalog_fixtures import create_product
 class StockQuantityTests(SimpleTestCase):
     def test_quantity_accepts_exact_unit_increments(self):
         self.assertEqual(stock_quantity("1.30", "kg"), Decimal("1.3"))
+        self.assertEqual(stock_quantity("0.05", "kg"), Decimal("0.05"))
         self.assertEqual(stock_quantity("-2", "each"), Decimal("-2"))
         self.assertEqual(stock_quantity("0", "kg"), Decimal("0.0"))
         for amount, unit in [
-            ("0.05", "kg"),
+            ("0.005", "kg"),
             ("2.1", "each"),
             ("NaN", "each"),
             ("Infinity", "kg"),
@@ -100,7 +101,7 @@ class StockMovementTests(TestCase):
             self.move(
                 StockMovement.Kind.ADJUSTMENT, "1", "no-reason", actor=self.adjuster, reason=" "
             )
-        for amount in ["0", "0.1", "-0.05", "-1.3"]:
+        for amount in ["0", "0.1", "-0.005", "-1.3"]:
             with self.subTest(amount=amount), self.assertRaises(ValidationError):
                 self.move(StockMovement.Kind.ORDER, amount, "bad-order")
         self.assertEqual(StockMovement.objects.count(), 1)
@@ -153,13 +154,20 @@ class StockMovementTests(TestCase):
                 with connection.cursor() as cursor:
                     cursor.execute(sql, [key])
         balances = InventoryBalance.objects.filter(variant=self.variant)
-        for values in [{"on_hand": -1}, {"reserved": 2}, {"low_stock_threshold": Decimal("0.05")}]:
+        for values in [{"on_hand": -1}, {"reserved": 2}]:
             with (
                 self.subTest(values=values),
                 self.assertRaises(IntegrityError),
                 transaction.atomic(),
             ):
                 balances.update(**values)
+        balances.update(low_stock_threshold=Decimal("0.05"))
+        self.assertEqual(balances.get().low_stock_threshold, Decimal("0.05"))
+        each = create_product(name="Packaged apples", category=self.product.category, stock=1)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            InventoryBalance.objects.filter(variant=each.default_variant).update(
+                low_stock_threshold=Decimal("0.05")
+            )
         self.variant.inventory_unit = ProductVariant.Unit.EACH
         with self.assertRaisesMessage(ValidationError, "unit cannot change"):
             self.variant.save()

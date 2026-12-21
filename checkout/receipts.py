@@ -64,7 +64,7 @@ def receipt_details(order):
 
 def receipt_font():
     """Share the embedded font with delivery labels."""
-    font_name = "ZillyReceipt"
+    font_name = "SheraStoreReceipt"
     if font_name not in pdfmetrics.getRegisteredFontNames():
         font_dir = (
             Path(__file__).resolve().parents[1]
@@ -107,7 +107,7 @@ def receipt_pdf(order):
         topMargin=38,
         bottomMargin=44,
         title=f"Order receipt {order.number}",
-        author="Zilly",
+        author="Shera Store",
     )
 
     def paragraph(text, style=body):
@@ -120,7 +120,7 @@ def receipt_pdf(order):
     banner = Table(
         [
             [
-                [paragraph("Zilly", heading), paragraph("ORDER RECEIPT", white)],
+                [paragraph("Shera Store", heading), paragraph("ORDER RECEIPT", white)],
                 [paragraph(order.number, white), paragraph(data["date"], white)],
             ]
         ],
@@ -282,7 +282,7 @@ def receipt_pdf(order):
         canvas.line(40, 32, A4[0] - 40, 32)
         canvas.setFont(font_name, 7)
         canvas.setFillColor(colors.HexColor("#68766d"))
-        canvas.drawString(40, 20, f"Zilly | Order receipt {order.number}")
+        canvas.drawString(40, 20, f"Shera Store | Order receipt {order.number}")
         canvas.drawRightString(A4[0] - 40, 20, f"Page {doc.page}")
         canvas.restoreState()
 

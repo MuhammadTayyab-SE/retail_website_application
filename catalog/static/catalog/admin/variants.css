@@ -13,10 +13,281 @@
 .variant-field-wide,.variant-fields > .errorlist { grid-column:1/-1; }
 .variant-field label { display:block; margin-bottom:8px; font-size:12px; font-weight:650; }
 .variant-field input:not([type=checkbox]),.variant-field select,.variant-field textarea { width:100%; min-width:0; min-height:44px; padding:11px 13px; border:1px solid var(--border); border-radius:9px; background:var(--card-bg); color:var(--text); }
-.variant-field input[type=checkbox] { accent-color:var(--accent); }
+.retail-admin.retail-product-form :is(.checkbox-row, .variant-field, .variant-inventory-setting) > input[type="checkbox"],
+.retail-admin.retail-product-form [data-product-editor] input.product-boolean-switch {
+  appearance: none;
+  box-sizing: border-box;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #a9b7c2;
+  border-radius: 999px;
+  background: #a9b7c2 radial-gradient(circle closest-side, white 94%, transparent) 3px center / 16px 16px no-repeat;
+  box-shadow: inset 0 0 0 1px rgb(23 38 56 / 4%);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color .18s ease, background-position .18s ease, border-color .18s ease;
+}
+
+.retail-admin.retail-product-form :is(.checkbox-row, .variant-field, .variant-inventory-setting) > input[type="checkbox"]:checked,
+.retail-admin.retail-product-form [data-product-editor] input.product-boolean-switch:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-position: right 3px center;
+}
+
+.retail-admin.retail-product-form :is(.checkbox-row, .variant-field, .variant-inventory-setting) > input[type="checkbox"]:focus-visible,
+.retail-admin.retail-product-form [data-product-editor] input.product-boolean-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.retail-admin.retail-product-form :is(.checkbox-row, .variant-field, .variant-inventory-setting) > input[type="checkbox"]:disabled,
+.retail-admin.retail-product-form [data-product-editor] input.product-boolean-switch:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.variant-inventory-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 58px;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+
+@media (forced-colors: active) {
+  .retail-admin.retail-product-form :is(.checkbox-row, .variant-field, .variant-inventory-setting) > input[type="checkbox"],
+  .retail-admin.retail-product-form [data-product-editor] input.product-boolean-switch {
+    appearance: auto;
+    background: none;
+  }
+}
 .variant-field .help { color:var(--muted); font-size:11px; line-height:1.6; margin:8px 0 0; }
 .variant-field-error input,.variant-field-error select,.variant-field-error textarea { border-color:var(--error); }
 @media(max-width:760px) { .variant-fields { grid-template-columns:1fr; padding:18px; } .variant-summary { flex-wrap:wrap; gap:12px; } .variant-list { padding:0 18px; } }
+
+/* Product Availability panel: scoped to the product editor only. */
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-panel {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: none;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-heading {
+  padding: clamp(18px, 2.2vw, 24px);
+  border-bottom: 1px solid var(--border);
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-heading h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-section {
+  padding: 18px clamp(18px, 2.2vw, 24px);
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-section + .product-availability-section {
+  border-top: 1px solid var(--border);
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-section h3 {
+  margin: 0 0 4px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-toggle,
+.retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 64px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-toggle:last-child,
+.retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-toggle:last-child {
+  border-bottom: 0;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-copy {
+  min-width: 0;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-copy strong {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-copy span {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-control {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 16px;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-fields-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-fields .variant-field {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px clamp(18px, 2.2vw, 24px) 20px;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-toggle {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 58px;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-number {
+  min-width: 0;
+  padding: 0;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-number label {
+  width: auto;
+  float: none;
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-number input {
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px clamp(18px, 2.2vw, 24px);
+  border-top: 1px solid var(--border);
+  background: var(--page-bg);
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-summary > div {
+  display: grid;
+  gap: 2px;
+  margin-right: auto;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-summary span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-summary strong {
+  font-size: 13px;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-check {
+  margin: 0;
+  padding: 14px clamp(18px, 2.2vw, 24px);
+  border-top: 1px solid var(--border);
+  background: #f4faf7;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-check strong {
+  color: #245b48;
+}
+
+.retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-check span {
+  margin-left: 4px;
+}
+
+@media (max-width: 600px) {
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-heading,
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-section,
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-fields,
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-summary,
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-check {
+    padding-inline: 14px;
+  }
+
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-fields,
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-toggle,
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .variant-stock-toggle {
+    min-height: 70px;
+  }
+
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-summary {
+    flex-wrap: wrap;
+  }
+
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-summary > div {
+    width: 100%;
+  }
+
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-summary .retail-button {
+    flex: 1 1 140px;
+  }
+
+  .retail-admin.retail-product-form [data-editor-panel="availability"] .product-availability-check span {
+    display: block;
+    margin: 3px 0 0;
+  }
+}
+
 .product-editor-tabs {
   display: flex;
   gap: 6px;
@@ -51,3 +322,260 @@
 [data-product-editor] .product-photo-selector { margin-bottom: 16px; }
 [data-product-editor] .product-photo-selector label { display: block; margin-bottom: 6px; }
 [data-product-editor] .product-photo-selector select { width: min(100%, 340px); }
+
+.variant-panel-heading {
+  margin-bottom: 20px;
+}
+
+.variant-panel-heading h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
+
+.variant-panel-heading p,
+.variant-hint,
+.variant-count {
+  color: var(--muted);
+}
+
+.variant-panel-heading p,
+.variant-hint {
+  margin: 0;
+  font-size: 13px;
+}
+
+.variant-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.variant-hint {
+  margin-top: 4px;
+}
+
+.variant-toolbar .retail-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.variant-editor-list {
+  display: grid;
+  gap: 10px;
+}
+
+.variant-editor-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card-bg);
+}
+
+.variant-identity-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.variant-identity-row:has(.variant-remove-control) {
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto;
+}
+
+.variant-identity-row .variant-field {
+  grid-column: auto;
+}
+
+.variant-remove-control {
+  padding-top: 24px;
+}
+
+.retail-admin button.variant-remove {
+  min-width: 38px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--page-bg);
+  color: var(--error);
+  font-size: 20px;
+  text-align: center;
+}
+
+.retail-admin button.variant-remove:hover {
+  border-color: var(--error);
+}
+
+.variant-empty {
+  padding: 26px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--page-bg);
+  color: var(--muted);
+  text-align: center;
+}
+
+.variant-empty strong {
+  color: var(--text);
+}
+
+.variant-empty p {
+  margin: 5px 0 14px;
+  font-size: 13px;
+}
+
+.retail-admin :is(.variant-empty, .variant-form-actions) button.secondary {
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+}
+
+.retail-admin .variant-empty button.secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.retail-admin .variant-form-actions button[name="_delete"]:hover {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.variant-section-label {
+  margin: 24px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.variant-extra {
+  margin-top: 12px;
+}
+
+.variant-extra summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.variant-setup-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.variant-extra .variant-setup-fields {
+  margin-top: 12px;
+}
+
+.variant-default h4 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.variant-default .form-row {
+  margin: 0 0 12px;
+}
+
+.variant-default .form-row.flex-container {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.variant-default .variant-form-field {
+  min-width: 0;
+}
+
+.variant-default .variant-form-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+
+.retail-admin .variant-default :is(input:not([type=checkbox], [type=hidden]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.retail-admin.retail-variant-editor #content {
+  max-width: 960px;
+}
+
+.retail-admin.retail-variant-editor #content-main {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.variant-form-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+
+.variant-form-panel {
+  padding: clamp(14px, 2.4vw, 26px);
+}
+
+.variant-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px clamp(14px, 2.4vw, 26px);
+  border-top: 1px solid var(--border);
+}
+
+.variant-photo-section {
+  margin-top: 22px;
+}
+
+.variant-field .req {
+  color: var(--error);
+}
+
+@media (max-width: 600px) {
+  .variant-identity-row,
+  .variant-identity-row:has(.variant-remove-control),
+  .variant-default .form-row.flex-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .variant-identity-row > :first-child,
+  .variant-remove-control {
+    grid-column: 1 / -1;
+  }
+
+  .variant-remove-control {
+    padding-top: 0;
+  }
+
+  .retail-admin button.variant-remove {
+    width: 100%;
+    min-height: 36px;
+  }
+}
+
+@media (max-width: 380px) {
+  .variant-toolbar {
+    align-items: flex-start;
+  }
+
+  .variant-toolbar .retail-button {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .variant-setup-fields,
+  .variant-default .form-row.flex-container {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

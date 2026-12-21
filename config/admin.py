@@ -1,9 +1,22 @@
 from django.contrib.admin import AdminSite
 from django.contrib.admin.forms import AdminAuthenticationForm
+from django.http import JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import path
+from django.views.decorators.http import require_GET
 
 from access.models import WorkerProfile
+from config.dashboard import attention_count, dashboard_payload
+
+
+@require_GET
+def dashboard_data(request):
+    payload = dashboard_payload(request.user, request.GET.get("period"))
+    if not (
+        payload["can_view_orders"] or payload["can_view_products"] or payload["can_view_stock"]
+    ):
+        return JsonResponse({"error": "Permission denied."}, status=403)
+    return JsonResponse(payload)
 
 
 class RetailAdminAuthenticationForm(AdminAuthenticationForm):
@@ -20,8 +33,8 @@ class RetailAdminSite(AdminSite):
     login_template = "retail_admin/login.html"
     index_template = "retail_admin/index.html"
     index_title = "Store overview"
-    site_header = "Retail administration"
-    site_title = "Retail admin"
+    site_header = "Shera Store administration"
+    site_title = "Shera Store"
 
     def get_app_list(self, request, app_label=None):
         apps = super().get_app_list(request, app_label)
@@ -39,11 +52,16 @@ class RetailAdminSite(AdminSite):
 
     def each_context(self, request):
         context = super().each_context(request)
+        route = request.resolver_match.url_name if request.resolver_match else ""
+        context["notification_count"] = (
+            0
+            if request.user.is_superuser and route == "index"
+            else attention_count(request.user)
+        )
         context["has_team_navigation"] = any(
             app["app_label"] != "catalog" and any(model.get("admin_url") for model in app["models"])
             for app in context["available_apps"]
         )
-        route = request.resolver_match.url_name if request.resolver_match else ""
         product_editors = {
             "catalog_product_add",
             "catalog_product_change",
@@ -201,6 +219,7 @@ class RetailAdminSite(AdminSite):
         from checkout import admin_views
 
         return [
+            path("dashboard/data/", self.admin_view(dashboard_data), name="dashboard-data"),
             path(
                 "stock/", self.admin_view(stock_admin.stock_overview), name="catalog_stock_overview"
             ),
@@ -290,11 +309,31 @@ class RetailAdminSite(AdminSite):
         )
 
     def index(self, request, extra_context=None):
-        from django.db.models import Count, Exists, OuterRef, Q
+        from django.db.models import Count, Q
 
-        from catalog.models import Category, Product
+        from access.models import AuditEvent
+        from catalog.models import Product
 
         context = dict(extra_context or {})
+        if request.user.is_superuser:
+            dashboard = dashboard_payload(request.user, request.GET.get("period"))
+            overview = dashboard["order_overview"]
+            context.update(
+                dashboard=dashboard,
+                notification_count=(
+                    dashboard["inventory"].get("out_of_stock", 0)
+                    + dashboard["inventory"].get("low_stock", 0)
+                    + dashboard["pending"]
+                ),
+                dashboard_period=dashboard["period"],
+                dashboard_chart={key: dashboard[key] for key in ("chart", "revenue", "orders")},
+                dashboard_pipeline_max=max(
+                    1, *(overview[key] for key in ("pending", "processing", "shipped", "delivered"))
+                ),
+                dashboard_recent_activity=AuditEvent.objects.all()[:4],
+            )
+            return super().index(request, extra_context=context)
+
         if request.user.has_perm("catalog.view_product") or request.user.has_perm(
             "catalog.change_product"
         ):
@@ -304,41 +343,16 @@ class RetailAdminSite(AdminSite):
                 inactive=Count("pk", filter=Q(is_active=False)),
                 on_sale=Count("pk", filter=Q(display_on_sale=True)),
             )
-            context["recent_products"] = Product.objects.select_related("category").order_by("-pk")[
-                :5
-            ]
-        if not request.user.is_superuser:
-            return TemplateResponse(
-                request,
-                "retail_admin/worker_index.html",
-                {
-                    **self.each_context(request),
-                    **context,
-                    "title": "Dashboard",
-                },
+            context["recent_products"] = (
+                Product.objects.select_related("category")
+                .prefetch_related("variants")
+                .order_by("-pk")[:5]
             )
-        if self.has_permission(request) and (
-            request.user.has_perm("catalog.view_category")
-            or request.user.has_perm("catalog.change_category")
-        ):
-            entries = Category.objects.alias(
-                has_children=Exists(Category.objects.filter(parent_id=OuterRef("pk")))
-            )
-            categories = entries.filter(is_parent_category=False, has_children=False)
-            context["parent_category_count"] = (
-                entries.filter(Q(is_parent_category=True) | Q(has_children=True)).count()
-                if request.user.has_perm("catalog.view_parentcategory")
-                or request.user.has_perm("catalog.change_parentcategory")
-                else None
-            )
-            context["category_summary"] = categories.aggregate(
-                total=Count("pk"),
-                active=Count("pk", filter=Q(is_active=True)),
-                inactive=Count("pk", filter=Q(is_active=False)),
-                roots=Count("pk", filter=Q(parent__isnull=True)),
-            )
-            context["recent_categories"] = categories.select_related("parent").order_by("-pk")[:5]
-        return super().index(request, extra_context=context)
+        return TemplateResponse(
+            request,
+            "retail_admin/worker_index.html",
+            {**self.each_context(request), **context, "title": "Dashboard"},
+        )
 
 
 site = RetailAdminSite(name="admin")

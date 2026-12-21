@@ -1,48 +1,83 @@
 {% extends "admin/change_form.html" %}
 {% load admin_urls static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/variants.css' %}?v=2">{% endblock %}
-{% block bodyclass %}{{ block.super }} retail-product-form{% endblock %}
-{% block content_title %}<div class="product-form-heading"><div><h1>{% if add %}Add new product{% else %}Product details{% endif %}</h1></div><a class="product-form-close" href="{% url opts|admin_urlname:'changelist' %}" aria-label="Back to products">&times;</a></div>{% endblock %}
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/admin/variants.css' %}?v=7">
+  {% if add %}<link rel="stylesheet" href="{% static 'catalog/admin/product-create.css' %}?v=3">{% endif %}
+{% endblock %}
+{% block bodyclass %}{{ block.super }} retail-product-form{% if add %} retail-product-create{% endif %}{% endblock %}
+{% block content_title %}
+  <div class="product-form-heading">
+    <div>
+      {% if add %}<div class="product-form-eyebrow">Catalog management</div>{% endif %}
+      <h1>{% if add %}Add new product{% else %}Product details{% endif %}</h1>
+      {% if add %}<p>Add product details, configure variants, and prepare the product for your storefront.</p>{% endif %}
+    </div>
+    {% if add %}
+      <a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">Cancel</a>
+    {% else %}
+      <a class="product-form-close" href="{% url opts|admin_urlname:'changelist' %}" aria-label="Back to products">&times;</a>
+    {% endif %}
+  </div>
+{% endblock %}
 {% block content_subtitle %}{% endblock %}
 {% block object-tools %}{% endblock %}
 {% block field_sets %}
-<div data-product-editor{% if original.inventory_type == "weight" %} data-weight-product{% endif %}>
+<div data-product-editor{% if original.inventory_type == "weight" %} data-weight-product{% endif %}{% if add %} class="product-create-layout"{% endif %}>
 {% if add or has_change_permission %}<input type="hidden" name="product_editor" value="1">{% endif %}
+{% if add %}<div class="product-create-form">{% endif %}
 <div class="product-editor-tabs" role="tablist" aria-label="Product editor sections">
-  <button type="button" id="editor-tab-basic" role="tab" data-editor-tab="basic" aria-controls="editor-panel-basic" aria-selected="true">Basic Info</button>
-  <button type="button" id="editor-tab-variants" role="tab" data-editor-tab="variants" aria-controls="editor-panel-variants" aria-selected="false" tabindex="-1">Variants</button>
-  <button type="button" id="editor-tab-photos" role="tab" data-editor-tab="photos" aria-controls="editor-panel-photos" aria-selected="false" tabindex="-1">Photos</button>
-  <button type="button" id="editor-tab-availability" role="tab" data-editor-tab="availability" aria-controls="editor-panel-availability" aria-selected="false" tabindex="-1">Availability</button>
+  <button type="button" id="editor-tab-basic" role="tab" data-editor-tab="basic" aria-controls="editor-panel-basic" aria-selected="true">{% if add %}<span class="product-create-step" aria-hidden="true">1</span>{% endif %}Basic Info</button>
+  <button type="button" id="editor-tab-variants" role="tab" data-editor-tab="variants" aria-controls="editor-panel-variants" aria-selected="false" tabindex="-1">{% if add %}<span class="product-create-step" aria-hidden="true">2</span>{% endif %}Variants</button>
+  <button type="button" id="editor-tab-photos" role="tab" data-editor-tab="photos" aria-controls="editor-panel-photos" aria-selected="false" tabindex="-1">{% if add %}<span class="product-create-step" aria-hidden="true">3</span>{% endif %}Photos</button>
+  <button type="button" id="editor-tab-availability" role="tab" data-editor-tab="availability" aria-controls="editor-panel-availability" aria-selected="false" tabindex="-1">{% if add %}<span class="product-create-step" aria-hidden="true">4</span>{% endif %}Availability</button>
 </div>
 <noscript><p>Enable JavaScript to use this product editor.</p></noscript>
 <section id="editor-panel-basic" role="tabpanel" aria-labelledby="editor-tab-basic" data-editor-panel="basic" tabindex="0"><template data-panel-content>
   {% for fieldset in adminform %}{% if fieldset.name == "Basic Info" %}{% include "catalog/product_editor_fieldset.html" with name="basic" %}{% endif %}{% endfor %}
-  {% if can_view_brands %}<a class="retail-button secondary" href="{% url 'admin:catalog_brand_changelist' %}" target="_blank" rel="noopener">Manage brands</a>{% endif %}
+  {% if can_view_brands %}<a class="retail-button secondary product-create-brand-link" href="{% url 'admin:catalog_brand_changelist' %}" target="_blank" rel="noopener">Manage brands</a>{% endif %}
 </template></section>
 <section id="editor-panel-variants" role="tabpanel" aria-labelledby="editor-tab-variants" data-editor-panel="variants" tabindex="0" hidden><template data-panel-content>
-  <article class="retail-card variant-section">
-    <div class="retail-card-heading"><h2>Default SKU</h2></div>
-    {% for fieldset in adminform %}{% if fieldset.name == "Variants" %}{% include "catalog/product_editor_fieldset.html" with name="variants" %}{% endif %}{% endfor %}
-  </article>
+  <header class="variant-panel-heading">
+    <h2>Product variants</h2>
+    <p>Offer different sizes, colors, weights or packaging options. Each variant can have its own SKU, price and stock.</p>
+  </header>
   <p data-weight-only{% if original.inventory_type != "weight" %} hidden{% endif %}>A weight product uses one SKU. Preset weights do not create additional variants.</p>
   <div data-each-variants{% if original.inventory_type == "weight" %} hidden{% endif %}>
   {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}
   {% if add or has_change_permission %}{{ scope.formset.management_form }}{% endif %}
   {{ scope.formset.non_form_errors }}
-  <div data-variant-cards>
+  <div class="variant-toolbar">
+    <div>
+      <strong>Variants <span class="variant-count" data-variant-count aria-live="polite">({{ scope.formset.forms|length }})</span></strong>
+      <p class="variant-hint">Products without options can skip this step.</p>
+    </div>
+    {% if scope.has_add_permission %}
+      <button class="retail-button" type="button" data-add-variant><span aria-hidden="true">+</span> Add variant</button>
+    {% endif %}
+  </div>
+  <div class="variant-editor-list" data-variant-cards>
   {% for form in scope.formset.forms %}
-    <article class="retail-card variant-section" data-variant-card="{{ form.prefix }}">
-      <div class="retail-card-heading"><h2 data-variant-title>{% if form.instance.pk %}{{ form.instance.label }}{% else %}New variant{% endif %}</h2></div>
-      {% if add or has_change_permission %}{% include "catalog/product_editor_variant_fields.html" %}{% else %}{% include "catalog/product_editor_variant_readonly.html" %}{% endif %}
-    </article>
+    {% include "catalog/product_editor_variant_card.html" with editable=has_change_permission %}
   {% endfor %}
   </div>
+  <div class="variant-empty" data-variant-empty{% if scope.formset.forms %} hidden{% endif %}>
+    <strong>No variants added yet</strong>
+    <p>Keep this product as a single item, or add options such as size, color or pack quantity.</p>
+    {% if scope.has_add_permission %}
+      <button class="retail-button secondary" type="button" data-add-variant><span aria-hidden="true">+</span> Add your first variant</button>
+    {% endif %}
+  </div>
   {% if scope.has_add_permission %}
-    <button class="retail-button secondary" type="button" data-add-variant>Add another variant</button>
-    <template data-new-variant>{% with form=scope.formset.empty_form %}<article class="retail-card variant-section" data-variant-card="{{ form.prefix }}"><div class="retail-card-heading"><h2 data-variant-title>New variant</h2></div>{% include "catalog/product_editor_variant_fields.html" %}</article>{% endwith %}</template>
+    <template data-new-variant>{% include "catalog/product_editor_variant_card.html" with form=scope.formset.empty_form editable=True %}</template>
   {% endif %}
   {% endif %}{% endfor %}
   </div>
+  <h3 class="variant-section-label">Variant setup</h3>
+  <article class="variant-default">
+    <h4>Default variant</h4>
+    {% for fieldset in adminform %}{% if fieldset.name == "Variants" %}{% include "catalog/product_editor_variant_default.html" %}{% endif %}{% endfor %}
+  </article>
 </template></section>
 <section id="editor-panel-photos" role="tabpanel" aria-labelledby="editor-tab-photos" data-editor-panel="photos" tabindex="0" hidden><template data-panel-content>
   <div class="product-photo-selector"><label for="product-gallery-variant">Variant gallery</label>
@@ -63,11 +98,99 @@
   {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" and scope.has_add_permission %}<template data-new-gallery>{% with form=scope.formset.empty_form %}<div data-gallery-card="{{ form.prefix }}" hidden>{% include "catalog/product_editor_gallery.html" with gallery=form.photo_forms editable=True %}</div>{% endwith %}</template>{% endif %}{% endfor %}
 </template></section>
 <section id="editor-panel-availability" role="tabpanel" aria-labelledby="editor-tab-availability" data-editor-panel="availability" tabindex="0" hidden><template data-panel-content>
-  <article class="retail-card variant-section">
-    <div class="retail-card-heading"><h2>Availability and visibility</h2></div>
-    <div class="variant-fields"><label><input type="checkbox" checked disabled> Track inventory</label></div>
-    {% for fieldset in adminform %}{% if fieldset.name == "Availability" %}{% include "catalog/product_editor_fieldset.html" with name="availability" %}{% endif %}{% endfor %}
-    {% if original %}<div class="variant-fields"><p>Available {{ original.default_variant.available_stock|floatformat:"-2" }} {{ original.default_variant.stock_unit }}</p>{% if can_view_stock_history %}<a href="{% url 'admin:catalog_stock_history' original.default_variant.pk %}">Stock history</a>{% endif %}{% if can_adjust_variant_stock %}<a href="{% url 'admin:catalog_stock_adjustment' original.default_variant.pk %}">Adjust stock</a>{% endif %}</div>{% endif %}
+  <article class="retail-card product-availability-panel variant-section">
+    <header class="product-availability-heading">
+      <h2>Availability &amp; publishing</h2>
+      <p>Choose where this product appears and how customers can purchase it.</p>
+    </header>
+
+    <div class="product-availability-section">
+      <h3>Storefront visibility</h3>
+      <div class="product-availability-toggle" data-each-availability{% if original.inventory_type == "weight" %} hidden{% endif %}>
+        <div class="product-availability-copy">
+          <strong id="product-active-label">Product is active</strong>
+          <span>Allow customers to see this product when it is published.</span>
+        </div>
+        <div class="product-availability-control">
+          {{ adminform.form.is_active.errors }}
+          {{ adminform.form.is_active }}
+        </div>
+      </div>
+      <div class="product-availability-toggle">
+        <div class="product-availability-copy">
+          <strong id="default-variant-active-label">Default variant is active</strong>
+          <span>Allow customers to purchase the default product option.</span>
+        </div>
+        <div class="product-availability-control">
+          {{ adminform.form.variant_is_active.errors }}
+          {{ adminform.form.variant_is_active }}
+        </div>
+      </div>
+      <div class="product-availability-toggle">
+        <div class="product-availability-copy">
+          <strong id="featured-product-label">Featured product</strong>
+          <span>Include this product in featured storefront collections.</span>
+        </div>
+        <div class="product-availability-control">
+          {{ adminform.form.is_featured.errors }}
+          {{ adminform.form.is_featured }}
+        </div>
+      </div>
+    </div>
+
+    <div class="product-availability-section product-availability-inventory">
+      <h3>Inventory</h3>
+      <div class="product-availability-toggle track-inventory-setting">
+        <div class="product-availability-copy">
+          <strong>Track inventory</strong>
+          <span>Stock quantities are checked during storefront purchases.</span>
+        </div>
+        <div class="product-availability-control">
+          <input type="checkbox" class="product-boolean-switch" role="switch" aria-checked="true" aria-label="Track inventory" checked disabled>
+        </div>
+      </div>
+      {% if add %}
+        <div class="product-availability-fields" data-each-availability{% if original.inventory_type == "weight" %} hidden{% endif %}>
+          <div class="variant-field">
+            {{ adminform.form.opening_stock.errors }}
+            {{ adminform.form.opening_stock.label_tag }}
+            {{ adminform.form.opening_stock }}
+            {% if adminform.form.opening_stock.help_text %}<p class="help">{{ adminform.form.opening_stock.help_text }}</p>{% endif %}
+          </div>
+          <div class="variant-field">
+            {{ adminform.form.low_stock_threshold.errors }}
+            {{ adminform.form.low_stock_threshold.label_tag }}
+            {{ adminform.form.low_stock_threshold }}
+            {% if adminform.form.low_stock_threshold.help_text %}<p class="help">{{ adminform.form.low_stock_threshold.help_text }}</p>{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="product-availability-fields product-availability-fields-single" data-each-availability{% if original.inventory_type == "weight" %} hidden{% endif %}>
+          <div class="variant-field">
+            {{ adminform.form.low_stock_threshold.errors }}
+            {{ adminform.form.low_stock_threshold.label_tag }}
+            {{ adminform.form.low_stock_threshold }}
+            {% if adminform.form.low_stock_threshold.help_text %}<p class="help">{{ adminform.form.low_stock_threshold.help_text }}</p>{% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if original %}
+      <div class="product-availability-summary">
+        <div>
+          <span>Available stock</span>
+          <strong>{{ original.default_variant.available_stock|floatformat:"-2" }} {{ original.default_variant.stock_unit }}</strong>
+        </div>
+        {% if can_view_stock_history %}<a class="retail-button secondary" href="{% url 'admin:catalog_stock_history' original.default_variant.pk %}">Stock history</a>{% endif %}
+        {% if can_adjust_variant_stock %}<a class="retail-button" href="{% url 'admin:catalog_stock_adjustment' original.default_variant.pk %}">Adjust stock</a>{% endif %}
+      </div>
+    {% endif %}
+
+    <div class="product-availability-check">
+      <strong>Before publishing</strong>
+      <span>Check the product name, category, price, images and stock quantity. You can save the product and publish it later.</span>
+    </div>
   </article>
   <div data-weight-only{% if original.inventory_type != "weight" %} hidden{% endif %}>
     <article class="retail-card variant-section">
@@ -93,8 +216,30 @@
   {% if scope.has_add_permission %}<template data-new-stock>{% with form=scope.formset.empty_form %}<article class="retail-card variant-section" data-stock-card="{{ form.prefix }}"><div class="retail-card-heading"><h2 data-variant-title>New variant</h2></div>{% include "catalog/product_editor_variant_stock.html" with editable=True %}</article>{% endwith %}</template>{% endif %}
   {% endif %}{% endfor %}
 </template></section>
+{% if add %}
+  <div class="product-create-actions" data-create-actions>
+    <button type="button" class="retail-button secondary" data-editor-previous disabled>Previous</button>
+    <span data-editor-progress>Step 1 of 4</span>
+    <button type="button" class="retail-button" data-editor-next>Continue</button>
+    <button type="submit" name="_save" class="retail-button" data-editor-save hidden>Save product</button>
+  </div>
+  </div>
+  <aside class="product-create-preview" aria-labelledby="product-create-preview-title" data-product-preview>
+    <h2 id="product-create-preview-title">Product preview</h2>
+    <div class="product-create-image">
+      <img data-preview-image alt="" hidden>
+      <span data-preview-no-image>No primary photo yet</span>
+    </div>
+    <dl>
+      <div><dt>Product name</dt><dd data-preview-name>Not entered</dd></div>
+      <div><dt>Category</dt><dd data-preview-category>Not selected</dd></div>
+      <div><dt>Product status on save</dt><dd data-preview-status></dd></div>
+    </dl>
+    <div class="product-create-tip"><strong>Good product listings get noticed.</strong><br>Use a clear product name, select the most relevant category, add useful descriptions and upload high-quality images.</div>
+  </aside>
+{% endif %}
 </div>
 {% endblock %}
 {% block inline_field_sets %}{% endblock %}
-{% block submit_buttons_bottom %}<div class="product-form-actions{% if change and has_delete_permission %} has-delete{% endif %}">{% if change and has_delete_permission %}<a class="retail-button danger deletelink category-delete-link" href="{% url opts|admin_urlname:'delete' original.pk|admin_urlquote %}">Delete</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">{% if has_change_permission or add %}Cancel{% else %}Close{% endif %}</a>{% if has_change_permission or add %}<button type="submit" name="_save" class="retail-button">Save changes</button>{% endif %}</div>{% endblock %}
-{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script defer src="{% static 'catalog/admin/product_editor.js' %}?v=2"></script>{% endblock %}
+{% block submit_buttons_bottom %}{% if not add %}<div class="product-form-actions{% if change and has_delete_permission %} has-delete{% endif %}">{% if change and has_delete_permission %}<a class="retail-button danger deletelink category-delete-link" href="{% url opts|admin_urlname:'delete' original.pk|admin_urlquote %}">Delete</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">{% if has_change_permission %}Cancel{% else %}Close{% endif %}</a>{% if has_change_permission %}<button type="submit" name="_save" class="retail-button">Save changes</button>{% endif %}</div>{% endif %}{% endblock %}
+{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script defer src="{% static 'catalog/admin/product_editor.js' %}?v=6"></script>{% endblock %}

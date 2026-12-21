@@ -67,8 +67,21 @@ class ProductEditorTests(TestCase):
         self.assertContains(response, 'role="tab"', count=4)
         for label in ("Basic Info", "Variants", "Photos", "Availability"):
             self.assertContains(response, f">{label}</button>")
+        self.assertContains(response, 'class="product-create-layout"')
+        self.assertContains(response, "Product preview")
+        self.assertContains(response, "Catalog management")
+        self.assertContains(response, "Good product listings get noticed.")
+        self.assertContains(response, "data-editor-next")
+        self.assertContains(response, 'name="_save"')
+        self.assertContains(response, "No variants added yet")
+        self.assertContains(response, "data-remove-variant")
         self.assertContains(response, "data-panel-content")
         self.assertContains(response, "product_editor.js")
+        self.assertContains(response, 'role="switch"')
+        self.assertContains(response, "Track inventory")
+        self.assertContains(response, "Availability &amp; publishing")
+        self.assertContains(response, "Storefront visibility")
+        self.assertContains(response, "Featured product")
 
         response = self.client.post(self.url, self.payload())
         self.assertEqual(response.status_code, 302, getattr(response, "context_data", None))
@@ -92,9 +105,9 @@ class ProductEditorTests(TestCase):
         response = self.client.post(self.url, {**self.payload(), "parent_category": unrelated.pk})
         self.assertContains(response, "Choose a category within the selected parent.")
         response = self.client.post(
-            self.url, {**self.payload(), "variants-0-opening_stock": "0.05"}
+            self.url, {**self.payload(), "variants-0-opening_stock": "0.005"}
         )
-        self.assertContains(response, "increments of 0.1 kg")
+        self.assertContains(response, "increments of 0.01 kg")
         self.assertFalse(Product.objects.exists())
         self.assertFalse(ProductPhoto.objects.exists())
 

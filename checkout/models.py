@@ -141,7 +141,7 @@ class Order(models.Model):
 
     @property
     def number(self):
-        return f"ZLY-{self.public_id.hex[:12].upper()}"
+        return f"SHR-{self.public_id.hex[:12].upper()}"
 
 
 class OrderItem(models.Model):
@@ -154,7 +154,7 @@ class OrderItem(models.Model):
     sku = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
     quantity = models.DecimalField(
-        max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.1"))]
+        max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
     )
     inventory_unit = models.CharField(
         max_length=5, default="", blank=True, choices=ProductVariant.Unit.choices
@@ -168,7 +168,7 @@ class OrderItem(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(
-                    quantity__range=(Decimal("0.1"), 2147483647),
+                    quantity__range=(Decimal("0.01"), 2147483647),
                     regular_price__gte=0,
                     unit_price__gte=0,
                     line_total__gte=0,
@@ -179,7 +179,7 @@ class OrderItem(models.Model):
                 condition=(
                     models.Q(inventory_unit="kg")
                     & models.Q(
-                        Exact(models.F("quantity"), Round(models.F("quantity"), precision=1))
+                        Exact(models.F("quantity"), Round(models.F("quantity"), precision=2))
                     )
                 )
                 | (

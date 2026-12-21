@@ -42,7 +42,7 @@ and migration detail: [catalog-inventory-plan.md](catalog-inventory-plan.md).
 |---|---|---|---|
 | CINV-D1 | Agreed | Extend existing variants; simple products get automatic defaults; Brand is independent and optional | No replacement application or taxonomy level; preserve current IDs/data |
 | CINV-D2 | Agreed user reply | Inactive brands leave products sellable but cannot be newly selected | No product visibility cascade; retain current associations on edit |
-| CINV-D3 | Agreed user reply | Kg price is per kg; customers buy in 0.1 kg (100 gram) steps | Decimal change must reach cart/order/receipts/labels and stock together |
+| CINV-D3 | Updated by user on 2026-12-22 | Kilogram prices are per kg. Customers buy in 0.01 kg (10 gram) steps. | Keep exact kilograms through cart, checkout and stock. Show the total in kilograms and grams on the product page. |
 | CINV-D4 | Agreed user reply | Keep untracked-inventory option unavailable initially | All stock is tracked; no unused unlimited-sales mode |
 | CINV-D5 | Agreed user reply plus required history preservation | Keep both deactivate and delete options | Retain archived balances, movement/order snapshots and issued SKU identifiers after deletion; no silent stock write-off |
 | CINV-D6 | Agreed user reply | Lock SKU only after first accepted order; earlier corrections retain history | Opening stock alone does not freeze a SKU; retired codes remain unavailable |

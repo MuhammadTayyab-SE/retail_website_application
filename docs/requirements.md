@@ -39,8 +39,10 @@ staging or production reset is permitted; any destructive database/schema/data
 operation requires a confirmed isolated target and separate explicit approval.
 This planning update authorizes no destructive operation. Keep the existing
 migration chain coherent and add forward migrations, not a database/migration reset.
-Inactive brands do not hide their products. Kg products are priced per kg in
-0.1 kg customer steps; count units stay whole. All products track stock initially.
+Inactive brands do not hide their products. Kilogram products are priced per kg
+and sold in 0.01 kg (10 gram) steps. The product page shows the total weight in
+kilograms and grams beside the subtotal. Count units stay whole. All products
+track stock initially.
 Both deactivation and deletion remain available with retained movement/order/SKU
 history. SKU corrections are permitted before the first order, with history,
 and are blocked afterward. Module-specific routes/templates/assets reuse the

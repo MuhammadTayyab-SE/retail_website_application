@@ -4,13 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ product.name }} — Zilly</title>
+  <title>{{ product.name }} — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=80">
-  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=9">
-  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=1"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=61"></script>
-  <script defer src="{% static 'catalog/product/product.js' %}?v=5"></script>
+  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=11">
+  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=64"></script>
+  <script defer src="{% static 'catalog/product/product.js' %}?v=6"></script>
   <script defer src="{% static 'catalog/product/similar_products.js' %}?v=1"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
@@ -56,7 +56,10 @@
       </div>
       {% endif %}
       <div class="product-purchase">
-        <span id="product-selection-total" aria-live="polite"></span>
+        <div class="product-selection-summary" aria-live="polite">
+          <span id="product-selection-total"></span>
+          <span id="product-selection-weight" hidden></span>
+        </div>
         <button type="button" id="product-add" {% if not selected_option.in_stock %}disabled{% endif %}><span id="product-add-label">{% if selected_option.in_stock or has_available_variants %}Add to cart{% else %}Out of stock{% endif %}</span></button>
       </div>
       <dl class="product-meta"><div><dt>SKU:</dt><dd id="product-sku">{{ selected_option.sku|default:'—' }}</dd></div></dl>

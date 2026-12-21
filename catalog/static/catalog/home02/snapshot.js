@@ -771,7 +771,7 @@
       };
       const unit = data?.cartUnit ?? 'each';
       const item = {
-        name: productTitle, unit, quantity: quantities.number(quantities.step(unit)),
+        name: productTitle, unit, quantity: 1,
         description: data?.cartDescription || '',
         image: product?.querySelector('.homepage-featured-photo img, .rtsb-product-image, .rtsb-product-img img')?.src || '',
         price: cartPriceCents(data?.cartPrice) ?? displayedPrice('del .amount, .price > .amount'),

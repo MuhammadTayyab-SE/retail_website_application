@@ -20,7 +20,13 @@ from catalog.forms import (
     VariantForm,
     VariantPhotoFormSet,
 )
-from catalog.inventory import VARIANTS_WITH_STOCK, quantity_text, record_stock_movement, stock_input
+from catalog.inventory import (
+    KG_QUANTITY_STEP,
+    VARIANTS_WITH_STOCK,
+    quantity_text,
+    record_stock_movement,
+    stock_input,
+)
 from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
 from catalog.skus import SKU_LOCK
 from catalog.weights import WeightUnit
@@ -566,7 +572,8 @@ class ProductAdmin(ProductAdminBase):
 
 class StockForm(forms.Form):
     quantity = forms.CharField(
-        label="Quantity to add", widget=forms.NumberInput(attrs={"min": "0.1", "step": "0.1"})
+        label="Quantity to add",
+        widget=forms.NumberInput(attrs={"min": KG_QUANTITY_STEP, "step": KG_QUANTITY_STEP}),
     )
     unit = forms.ChoiceField(label="Weight unit", choices=WeightUnit.choices, initial=WeightUnit.KG)
     variant = forms.ModelChoiceField(queryset=ProductVariant.objects.none())
