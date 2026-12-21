@@ -1,17 +1,21 @@
-{% load static %}
 <div class="elementor-element elementor-element-15681d7 e-flex e-con-boxed e-con e-parent" data-id="15681d7" data-element_type="container" data-e-type="container">
-                    <div class="e-con-inner">
-                <div class="elementor-element elementor-element-2df1c02 elementor-invisible elementor-widget elementor-widget-rt-hero-banner" data-id="2df1c02" data-element_type="widget" data-e-type="widget" data-widget_type="rt-hero-banner.default">
-                <div class="elementor-widget-container">
-                    {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_promotions_left.0 frame="retail-banner-promo" %}              </div>
-                </div>
-                <div class="elementor-element elementor-element-dee207b elementor-invisible elementor-widget elementor-widget-rt-hero-banner" data-id="dee207b" data-element_type="widget" data-e-type="widget" data-widget_type="rt-hero-banner.default">
-                <div class="elementor-widget-container">
-                    {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_promotions_center.0 frame="retail-banner-promo" %}              </div>
-                </div>
-                <div class="elementor-element elementor-element-2cd69b0 elementor-invisible elementor-widget elementor-widget-rt-hero-banner" data-id="2cd69b0" data-element_type="widget" data-e-type="widget" data-widget_type="rt-hero-banner.default">
-                <div class="elementor-widget-container">
-                    {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_promotions_right.0 frame="retail-banner-promo" %}              </div>
-                </div>
-                    </div>
-                </div>
+  <div class="e-con-inner">
+    <div class="retail-promo-grid">
+      {% if banners.home_promotions_left %}
+        <div class="retail-promo-left">
+          {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_promotions_left.0 frame="retail-banner-promo" %}
+        </div>
+      {% endif %}
+      {% if banners.home_promotions_center %}
+        <div class="retail-promo-center">
+          {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_promotions_center.0 frame="retail-banner-promo" %}
+        </div>
+      {% endif %}
+      {% if banners.home_promotions_right %}
+        <div class="retail-promo-right">
+          {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_promotions_right.0 frame="retail-banner-promo" %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>

@@ -342,6 +342,35 @@ class BannerResolutionTests(TestCase):
         )
 
     @override_settings(ALLOWED_HOSTS=["testserver"])
+    def test_promotional_row_appears_between_weekly_deals_and_on_sale(self):
+        response = self.client.get(reverse("home"))
+        self.assertNotContains(response, 'data-id="15681d7"')
+
+        create_banner(
+            placement="home.promotions.left", is_active=True, alt_text="Cooking promotion"
+        )
+        create_banner(placement="home.promotions.center", is_active=True, alt_text="Rice promotion")
+        response = self.client.get(reverse("home"))
+        html = response.content.decode()
+        weekly = html.index('id="deal-of-the-week"')
+        cooking = html.index('alt="Cooking promotion"')
+        rice = html.index('alt="Rice promotion"')
+        sale = html.index('data-id="6acfb28"')
+        self.assertLess(weekly, cooking)
+        self.assertLess(cooking, rice)
+        self.assertLess(rice, sale)
+        self.assertNotContains(response, 'class="retail-promo-right"')
+        self.assertNotContains(response, 'data-id="84065ce"')
+
+        create_banner(
+            placement="home.presale.strip", is_active=True, alt_text="Sale strip promotion"
+        )
+        html = self.client.get(reverse("home")).content.decode()
+        strip = html.index('alt="Sale strip promotion"')
+        self.assertLess(html.index('alt="Rice promotion"'), strip)
+        self.assertLess(strip, html.index('data-id="6acfb28"'))
+
+    @override_settings(ALLOWED_HOSTS=["testserver"])
     def test_category_fragments_expose_only_the_associated_rail(self):
         other = Category.objects.create(name="Household")
         create_product(name="Cleaner", category=other, unit="each", regular_price="200.00")

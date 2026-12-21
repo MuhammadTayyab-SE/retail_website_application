@@ -1051,6 +1051,19 @@
 .retail-banner-feature { height: 462px; }
 .retail-banner-strip { aspect-ratio: 1530 / 183; }
 .retail-banner-promo { aspect-ratio: 494 / 250; }
+.retail-promo-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  padding-inline: 12px;
+}
+@media (min-width: 768px) {
+  .retail-promo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .retail-promo-left { grid-column: 1; }
+  .retail-promo-center { grid-column: 2; }
+  .retail-promo-right { grid-column: 3; }
+}
 .retail-banner-weekly { height: 535px; border-radius: 10px; }
 @media (max-width: 767px) {
   .retail-banner-link[data-banner-mobile] {
