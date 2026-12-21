@@ -185,6 +185,7 @@ class BannerAdminTests(TestCase):
         self.assertContains(prefilled, 'name="mobile_image"', count=1)
         self.assertContains(prefilled, 'name="target_mode" value="filtered"')
         self.assertContains(prefilled, 'name="_continue"')
+        self.assertNotContains(prefilled, 'class="retail-button danger banner-editor-delete-action"')
         response = self.client.post(
             add,
             {
@@ -208,6 +209,14 @@ class BannerAdminTests(TestCase):
         )
         banner = Banner.objects.get()
         self.assertEqual(banner.target_ids, {"category": [category.pk]})
+        editor = self.client.get(reverse("admin:catalog_banner_change", args=[banner.pk]))
+        actions = editor.content.decode().split('class="banner-editor-save-actions">', 1)[1]
+        actions = actions.split("</div>", 1)[0]
+        delete_url = reverse("admin:catalog_banner_delete", args=[banner.pk])
+        self.assertIn(f'href="{delete_url}"', actions)
+        self.assertIn('name="_save"', actions)
+        self.assertEqual(self.client.get(delete_url).status_code, 200)
+        self.assertTrue(Banner.objects.filter(pk=banner.pk).exists())
         preview_url = reverse("admin:catalog_banner_preview", args=[banner.pk, "desktop"])
         preview = self.client.get(preview_url)
         self.assertEqual(preview.headers["Content-Type"], "image/png")

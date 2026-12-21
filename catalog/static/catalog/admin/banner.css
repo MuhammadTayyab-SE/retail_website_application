@@ -239,8 +239,6 @@
   box-shadow: 0 -2px 12px rgb(23 38 56 / 7%);
 }
 .banner-editor-save-actions { justify-content: flex-end; margin-inline-start: auto; }
-.banner-editor-primary-save { order: 1; }
-.banner-editor-delete { margin-block-start: .75rem; }
 .retail-admin :is(.banner-editor-save-actions, .banner-crop-actions) .retail-button.secondary { border-color: var(--border); color: var(--text); background: var(--card-bg); }
 .retail-admin :is(.banner-editor-save-actions, .banner-crop-actions) .retail-button.secondary:hover { background: var(--page-bg); }
 
@@ -255,5 +253,6 @@
 @media (max-width: 480px) {
   .banner-editor-fields { grid-template-columns: minmax(0, 1fr); }
   .banner-editor-save-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; width: 100%; }
+  .banner-editor-save-actions:has(.banner-editor-delete-action) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .retail-admin .banner-editor-save-actions .retail-button { min-height: 44px; white-space: normal; padding-inline: .375rem; font-size: .8125rem; }
 }
