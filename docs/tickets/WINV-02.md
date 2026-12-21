@@ -1,8 +1,7 @@
 # WINV-02 — Admin product and SKU configuration
 
 GitHub issue [#80](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/80).
-This branch builds on [WINV-01 PR #79](https://github.com/MuhammadTayyab-SE/retail_website_application/pull/79)
-until the foundation lands in development.
+The changes are included in the shared [WINV draft PR #79](https://github.com/MuhammadTayyab-SE/retail_website_application/pull/79).
 
 ## Admin workflow
 
@@ -14,9 +13,8 @@ until the foundation lands in development.
 - In Availability, set the minimum and increment in KG or G. Enter presets
   such as `250 g` and `1.5 kg` on separate lines, or allow a custom weight.
   The server revalidates all presets when a purchase rule changes.
-- New weight drafts remain unpublished. WINV-03 will enable the weight stock
-  writer. Until then, the shared stock writer rejects changes for weight
-  drafts to keep their balances out of the legacy KG format.
+- New weight drafts remain unpublished while weight checkout is under
+  development. WINV-03 configures stock through the existing adjustments page.
 
 ## Validation
 

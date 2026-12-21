@@ -20,9 +20,10 @@ from catalog.forms import (
     VariantForm,
     VariantPhotoFormSet,
 )
-from catalog.inventory import VARIANTS_WITH_STOCK, record_stock_movement, stock_quantity
+from catalog.inventory import VARIANTS_WITH_STOCK, quantity_text, record_stock_movement, stock_input
 from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
 from catalog.skus import SKU_LOCK
+from catalog.weights import WeightUnit
 from config.admin import site
 
 
@@ -417,7 +418,7 @@ class ProductAdmin(ProductAdminBase):
             except ValidationError as error:
                 form.add_error(None, error)
             else:
-                message = f"Added {quantity} {variant.inventory_unit} to {product.name}."
+                message = f"Added {quantity_text(quantity)} {variant.stock_unit} to {product.name}."
                 if shipment:
                     message += f" Shipment {shipment} was recorded."
                 self.message_user(request, message, messages.SUCCESS)
@@ -566,6 +567,7 @@ class StockForm(forms.Form):
     quantity = forms.CharField(
         label="Quantity to add", widget=forms.NumberInput(attrs={"min": "0.1", "step": "0.1"})
     )
+    unit = forms.ChoiceField(label="Weight unit", choices=WeightUnit.choices, initial=WeightUnit.KG)
     variant = forms.ModelChoiceField(queryset=ProductVariant.objects.none())
     operation_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid4)
     shipment_number = forms.CharField(
@@ -578,6 +580,10 @@ class StockForm(forms.Form):
 
     def __init__(self, product, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if product.inventory_type == Product.InventoryType.WEIGHT:
+            self.fields["quantity"].widget.attrs.update({"min": 0, "step": "any"})
+        else:
+            self.fields.pop("unit")
         variants = ProductVariant.objects.filter(product=product).select_related("product")
         self.fields["variant"].queryset = variants
         self.single_variant = variants.first() if variants.count() == 1 else None
@@ -591,7 +597,7 @@ class StockForm(forms.Form):
         variant = cleaned.get("variant") or self.single_variant
         if variant and "quantity" in cleaned:
             try:
-                quantity = stock_quantity(cleaned["quantity"], variant.inventory_unit)
+                quantity = stock_input(cleaned["quantity"], variant, cleaned.get("unit"))
                 if quantity <= 0:
                     raise ValidationError("Enter a positive received quantity.")
             except ValidationError as error:

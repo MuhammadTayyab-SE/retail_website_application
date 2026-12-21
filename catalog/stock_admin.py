@@ -13,14 +13,16 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
-from catalog.inventory import record_stock_movement, stock_quantity
+from catalog.inventory import record_stock_movement, set_stock_threshold, stock_input
 from catalog.models import InventoryBalance, Product, ProductVariant, StockMovement
+from catalog.weights import WeightUnit
 from config.admin import site
 
 STOCK_FILTERS = (
     ("", "All live variants"),
     ("low", "Low stock"),
     ("out", "Out of stock"),
+    ("below_minimum", "Below minimum purchase weight"),
     ("in", "In stock"),
     ("archived", "Archived"),
 )
@@ -67,9 +69,9 @@ def stock_overview(request, section="overview"):
                 | Q(sku__icontains=query)
             )
     else:
-        rows = ProductVariant.objects.select_related("product", "inventory_balance").order_by(
-            "product__name", "-is_default", "sku", "pk"
-        )
+        rows = ProductVariant.objects.select_related(
+            "product", "inventory_balance", "weight_purchase_rule"
+        ).order_by("product__name", "-is_default", "sku", "pk")
         if query:
             rows = rows.filter(
                 Q(product__name__icontains=query)
@@ -90,6 +92,15 @@ def stock_overview(request, section="overview"):
                 rows = rows.filter(available=0)
             elif status == "in":
                 rows = rows.filter(available__gt=F("threshold"))
+            elif status == "below_minimum":
+                rows = rows.filter(
+                    available__gt=0, available__lt=F("weight_purchase_rule__minimum_grams")
+                )
+            if status in {"low", "in"}:
+                rows = rows.filter(
+                    Q(weight_purchase_rule__isnull=True)
+                    | Q(available__gte=F("weight_purchase_rule__minimum_grams"))
+                )
     page = Paginator(rows, 25).get_page(request.GET.get("page"))
     return TemplateResponse(
         request,
@@ -131,21 +142,53 @@ def stock_history(request, variant_id):
 
 class AdjustmentForm(forms.Form):
     quantity = forms.CharField(label="Quantity change")
+    unit = forms.ChoiceField(label="Weight unit", choices=WeightUnit.choices, initial=WeightUnit.KG)
+    action = forms.ChoiceField(
+        label="Stock action",
+        choices=[
+            (StockMovement.Kind.ADJUSTMENT, "Add or remove stock"),
+            (StockMovement.Kind.OPENING, "Record opening stock"),
+            (StockMovement.Kind.SET, "Set stock level"),
+            ("threshold", "Set low-stock threshold"),
+        ],
+    )
     reason = forms.CharField(max_length=255, widget=forms.Textarea(attrs={"rows": 3}))
     operation_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid4)
 
-    def __init__(self, unit, *args, **kwargs):
+    def __init__(self, variant, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.unit = unit
+        self.variant = variant
+        unit = variant.stock_unit
+        if unit == WeightUnit.G:
+            self.fields["quantity"].label = "Weight"
+            self.fields["quantity"].help_text = (
+                "Use a negative weight to remove stock. Opening stock, set stock and "
+                "low-stock thresholds accept nonnegative weights."
+            )
+            self.fields["quantity"].widget = forms.NumberInput(attrs={"step": "any"})
+            return
+        self.fields.pop("unit")
+        self.fields.pop("action")
         step = "0.1" if unit == ProductVariant.Unit.KG else "1"
         self.fields["quantity"].widget = forms.NumberInput(attrs={"step": step})
         self.fields["quantity"].help_text = f"Enter a positive or negative amount in {unit}."
 
-    def clean_quantity(self):
-        quantity = stock_quantity(self.cleaned_data["quantity"], self.unit)
-        if quantity == 0:
-            raise ValidationError("Enter a nonzero quantity change.")
-        return quantity
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors:
+            return cleaned
+        try:
+            quantity = stock_input(cleaned["quantity"], self.variant, cleaned.get("unit"))
+            action = cleaned.get("action", StockMovement.Kind.ADJUSTMENT)
+            if action == StockMovement.Kind.ADJUSTMENT and quantity == 0:
+                raise ValidationError("Enter a nonzero quantity change.")
+            if action != StockMovement.Kind.ADJUSTMENT and quantity < 0:
+                raise ValidationError("Enter a nonnegative weight.")
+        except ValidationError as error:
+            self.add_error("quantity", error)
+        else:
+            cleaned["quantity"] = quantity
+        return cleaned
 
 
 @require_http_methods(["GET", "POST"])
@@ -155,25 +198,32 @@ def stock_adjustment(request, variant_id):
     variant = get_object_or_404(
         ProductVariant.objects.select_related("product", "inventory_balance"), pk=variant_id
     )
-    form = AdjustmentForm(
-        variant.inventory_unit, request.POST if request.method == "POST" else None
-    )
+    form = AdjustmentForm(variant, request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
-            record_stock_movement(
-                variant,
-                kind=StockMovement.Kind.ADJUSTMENT,
-                amount=form.cleaned_data["quantity"],
-                operation_key=f"adjustment:{form.cleaned_data['operation_key']}",
-                reason=form.cleaned_data["reason"],
-                actor=request.user,
-            )
+            action = form.cleaned_data.get("action", StockMovement.Kind.ADJUSTMENT)
+            if action == "threshold":
+                set_stock_threshold(variant, form.cleaned_data["quantity"])
+            else:
+                record_stock_movement(
+                    variant,
+                    kind=action,
+                    amount=form.cleaned_data["quantity"],
+                    operation_key=f"adjustment:{form.cleaned_data['operation_key']}",
+                    reason=form.cleaned_data["reason"],
+                    actor=request.user,
+                )
         except (Product.DoesNotExist, ProductVariant.DoesNotExist):
             form.add_error(None, "This variant is no longer available.")
         except ValidationError as error:
             form.add_error(None, error)
         else:
-            messages.success(request, "Stock adjustment recorded.")
+            messages.success(
+                request,
+                "Low-stock threshold saved."
+                if action == "threshold"
+                else "Stock adjustment recorded.",
+            )
             return HttpResponseRedirect(reverse("admin:catalog_stock_history", args=[variant.pk]))
     return TemplateResponse(
         request,

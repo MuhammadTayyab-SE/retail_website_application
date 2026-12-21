@@ -298,7 +298,7 @@ class ProductForm(StockSettingsForm):
             self.clean_weight_rule(cleaned)
             for field in ("opening_stock", "low_stock_threshold"):
                 if field in self.fields and cleaned.get(field) not in (None, "", "0"):
-                    self.add_error(field, "Weight stock management is not available yet.")
+                    self.add_error(field, "Use stock adjustments to configure weight stock.")
         else:
             self.clean_stock_fields(cleaned.get("unit"), cleaned)
         category = cleaned.get("category")

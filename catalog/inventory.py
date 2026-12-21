@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 
 from catalog.models import InventoryBalance, Product, ProductVariant, StockMovement
+from catalog.weights import MAX_WEIGHT_GRAMS, WeightUnit, weight_in_grams
 
 MAX_STOCK = Decimal("9999999999.99")
 VARIANTS_WITH_STOCK = Prefetch(
@@ -24,13 +25,24 @@ def stock_quantity(value, unit):
         amount = Decimal(value)
     except InvalidOperation as exc:
         raise ValidationError("Enter a valid stock quantity.") from exc
-    if not amount.is_finite() or abs(amount) > MAX_STOCK:
+    maximum = MAX_WEIGHT_GRAMS if unit == WeightUnit.G else MAX_STOCK
+    if not amount.is_finite() or abs(amount) > maximum:
         raise ValidationError("Enter a valid stock quantity.")
     quantum = Decimal("0.1") if unit == ProductVariant.Unit.KG else Decimal("1")
     rounded = amount.quantize(quantum)
     if amount != rounded:
         raise ValidationError(f"Enter stock quantities in increments of {quantum} {unit}.")
     return rounded
+
+
+def stock_input(value, variant, input_unit=None):
+    if variant.stock_unit != WeightUnit.G:
+        return stock_quantity(value, variant.stock_unit)
+    if isinstance(value, str):
+        value = value.strip()
+        if value.startswith("-"):
+            return -weight_in_grams(value[1:], input_unit)
+    return weight_in_grams(value, input_unit)
 
 
 def locked_variant(variant):
@@ -40,8 +52,6 @@ def locked_variant(variant):
         .only("pk", "name", "inventory_type")
         .get(pk=variant.product_id)
     )
-    if product.inventory_type == Product.InventoryType.WEIGHT:
-        raise ValidationError("Weight stock management is not available yet.")
     variant = ProductVariant.objects.select_for_update().get(pk=variant.pk, product_id=product.pk)
     variant.product = product
     return variant
@@ -54,9 +64,9 @@ def locked_balance(variant):
             variant=variant,
             variant_key=variant.pk,
             product_key=variant.product_id,
-            inventory_unit=variant.inventory_unit,
+            inventory_unit=variant.stock_unit,
         )
-    elif balance.inventory_unit != variant.inventory_unit:
+    elif balance.inventory_unit != variant.stock_unit:
         raise ValidationError("An inventory unit cannot change after stock tracking starts.")
     balance.sku = variant.sku
     balance.product_name = variant.product.name
@@ -68,7 +78,7 @@ def locked_balance(variant):
 def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor=None):
     if kind not in StockMovement.Kind.values:
         raise ValidationError("Choose a valid stock movement type.")
-    if kind == StockMovement.Kind.ADJUSTMENT and (
+    if kind in (StockMovement.Kind.ADJUSTMENT, StockMovement.Kind.SET) and (
         not actor or not actor.pk or not actor.has_perm("catalog.adjust_variant_stock")
     ):
         raise PermissionDenied("You do not have permission to adjust stock.")
@@ -77,23 +87,27 @@ def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor
     if not isinstance(operation_key, str) or not operation_key.strip() or len(operation_key) > 128:
         raise ValidationError("Enter a stock movement operation key.")
     variant = locked_variant(variant)
-    amount = stock_quantity(amount, variant.inventory_unit)
+    unit = variant.stock_unit
+    amount = stock_quantity(amount, unit)
     if (
         (kind == StockMovement.Kind.OPENING and amount < 0)
         or (kind == StockMovement.Kind.ADJUSTMENT and amount == 0)
+        or (kind == StockMovement.Kind.SET and (unit != WeightUnit.G or amount < 0))
         or (kind == StockMovement.Kind.ORDER and amount >= 0)
     ):
         raise ValidationError("Enter a valid quantity for this stock movement.")
     identity = {
         "variant_key": variant.pk,
         "kind": kind,
-        "amount": amount,
         "reason": reason.strip(),
         "actor_id": actor.pk if actor else None,
     }
 
     def require_matching_movement(movement):
-        if any(getattr(movement, key) != value for key, value in identity.items()):
+        stored_amount = movement.after if kind == StockMovement.Kind.SET else movement.amount
+        if stored_amount != amount or any(
+            getattr(movement, key) != value for key, value in identity.items()
+        ):
             raise ValidationError("This operation key already belongs to a different stock change.")
         return movement
 
@@ -103,18 +117,20 @@ def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor
     balance = locked_balance(variant)
     if kind == StockMovement.Kind.OPENING and balance.pk:
         raise ValidationError("Opening stock can only be recorded once for a new variant.")
-    after = balance.on_hand + amount
-    if after < balance.reserved or after > MAX_STOCK:
+    after = amount if kind == StockMovement.Kind.SET else balance.on_hand + amount
+    maximum = MAX_WEIGHT_GRAMS if unit == WeightUnit.G else MAX_STOCK
+    if after < balance.reserved or after > maximum:
         raise ValidationError("This stock change would put the balance outside its allowed limits.")
     movement, created = StockMovement.objects.get_or_create(
         operation_key=operation_key,
         defaults={
             **identity,
+            "amount": after - balance.on_hand,
             "sku": balance.sku,
             "product_key": balance.product_key,
             "product_name": balance.product_name,
             "variant_label": balance.variant_label,
-            "inventory_unit": variant.inventory_unit,
+            "inventory_unit": unit,
             "before": balance.on_hand,
             "after": after,
             "actor_name": actor.get_username() if actor else "",
@@ -130,7 +146,7 @@ def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor
 @transaction.atomic
 def set_stock_threshold(variant, threshold):
     variant = locked_variant(variant)
-    threshold = stock_quantity(threshold, variant.inventory_unit)
+    threshold = stock_quantity(threshold, variant.stock_unit)
     if threshold < 0:
         raise ValidationError("The low-stock threshold cannot be negative.")
     balance = locked_balance(variant)

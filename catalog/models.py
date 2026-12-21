@@ -752,6 +752,19 @@ class ProductVariant(AttributedModel):
         return balance is not None and balance.is_low_stock
 
     @property
+    def stock_unit(self):
+        return (
+            WeightUnit.G
+            if self.product.inventory_type == Product.InventoryType.WEIGHT
+            else self.inventory_unit
+        )
+
+    @property
+    def below_purchase_minimum(self):
+        rule = getattr(self, "weight_purchase_rule", None)
+        return rule is not None and 0 < self.available_stock < rule.minimum_grams
+
+    @property
     def selling_price(self):
         return self.sale_price if self.is_on_sale else self.regular_price
 
@@ -801,7 +814,7 @@ class ProductVariant(AttributedModel):
         if (
             self.pk
             and InventoryBalance.objects.filter(variant_id=self.pk)
-            .exclude(inventory_unit=self.inventory_unit)
+            .exclude(inventory_unit=self.stock_unit)
             .exists()
         ):
             raise ValidationError(
@@ -955,7 +968,18 @@ def stock_unit_constraint(*fields):
         return checks
 
     return (models.Q(inventory_unit=ProductVariant.Unit.KG) & matches_precision(1)) | (
-        models.Q(inventory_unit=ProductVariant.Unit.EACH) & matches_precision(0)
+        models.Q(inventory_unit__in=[ProductVariant.Unit.EACH, WeightUnit.G]) & matches_precision(0)
+    )
+
+
+def stock_bounds(*fields):
+    legacy = models.Q()
+    weight = models.Q()
+    for field in fields:
+        legacy &= models.Q(**{f"{field}__range": (0, Decimal("9999999999.99"))})
+        weight &= models.Q(**{f"{field}__range": (0, MAX_WEIGHT_GRAMS)})
+    return (models.Q(inventory_unit=WeightUnit.G) & weight) | (
+        ~models.Q(inventory_unit=WeightUnit.G) & legacy
     )
 
 
@@ -968,20 +992,19 @@ class InventoryBalance(models.Model):
     product_name = models.CharField(max_length=200)
     variant_label = models.TextField()
     sku = models.CharField(max_length=100)
-    inventory_unit = models.CharField(max_length=5, choices=ProductVariant.Unit.choices)
-    on_hand = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    reserved = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    low_stock_threshold = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    inventory_unit = models.CharField(
+        max_length=5, choices=[*ProductVariant.Unit.choices, (WeightUnit.G, "g")]
+    )
+    on_hand = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    reserved = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    low_stock_threshold = models.DecimalField(max_digits=15, decimal_places=2, default=0)
 
     class Meta:
         permissions = [("adjust_variant_stock", "Can make manual variant stock adjustments")]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(
-                    on_hand__range=(0, Decimal("9999999999.99")),
-                    reserved__range=(0, models.F("on_hand")),
-                    low_stock_threshold__range=(0, Decimal("9999999999.99")),
-                ),
+                condition=stock_bounds("on_hand", "low_stock_threshold")
+                & models.Q(reserved__range=(0, models.F("on_hand"))),
                 name="inventory_balance_bounds",
             ),
             models.CheckConstraint(
@@ -1016,6 +1039,7 @@ class StockMovement(models.Model):
     class Kind(models.TextChoices):
         OPENING = "opening", "Opening stock"
         ADJUSTMENT = "adjustment", "Adjustment"
+        SET = "set", "Set stock"
         ORDER = "order", "Order deduction"
 
     variant_key = models.PositiveBigIntegerField()
@@ -1023,12 +1047,14 @@ class StockMovement(models.Model):
     product_name = models.CharField(max_length=200)
     variant_label = models.TextField()
     sku = models.CharField(max_length=100)
-    inventory_unit = models.CharField(max_length=5, choices=ProductVariant.Unit.choices)
+    inventory_unit = models.CharField(
+        max_length=5, choices=[*ProductVariant.Unit.choices, (WeightUnit.G, "g")]
+    )
     operation_key = models.CharField(max_length=128, unique=True)
     kind = models.CharField(max_length=10, choices=Kind.choices)
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-    before = models.DecimalField(max_digits=12, decimal_places=2)
-    after = models.DecimalField(max_digits=12, decimal_places=2)
+    amount = models.DecimalField(max_digits=15, decimal_places=2)
+    before = models.DecimalField(max_digits=15, decimal_places=2)
+    after = models.DecimalField(max_digits=15, decimal_places=2)
     reason = models.CharField(max_length=255)
     actor_id = models.PositiveBigIntegerField(null=True)
     actor_name = models.CharField(max_length=150, blank=True)
@@ -1050,16 +1076,14 @@ class StockMovement(models.Model):
                 condition=(
                     models.Q(kind="opening", before=0, amount__gte=0)
                     | (models.Q(kind="adjustment", actor_id__isnull=False) & ~models.Q(amount=0))
+                    | models.Q(kind="set", actor_id__isnull=False, inventory_unit=WeightUnit.G)
                     | models.Q(kind="order", amount__lt=0)
                 ),
                 name="stock_movement_kind_sign",
             ),
             models.CheckConstraint(
-                condition=models.Q(
-                    before__range=(0, Decimal("9999999999.99")),
-                    after__range=(0, Decimal("9999999999.99")),
-                    after=models.F("before") + models.F("amount"),
-                ),
+                condition=stock_bounds("before", "after")
+                & models.Q(after=models.F("before") + models.F("amount")),
                 name="stock_movement_reconciles",
             ),
             models.CheckConstraint(

@@ -1,13 +1,16 @@
 import json
 from decimal import Decimal, localcontext
 from io import StringIO
+from uuid import uuid4
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
-from catalog.models import Category, Product, ProductVariant, WeightPurchaseRule
+from catalog.models import Category, Product, ProductVariant, StockMovement, WeightPurchaseRule
 from catalog.weights import WeightUnit, validate_purchase_weight, weight_in_grams
 from tests.catalog_fixtures import create_product
 
@@ -129,3 +132,55 @@ class WeightFoundationTests(TestCase):
         report = json.loads(out.getvalue())
         self.assertEqual(report["multiple_sku_product_ids"], [legacy.pk])
         self.assertEqual(report["kg_balances"], 1)
+
+    @override_settings(ALLOWED_HOSTS=["testserver"])
+    def test_weight_stock_actions_use_one_gram_balance_and_keep_retries_safe(self):
+        admin = get_user_model().objects.create_superuser("weight-adjuster")
+        self.client.force_login(admin)
+        WeightPurchaseRule.objects.create(
+            variant=self.variant,
+            pricing_unit=WeightUnit.KG,
+            minimum_grams=250,
+            increment_grams=250,
+            allow_custom_weight=True,
+        )
+        adjustment = reverse("admin:catalog_stock_adjustment", args=[self.variant.pk])
+        history = reverse("admin:catalog_stock_history", args=[self.variant.pk])
+        page = self.client.get(adjustment)
+        self.assertContains(page, 'name="unit"')
+        self.assertContains(page, "Record opening stock")
+
+        def submit(action, quantity, unit, key=None):
+            return self.client.post(
+                adjustment,
+                {
+                    "action": action,
+                    "quantity": quantity,
+                    "unit": unit,
+                    "reason": "Physical count",
+                    "operation_key": key or uuid4(),
+                },
+            )
+
+        self.assertRedirects(submit("opening", "50.5", "kg"), history)
+        self.assertRedirects(submit("adjustment", "-750", "g"), history)
+        self.assertContains(submit("adjustment", "0.0001", "kg"), "whole grams")
+        self.assertContains(submit("adjustment", "-100", "kg"), "outside its allowed limits")
+        key = uuid4()
+        self.assertRedirects(submit("set", "0.125", "kg", key), history)
+        self.assertRedirects(submit("adjustment", "50", "g"), history)
+        self.assertRedirects(submit("set", "125", "g", key), history)
+        self.assertRedirects(submit("threshold", "0.5", "kg"), history)
+        balance = self.product.variants.get().inventory_balance
+        self.assertEqual(balance.inventory_unit, "g")
+        self.assertEqual(balance.on_hand, 175)
+        self.assertEqual(balance.low_stock_threshold, 500)
+        self.assertEqual(StockMovement.objects.filter(variant_key=self.variant.pk).count(), 4)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            type(balance).objects.filter(pk=balance.pk).update(on_hand=Decimal("175.1"))
+        overview = self.client.get(
+            reverse("admin:catalog_stock_overview"), {"status": "below_minimum"}
+        )
+        self.assertContains(overview, "Loose rice")
+        self.assertContains(overview, "175 g")
+        self.assertContains(self.client.get(history), "Set stock")
