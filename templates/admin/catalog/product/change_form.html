@@ -6,7 +6,7 @@
 {% block content_subtitle %}{% endblock %}
 {% block object-tools %}{% endblock %}
 {% block field_sets %}
-<div data-product-editor>
+<div data-product-editor{% if original.inventory_type == "weight" %} data-weight-product{% endif %}>
 {% if add or has_change_permission %}<input type="hidden" name="product_editor" value="1">{% endif %}
 <div class="product-editor-tabs" role="tablist" aria-label="Product editor sections">
   <button type="button" id="editor-tab-basic" role="tab" data-editor-tab="basic" aria-controls="editor-panel-basic" aria-selected="true">Basic Info</button>
@@ -21,9 +21,11 @@
 </template></section>
 <section id="editor-panel-variants" role="tabpanel" aria-labelledby="editor-tab-variants" data-editor-panel="variants" tabindex="0" hidden><template data-panel-content>
   <article class="retail-card variant-section">
-    <div class="retail-card-heading"><h2>Default variant</h2></div>
+    <div class="retail-card-heading"><h2>Default SKU</h2></div>
     {% for fieldset in adminform %}{% if fieldset.name == "Variants" %}{% include "catalog/product_editor_fieldset.html" with name="variants" %}{% endif %}{% endfor %}
   </article>
+  <p data-weight-only{% if original.inventory_type != "weight" %} hidden{% endif %}>A weight product uses one SKU. Preset weights do not create additional variants.</p>
+  <div data-each-variants{% if original.inventory_type == "weight" %} hidden{% endif %}>
   {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}
   {% if add or has_change_permission %}{{ scope.formset.management_form }}{% endif %}
   {{ scope.formset.non_form_errors }}
@@ -40,6 +42,7 @@
     <template data-new-variant>{% with form=scope.formset.empty_form %}<article class="retail-card variant-section" data-variant-card="{{ form.prefix }}"><div class="retail-card-heading"><h2 data-variant-title>New variant</h2></div>{% include "catalog/product_editor_variant_fields.html" %}</article>{% endwith %}</template>
   {% endif %}
   {% endif %}{% endfor %}
+  </div>
 </template></section>
 <section id="editor-panel-photos" role="tabpanel" aria-labelledby="editor-tab-photos" data-editor-panel="photos" tabindex="0" hidden><template data-panel-content>
   <div class="product-photo-selector"><label for="product-gallery-variant">Variant gallery</label>
@@ -64,8 +67,20 @@
     <div class="retail-card-heading"><h2>Availability and visibility</h2></div>
     <div class="variant-fields"><label><input type="checkbox" checked disabled> Track inventory</label></div>
     {% for fieldset in adminform %}{% if fieldset.name == "Availability" %}{% include "catalog/product_editor_fieldset.html" with name="availability" %}{% endif %}{% endfor %}
-    {% if original %}<div class="variant-fields"><p>Available {{ original.default_variant.available_stock|floatformat:"-2" }} {{ original.default_variant.inventory_unit }}</p>{% if can_view_stock_history %}<a href="{% url 'admin:catalog_stock_history' original.default_variant.pk %}">Stock history</a>{% endif %}{% if can_adjust_variant_stock %}<a href="{% url 'admin:catalog_stock_adjustment' original.default_variant.pk %}">Adjust stock</a>{% endif %}</div>{% endif %}
+    {% if original and original.inventory_type != "weight" %}<div class="variant-fields"><p>Available {{ original.default_variant.available_stock|floatformat:"-2" }} {{ original.default_variant.inventory_unit }}</p>{% if can_view_stock_history %}<a href="{% url 'admin:catalog_stock_history' original.default_variant.pk %}">Stock history</a>{% endif %}{% if can_adjust_variant_stock %}<a href="{% url 'admin:catalog_stock_adjustment' original.default_variant.pk %}">Adjust stock</a>{% endif %}</div>{% endif %}
   </article>
+  <div data-weight-only{% if original.inventory_type != "weight" %} hidden{% endif %}>
+    <article class="retail-card variant-section">
+      {% if add or has_change_permission %}
+        {% for fieldset in adminform %}{% if fieldset.name == "Weight purchase rules" %}{% include "catalog/product_editor_fieldset.html" with name="weight" %}{% endif %}{% endfor %}
+      {% else %}
+        <div class="retail-card-heading"><h2>Weight purchase rules</h2></div>
+        {% with rule=original.default_variant.weight_purchase_rule %}
+        {% if rule %}<div class="variant-fields"><p>Minimum {{ rule.minimum_grams }} g</p><p>Increment {{ rule.increment_grams }} g</p><p>Presets {% for grams in rule.preset_grams %}{{ grams }} g{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</p><p>Custom weight {{ rule.allow_custom_weight|yesno:"allowed,unavailable" }}</p></div>{% endif %}
+        {% endwith %}
+      {% endif %}
+    </article>
+  </div>
   {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}
   <div data-stock-cards>
     {% for form in scope.formset.forms %}
@@ -79,4 +94,4 @@
 {% endblock %}
 {% block inline_field_sets %}{% endblock %}
 {% block submit_buttons_bottom %}<div class="product-form-actions{% if change and has_delete_permission %} has-delete{% endif %}">{% if change and has_delete_permission %}<a class="retail-button danger deletelink category-delete-link" href="{% url opts|admin_urlname:'delete' original.pk|admin_urlquote %}">Delete</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">{% if has_change_permission or add %}Cancel{% else %}Close{% endif %}</a>{% if has_change_permission or add %}<button type="submit" name="_save" class="retail-button">Save changes</button>{% endif %}</div>{% endblock %}
-{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script defer src="{% static 'catalog/admin/product_editor.js' %}?v=1"></script>{% endblock %}
+{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script defer src="{% static 'catalog/admin/product_editor.js' %}?v=2"></script>{% endblock %}

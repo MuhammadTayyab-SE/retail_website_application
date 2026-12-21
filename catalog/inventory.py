@@ -35,7 +35,13 @@ def stock_quantity(value, unit):
 
 def locked_variant(variant):
     # Checkout locks all parent products by PK, then all variants by PK, before balances.
-    product = Product.objects.select_for_update().only("pk", "name").get(pk=variant.product_id)
+    product = (
+        Product.objects.select_for_update()
+        .only("pk", "name", "inventory_type")
+        .get(pk=variant.product_id)
+    )
+    if product.inventory_type == Product.InventoryType.WEIGHT:
+        raise ValidationError("Weight stock management is not available yet.")
     variant = ProductVariant.objects.select_for_update().get(pk=variant.pk, product_id=product.pk)
     variant.product = product
     return variant

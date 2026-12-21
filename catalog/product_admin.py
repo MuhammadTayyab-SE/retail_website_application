@@ -186,7 +186,15 @@ class ProductAdmin(ProductAdminBase):
     fieldsets = [
         (
             "Basic Info",
-            {"fields": ["name", ("parent_category", "category"), "brand", "description"]},
+            {
+                "fields": [
+                    "name",
+                    "inventory_type",
+                    ("parent_category", "category"),
+                    "brand",
+                    "description",
+                ]
+            },
         ),
         (
             "Variants",
@@ -207,13 +215,29 @@ class ProductAdmin(ProductAdminBase):
     ]
 
     def get_fieldsets(self, request, obj=None):
-        if obj is not None:
-            return self.fieldsets
-        title, options = self.fieldsets[-1]
-        return [
-            *self.fieldsets[:-1],
-            (title, {**options, "fields": [*options["fields"], "opening_stock"]}),
-        ]
+        fieldsets = list(self.fieldsets)
+        if obj is None:
+            title, options = fieldsets[-1]
+            fieldsets[-1] = (title, {**options, "fields": [*options["fields"], "opening_stock"]})
+        if obj is None or obj.inventory_type == Product.InventoryType.WEIGHT:
+            fieldsets.append(
+                (
+                    "Weight purchase rules",
+                    {
+                        "description": (
+                            "Set how customers will buy this SKU when weight checkout is ready. "
+                            "Stock is configured separately."
+                        ),
+                        "fields": [
+                            ("minimum_weight", "minimum_weight_unit"),
+                            ("purchase_increment", "purchase_increment_unit"),
+                            "weight_presets",
+                            "allow_custom_weight",
+                        ],
+                    },
+                )
+            )
+        return fieldsets
 
     def parent_category(self, obj):
         return obj.category.parent
@@ -262,6 +286,10 @@ class ProductAdmin(ProductAdminBase):
         if not inline.has_add_permission(request, obj):
             inline.max_num = 0
         inlines = [inline]
+        if (obj and obj.inventory_type == Product.InventoryType.WEIGHT) or (
+            obj is None and request.POST.get("inventory_type") == Product.InventoryType.WEIGHT
+        ):
+            return inlines
         if (
             request.method != "POST"
             or "product_editor" in request.POST
@@ -457,6 +485,10 @@ class ProductAdmin(ProductAdminBase):
         product = get_object_or_404(Product.objects.select_for_update(), pk=object_id)
         if not self.has_view_or_change_permission(request, product):
             raise PermissionDenied
+        if product.inventory_type == Product.InventoryType.WEIGHT:
+            if request.method == "POST" or variant_id is None:
+                raise PermissionDenied("Configure the default weight SKU on the product page.")
+            return HttpResponseRedirect(reverse("admin:catalog_product_change", args=[product.pk]))
         editable = self.has_change_permission(request, product)
         if request.method == "POST" and not editable or variant_id is None and not editable:
             raise PermissionDenied
