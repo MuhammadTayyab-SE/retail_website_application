@@ -1,0 +1,35 @@
+<div class="banner-adjustment" data-banner-artwork>
+  <div class="banner-artwork-meta">
+    <p class="banner-editor-muted"><span data-banner-dimensions>Choose a placement for artwork dimensions</span> · JPEG, PNG or WebP · up to 8 MB</p>
+    <span class="banner-editor-chip" data-banner-file-status>{% if widget.is_initial %}Saved image{% else %}No image{% endif %}</span>
+  </div>
+  <label class="banner-upload" data-banner-upload>
+    <span class="banner-upload-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+    </span>
+    <strong data-banner-upload-title>{% if widget.is_initial %}Replace image{% else %}Choose an image{% endif %}</strong>
+    <span class="banner-editor-muted" data-banner-upload-hint>Browse files or drop an image here</span>
+    <input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>
+  </label>
+  {% if widget.is_initial and not widget.required %}
+  <label class="banner-editor-check"><input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.attrs.checked %} checked{% endif %}> Remove saved mobile artwork</label>
+  {% endif %}
+  <button type="button" class="retail-button secondary banner-discard-upload" data-banner-discard-upload hidden>Remove selected image</button>
+  <div class="banner-preview-stage">
+    <div class="banner-artwork-frame" data-banner-frame>
+      <img alt="Artwork preview" hidden>
+      <span data-banner-empty>Artwork preview</span>
+    </div>
+  </div>
+  <div class="banner-crop-controls" data-banner-crop-controls hidden>
+    <label>Horizontal position <input type="range" min="0" max="100" value="50" data-crop-key="x"></label>
+    <label>Vertical position <input type="range" min="0" max="100" value="50" data-crop-key="y"></label>
+    <label>Zoom <input type="range" min="100" max="200" value="100" data-crop-key="zoom"></label>
+    <div class="banner-crop-actions">
+      <button type="button" class="retail-button" data-confirm-crop>Confirm crop</button>
+      <button type="button" class="retail-button secondary" data-reset-crop>Reset</button>
+      <button type="button" class="retail-button secondary" data-cancel-crop>Cancel adjustment</button>
+    </div>
+    <p data-banner-crop-status role="status"></p>
+  </div>
+</div>

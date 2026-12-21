@@ -4,8 +4,9 @@ from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
 from catalog.inventory import VARIANTS_WITH_STOCK
-from catalog.models import Product
+from catalog.models import Brand, Product
 from catalog.shop_forms import ShopFilterForm
+from catalog.shop_targeting import TARGET_ID_FIELDS, apply_catalog_targeting
 from catalog.views import storefront_categories
 
 
@@ -38,24 +39,11 @@ def shop(request):
             products = products.filter(
                 Q(name__icontains=values["q"]) | Q(variants__sku__icontains=values["q"])
             )
-        if values["category"]:
-            selected = set(values["category"])
-            category_ids = set()
-            for entry in categories:
-                category = entry["category"]
-                if str(category.pk) in selected or category.parent_id in category_ids:
-                    category_ids.add(category.pk)
-            products = products.filter(category_id__in=category_ids)
+        products = apply_catalog_targeting(products, values, categories)
         if values["unit"]:
             products = products.filter(
                 variants__inventory_unit__in=values["unit"], variants__is_active=True
             )
-        if values["min_price"] is not None:
-            products = products.filter(selling_price__gte=values["min_price"])
-        if values["max_price"] is not None:
-            products = products.filter(selling_price__lte=values["max_price"])
-        if values["sale"]:
-            products = products.filter(display_on_sale=values["sale"] == "sale")
         if values["stock"]:
             products = products.with_selling_stock()
             if values["stock"] == "in":
@@ -75,16 +63,39 @@ def shop(request):
     parameters = request.GET.copy()
     parameters.pop("page", None)
     parameters.pop("per_page", None)
+    applied_filters = []
+    child_category_ids = {str(pk) for pk, root in roots.items() if pk != root.pk}
+    if values:
+        for name in TARGET_ID_FIELDS:
+            if not values[name]:
+                continue
+            parameters.setlist(name, values[name])
+            if name == "subcategory":
+                continue
+            labels = dict(form.fields[name].choices)
+            for selected_value in values[name]:
+                if name == "category" and selected_value in child_category_ids:
+                    continue
+                remaining = parameters.copy()
+                remaining.setlist(
+                    name, [value for value in values[name] if value != selected_value]
+                )
+                applied_filters.append((labels[selected_value], remaining.urlencode()))
+        for name, label in (("sale", "Sale"), ("min_price", "Min. PKR"), ("max_price", "Max. PKR")):
+            if values[name] in (None, ""):
+                continue
+            remaining = parameters.copy()
+            remaining.pop(name)
+            display_value = (
+                dict(form.fields[name].choices)[values[name]]
+                if name == "sale"
+                else (f"{label} {values[name]:.2f}")
+            )
+            applied_filters.append((display_value, remaining.urlencode()))
     selected_categories = values.get("category", [])
     selected = next(iter(selected_categories), "")
-    selected_child_categories = [
-        entry["category"]
-        for entry in categories
-        if entry["category"].parent_id is not None
-        and str(entry["category"].pk) in selected_categories
-    ]
     has_active_filters = (
-        any(values.get(name) for name in ("category", "unit", "sale", "stock"))
+        any(values.get(name) for name in (*TARGET_ID_FIELDS, "unit", "sale", "stock"))
         or values.get("min_price") is not None
         or values.get("max_price") is not None
     )
@@ -96,9 +107,23 @@ def shop(request):
         ),
         "filter_form": form,
         "selected_categories": selected_categories,
-        "selected_child_categories": selected_child_categories,
-        "category_filter_scrollable": len(top_categories) + len(selected_child_categories) > 15,
+        "category_filter_scrollable": len(top_categories) > 15,
         "has_active_filters": has_active_filters,
+        "applied_filters": applied_filters,
+        "filter_values": values,
+        "brand_filter_choices": (
+            Brand.objects.filter(Q(is_active=True) | Q(pk__in=values["brand"])).values_list(
+                "pk", "name"
+            )
+            if values.get("brand")
+            else ()
+        ),
+        "retained_filters": [
+            (name, value)
+            for name in ("unit", "stock", "subcategory")
+            for value in parameters.getlist(name)
+        ]
+        + [("category", value) for value in selected_categories if value in child_category_ids],
         "query": request.GET.get("q", "")[:200],
         "selected": selected,
         "selected_category": next(

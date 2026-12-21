@@ -2,6 +2,7 @@ from django.http import JsonResponse
 from django.urls import path
 from django.views.decorators.http import require_safe
 
+from catalog.banner_media import public_banner_image
 from catalog.product_views import product_detail, similar_products
 from catalog.shop_views import shop
 from catalog.views import (
@@ -31,6 +32,9 @@ def health(request):
 urlpatterns = [
     path("", home02, name="home"),
     path("home/categories/<int:pk>/", homepage_category_section, name="homepage-category-section"),
+    path(
+        "banners/<int:pk>/<str:device>/<str:version>/", public_banner_image, name="banner-artwork"
+    ),
     path("shop/", shop, name="shop"),
     path("checkout/", checkout_views.checkout_page, name="checkout"),
     path("checkout/quote/", checkout_views.checkout_quote, name="checkout-quote"),

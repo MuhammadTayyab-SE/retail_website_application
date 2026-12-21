@@ -1,6 +1,7 @@
 <div class="rtsb-archive-filters has-mobile-toggle">
   <form id="shop-filters" class="rtsb-archive-filters-wrapper vertical-layout no-collapse count-align-right shop-filter-form" method="get" action="{% url 'shop' %}" data-shop-filters>
     <input type="hidden" name="view" value="{% if list_view %}list{% else %}grid{% endif %}">
+    {% for name,value in retained_filters %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <section class="rtsb-product-filters">
       <div class="filter-title-wrapper"><h3 class="widget-title">Search Products</h3></div>
       <label class="screen-reader-text" for="shop-query">Product name or SKU</label>
@@ -14,10 +15,25 @@
     <section class="rtsb-product-filters rtsb-categories">
       <div class="filter-title-wrapper"><h3 id="shop-category-filter-heading" class="widget-title">Filter by Categories</h3></div>
       <div class="shop-filter-options{% if category_filter_scrollable %} shop-category-filter-scroll{% endif %}"{% if category_filter_scrollable %} role="region" aria-labelledby="shop-category-filter-heading" tabindex="0"{% endif %}>{% for entry in homepage_categories %}
-        <label><input type="checkbox" name="category" value="{{ entry.category.name }}" {% if entry.category.pk|stringformat:'s' in selected_categories %}checked{% endif %}><span>{{ entry.category.name }}</span><small>({{ entry.product_count }})</small></label>
-      {% empty %}<p>No categories available.</p>{% endfor %}
-      {% for category in selected_child_categories %}<label><input type="checkbox" name="category" value="{{ category.name }}" checked><span>{{ category.name }}</span></label>{% endfor %}</div>
+        <label><input type="checkbox" name="category" value="{{ entry.category.pk }}" {% if entry.category.pk|stringformat:'s' in selected_categories %}checked{% endif %}><span>{{ entry.category.name }}</span><small>({{ entry.product_count }})</small></label>
+      {% empty %}<p>No categories available.</p>{% endfor %}</div>
     </section>
+    {% if filter_values.brand %}
+    <section class="rtsb-product-filters">
+      <div class="filter-title-wrapper"><h3 class="widget-title">Brands</h3></div>
+      <div class="shop-filter-options shop-target-options">{% for value,label in brand_filter_choices %}
+        <label><input type="checkbox" name="brand" value="{{ value }}" {% if value|stringformat:'s' in filter_values.brand %}checked{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}</div>
+    </section>
+    {% endif %}
+    {% if filter_values.product %}
+    <section class="rtsb-product-filters">
+      <div class="filter-title-wrapper"><h3 class="widget-title">Selected products</h3></div>
+      <div class="shop-filter-options shop-target-options">{% for value,label in filter_form.fields.product.choices %}
+        <label><input type="checkbox" name="product" value="{{ value }}" checked><span>{{ label }}</span></label>
+      {% endfor %}</div>
+    </section>
+    {% endif %}
     <section class="rtsb-product-filters">
       <div class="filter-title-wrapper"><h3 class="widget-title">Filter by Sale</h3></div>
       <div class="shop-filter-options">{% for value,label in filter_form.fields.sale.choices %}<label><input type="radio" name="sale" value="{{ value }}" {% if filter_form.sale.value|default:'' == value %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>

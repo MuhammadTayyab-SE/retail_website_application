@@ -4,7 +4,7 @@ from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from catalog.models import Category, Product, ProductVariant
+from catalog.models import Brand, Category, Product, ProductVariant
 from tests.catalog_fixtures import create_product, create_products, new_product
 
 
@@ -64,7 +64,8 @@ class ShopTests(TestCase):
         self.assertEqual(response.context["selected_categories"], [str(self.parent.pk)])
         child = self.client.get(reverse("shop"), {"category": "Fruit"})
         self.assertEqual(list(child.context["page_obj"]), [self.sale])
-        self.assertContains(child, 'name="category" value="Fruit" checked')
+        self.assertContains(child, f'type="hidden" name="category" value="{self.child.pk}"')
+        self.assertNotContains(child, 'aria-label="Remove Fresh / Fruit filter"')
         missing = self.client.get(reverse("shop"), {"category": "Missing department"})
         self.assertEqual(list(missing.context["page_obj"]), [])
         self.assertTrue(missing.context["filter_form"].errors)
@@ -106,6 +107,50 @@ class ShopTests(TestCase):
         self.assertEqual(list(response.context["page_obj"]), [self.sale])
         self.assertContains(response, "PKR 5.01")
         self.assertNotContains(response, "Regular pear")
+
+    def test_banner_targets_are_or_within_type_and_and_across_types(self):
+        brand = Brand.objects.create(name="Orchard")
+        alternate = Brand.objects.create(name="Pantry Co")
+        Product.objects.filter(pk=self.sale.pk).update(brand=brand)
+        Product.objects.filter(pk=self.regular.pk).update(brand=alternate)
+        response = self.client.get(
+            reverse("shop"),
+            {
+                "category": [self.parent.pk, self.other.pk],
+                "subcategory": self.child.pk,
+                "brand": [brand.pk, alternate.pk],
+                "product": [self.sale.pk, self.regular.pk],
+                "min_price": "5.00",
+                "sale": "sale",
+            },
+        )
+        self.assertEqual(list(response.context["page_obj"]), [self.sale])
+        applied = dict(response.context["applied_filters"])
+        self.assertIn("Orchard", applied)
+        self.assertNotIn(f"brand={brand.pk}", applied["Orchard"])
+        self.assertIn(f"brand={alternate.pk}", applied["Orchard"])
+        self.assertIn(f"subcategory={self.child.pk}", applied["Orchard"])
+        self.assertContains(response, 'aria-label="Remove Orchard filter"')
+        self.assertContains(response, f'type="hidden" name="subcategory" value="{self.child.pk}"')
+        self.assertNotContains(response, '<h3 class="widget-title">Subcategories</h3>')
+        self.assertNotContains(response, 'aria-label="Remove Fresh / Fruit filter"')
+
+    def test_missing_exact_target_cannot_broaden_results(self):
+        for data in (
+            {"product": [self.sale.pk, 999999]},
+            {"brand": 999999},
+            {"subcategory": self.parent.pk},
+            {"category": self.other.pk, "subcategory": self.child.pk},
+        ):
+            with self.subTest(data=data):
+                response = self.client.get(reverse("shop"), data)
+                self.assertEqual(list(response.context["page_obj"]), [])
+
+    def test_hidden_exact_selection_does_not_disclose_name_or_hide_visible_or_match(self):
+        Product.objects.filter(pk=self.regular.pk).update(is_active=False)
+        response = self.client.get(reverse("shop"), {"product": [self.sale.pk, self.regular.pk]})
+        self.assertEqual(list(response.context["page_obj"]), [self.sale])
+        self.assertNotContains(response, self.regular.name)
 
     def test_database_price_annotation_matches_existing_business_logic(self):
         for product in Product.objects.with_selling_price():

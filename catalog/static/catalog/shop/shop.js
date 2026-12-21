@@ -5,6 +5,14 @@
     control.addEventListener('change', () => form.requestSubmit());
   });
   const toggle = document.querySelector('.product-filter-toggle');
+  const appliedToggle = document.querySelector('.shop-applied-filters-toggle');
+  if (appliedToggle) {
+    appliedToggle.addEventListener('click', () => {
+      const expanded = appliedToggle.getAttribute('aria-expanded') === 'true';
+      appliedToggle.setAttribute('aria-expanded', String(!expanded));
+    });
+    appliedToggle.hidden = false;
+  }
   const panel = document.querySelector('.rtsb-archive-filters');
   const originalParent = panel?.parentElement;
   const mobileHost = document.querySelector('#shop-mobile-filters');

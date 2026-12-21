@@ -1,0 +1,20 @@
+{% load admin_urls i18n %}
+<div class="submit-row banner-editor-savebar">
+  {% if show_save %}
+    <p class="banner-editor-muted">Preview artwork before saving.</p>
+  {% endif %}
+  <div class="banner-editor-save-actions">
+    {% if show_delete_link and original %}
+      {% url opts|admin_urlname:'delete' original.pk|admin_urlquote as delete_url %}
+      <a href="{% add_preserved_filters delete_url %}" class="retail-button danger banner-editor-delete-action">{% translate "Delete banner" %}</a>
+    {% endif %}
+    {% if show_save_and_add_another %}<button type="submit" name="_addanother" value="1" class="retail-button secondary">Save and add another</button>{% endif %}
+    {% if show_save_and_continue %}<button type="submit" name="_continue" value="1" class="retail-button secondary">Save and continue</button>{% endif %}
+    {% if show_save_as_new %}<button type="submit" name="_saveasnew" value="1" class="retail-button secondary">Save as new</button>{% endif %}
+    {% if show_close %}
+      {% url opts|admin_urlname:'changelist' as changelist_url %}
+      <a href="{% add_preserved_filters changelist_url %}" class="retail-button secondary">Close</a>
+    {% endif %}
+    {% if show_save %}<button type="submit" name="_save" value="1" class="retail-button">Save banner</button>{% endif %}
+  </div>
+</div>

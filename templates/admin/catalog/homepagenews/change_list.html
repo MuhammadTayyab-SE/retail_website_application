@@ -1,0 +1,96 @@
+{% extends "admin/change_list.html" %}
+{% load static admin_urls admin_list %}
+
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/homepage-news.css' %}?v=2">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/announcements.js' %}"></script>{% endblock %}
+{% block content_title %}
+  <div class="retail-page-heading news-page-heading">
+    <div><h1>Announcements</h1><p>Manage the announcements customers see on your homepage.</p></div>
+    {% if has_add_permission %}<a class="retail-button" data-announcement-editor href="{% url opts|admin_urlname:'add' %}">Add announcement</a>{% endif %}
+  </div>
+{% endblock %}
+{% block content %}
+  <div class="news-workspace">
+    <section class="retail-card news-visibility" aria-labelledby="news-visibility-title">
+      <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></span>
+      <div class="news-visibility-copy">
+        <div class="news-visibility-heading">
+          <h2 id="news-visibility-title">Storefront visibility</h2>
+          <span class="news-status{% if news_enabled %} news-status-active{% endif %}">{% if news_enabled %}Active{% else %}Paused{% endif %}</span>
+        </div>
+        <p>{% if news_enabled %}Active announcements appear on the homepage.{% else %}The homepage ticker is hidden. Enable announcements to show your active items again.{% endif %}</p>
+      </div>
+      {% if can_change_news %}
+      <form method="post" data-announcement-status action="{% url 'admin:catalog_homepagenews_visibility' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        {% csrf_token %}
+        <input type="hidden" name="enabled" value="{% if news_enabled %}0{% else %}1{% endif %}">
+        <button class="news-switch" type="submit" role="switch" aria-checked="{{ news_enabled|yesno:'true,false' }}" aria-label="Show announcements on the homepage">
+          <span class="news-switch-track" aria-hidden="true"></span><span>{% if news_enabled %}Pause announcements{% else %}Enable announcements{% endif %}</span>
+        </button>
+      </form>
+      {% endif %}
+    </section>
+    <section class="retail-card news-management" aria-labelledby="news-management-title">
+      <div class="retail-card-heading">
+        <h2 id="news-management-title">Manage announcements</h2>
+        <span class="news-status">{{ cl.result_count }} announcement{{ cl.result_count|pluralize }}</span>
+      </div>
+      <form method="get" class="news-search" role="search" aria-label="Search announcements">
+        <div class="news-search-field"><label for="announcement-query">Search announcements</label><input id="announcement-query" type="search" name="q" value="{{ cl.query }}" placeholder="Search by text"></div>
+        <div class="news-search-field"><label for="announcement-filter-status">Status</label><select id="announcement-filter-status" name="is_active__exact">
+          <option value="">All statuses</option>
+          <option value="1"{% if request.GET.is_active__exact == '1' %} selected{% endif %}>Active</option>
+          <option value="0"{% if request.GET.is_active__exact == '0' %} selected{% endif %}>Inactive</option>
+        </select></div>
+        <div class="news-search-actions">
+          <button type="submit" class="retail-button secondary">Apply filters</button>
+          {% if cl.query or cl.has_active_filters %}<a href="{% url opts|admin_urlname:'changelist' %}">Clear filters</a>{% endif %}
+        </div>
+      </form>
+      {% if cl.result_list %}
+      <ul class="news-items" aria-label="Announcements">
+        {% for item in cl.result_list %}
+        <li class="news-item">
+          <div class="news-item-body">
+            <h3>{{ item.text }}</h3>
+            <div class="news-item-meta">
+              <span class="news-status{% if item.is_active %} news-status-active{% endif %}">{% if item.is_active %}Active{% else %}Inactive{% endif %}</span>
+              <span>Display order {{ item.display_order }}</span>
+            </div>
+          </div>
+          <div class="news-item-actions">
+            {% if can_change_news %}
+            <form method="post" data-announcement-status action="{% url 'admin:catalog_homepagenews_status' item.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+              {% csrf_token %}
+              <input type="hidden" name="active" value="{% if item.is_active %}0{% else %}1{% endif %}">
+              <button class="news-switch" type="submit" role="switch" aria-checked="{{ item.is_active|yesno:'true,false' }}" aria-label="Publish {{ item.text }}">
+                <span class="news-switch-track" aria-hidden="true"></span>
+              </button>
+            </form>
+            {% endif %}
+            <a class="retail-button secondary" {% if can_change_news %}data-announcement-editor{% endif %} href="{% url opts|admin_urlname:'change' item.pk %}">{% if can_change_news %}Edit{% else %}View{% endif %}<span class="visually-hidden"> {{ item.text }}</span></a>
+            {% if can_delete_news %}<a class="news-remove" href="{% url opts|admin_urlname:'delete' item.pk %}">Delete<span class="visually-hidden"> {{ item.text }}</span></a>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% pagination cl %}
+      {% else %}
+      <div class="news-empty">
+        {% if cl.query or cl.has_active_filters %}
+          <h3>No matching announcements</h3><p>Try another search or clear your filters.</p>
+        {% else %}
+          <h3>No announcements yet</h3>
+          {% if has_add_permission %}<p>Add an offer, a store update, or a change in hours.</p>
+          <a class="retail-button" data-announcement-editor href="{% url opts|admin_urlname:'add' %}">Add first announcement</a>{% endif %}
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+  <dialog class="news-dialog" aria-labelledby="news-dialog-title">
+    <header class="news-dialog-header"><h2 id="news-dialog-title">Announcement</h2><button type="button" class="retail-button secondary" data-close-announcement>Close</button></header>
+    <p class="news-dialog-status" role="status"></p>
+    <div class="news-dialog-content"></div>
+  </dialog>
+{% endblock %}

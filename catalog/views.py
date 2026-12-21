@@ -6,8 +6,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
+from catalog.banner_placements import CATEGORY_RAIL
+from catalog.banners import resolve_banners
 from catalog.inventory import VARIANTS_WITH_STOCK
-from catalog.models import Category, Product, ProductPhoto
+from catalog.models import Category, HomepageNews, HomepageNewsSettings, Product, ProductPhoto
 from config.admin import site
 
 HOMEPAGE_CAROUSEL_SIZE = 24
@@ -74,18 +76,10 @@ def home02(request):
     sale_products = list(products.with_selling_price().filter(display_on_sale=True)[:7])
     # Sales history is not recorded yet; use a stable live-catalog fallback.
     best_selling_products = list(products.order_by("name", "pk")[:5])
-    banner_products = list(
-        catalog_products.filter(
-            variants__is_default=True, variants__is_active=True, variants__photos__is_primary=True
-        )
-        .with_selling_price()
-        .order_by("-display_on_sale", F("created_at").desc(nulls_last=True), "-pk")[:2]
-    )
-    hero_products = list(
-        catalog_products.filter(
-            variants__is_default=True, variants__is_active=True, variants__photos__is_primary=True
-        ).order_by(F("created_at").desc(nulls_last=True), "-pk")[:3]
-    )
+    banners = {
+        key.replace(".", "_"): cards
+        for key, cards in resolve_banners(categories, known_products=any(counts.values())).items()
+    }
     top_rated_products = list(products.order_by("?")[:5])
     prefetch_related_objects(
         [
@@ -94,8 +88,6 @@ def home02(request):
             *sale_products,
             *best_selling_products,
             *top_rated_products,
-            *banner_products,
-            *hero_products,
         ],
         VARIANTS_WITH_STOCK,
     )
@@ -104,8 +96,6 @@ def home02(request):
         *trending,
         *sale_products,
         *top_rated_products,
-        *banner_products,
-        *hero_products,
     ]:
         product.homepage_category = root_categories[product.category_id]
     context = {
@@ -127,8 +117,12 @@ def home02(request):
         "trending_products": trending,
         "homepage_sale_products": sale_products,
         "best_selling_products": best_selling_products,
-        "homepage_banner_products": banner_products,
-        "homepage_hero_products": hero_products,
+        "banners": banners,
+        "homepage_news": (
+            HomepageNews.objects.filter(is_active=True).values_list("text", flat=True)
+            if HomepageNewsSettings.is_enabled()
+            else ()
+        ),
         "homepage_top_rated_products": top_rated_products,
         "page_obj": page,
         "query": query,
@@ -162,10 +156,15 @@ def homepage_category_section(request, pk):
         return HttpResponse(status=204)
     for product in products:
         product.homepage_category = category
+    banners = resolve_banners(categories, category_id=category.pk, known_products=True)
     return render(
         request,
         "catalog/home02/dynamic/category-section.html",
-        {"category": category, "products": products},
+        {
+            "category": category,
+            "products": products,
+            "category_banners": banners.get(CATEGORY_RAIL),
+        },
     )
 
 

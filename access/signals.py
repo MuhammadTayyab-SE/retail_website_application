@@ -45,6 +45,19 @@ AUDITED_FIELDS = {
     "product",
     "image",
     "alt_text",
+    "placement",
+    "placement_category",
+    "target_mode",
+    "target_ids",
+    "sale_only",
+    "min_price",
+    "max_price",
+    "publication",
+    "starts_at",
+    "ends_at",
+    "priority",
+    "display_order",
+    "archived_at",
 }
 
 

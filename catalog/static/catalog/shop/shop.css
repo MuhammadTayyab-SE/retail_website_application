@@ -292,3 +292,52 @@
   .woo-shop-top .limit-sort-wrap { width: 100%; }
   .shop-list .shop-product .rt-thumb img { height: 180px; }
 }
+.shop-applied-filter-group { margin-bottom: 16px; }
+.shop-applied-filters-toggle { display: none; }
+#shop-applied-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shop-applied-filters li { min-width: 0; max-width: 100%; }
+.shop-applied-filters a {
+  display: inline-block;
+  padding: .35rem .65rem;
+  border: 1px solid currentColor;
+  border-radius: .375rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .shop-applied-filters-toggle:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid #d8dfda;
+    border-radius: 8px;
+    background: #fff;
+    color: #166647;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .shop-applied-filters-toggle:is(:hover, :focus-visible) { background: #edf7f1; }
+  .shop-applied-filters-toggle:focus-visible { outline: 2px solid #19815b; outline-offset: 2px; }
+  .shop-applied-filters-toggle span {
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .shop-applied-filters-toggle[aria-expanded="true"] span { transform: translateY(2px) rotate(225deg); }
+  .shop-applied-filters-toggle[aria-expanded="true"] + #shop-applied-filters { margin-top: 8px; }
+  .shop-applied-filters-toggle[aria-expanded="false"]:not([hidden]) + #shop-applied-filters { display: none; }
+}
+.shop-target-options {
+  max-height: 15rem;
+  overflow-y: auto;
+}

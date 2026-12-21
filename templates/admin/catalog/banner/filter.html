@@ -1,0 +1,9 @@
+<div class="banner-filter-field">
+  <label for="banner-{{ field.name }}">{{ field.label }}</label>
+  <select id="banner-{{ field.name }}" name="{{ field.name }}">
+    <option value="">{{ field.placeholder }}</option>
+    {% for value, label in field.choices %}
+      <option value="{{ value }}"{% if field.selected == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+</div>

@@ -1,5 +1,24 @@
 # Architecture
 
+## Dynamic Banner Management
+
+Keep banners in the catalog app and the retailer's existing database and image
+storage. A fixed placement registry determines supported layout frames. A
+registry key and optional stable category reference identify each group.
+The existing Retail Admin hosts the centralized module and uses existing
+catalog permissions and image handling.
+
+Homepage SSR resolves fixed placements. The existing lazy category HTML
+response carries only its relevant rail content. Banners link to the existing
+Shop GET route, and banner eligibility and Shop results share the same product
+visibility, targeting, displayed price and discount filters. Request-time
+selection uses bounded database batches and deterministic priority and order.
+Publication and expiry use the retailer's configured timezone. Independent
+retailer deployments retain their existing infrastructure.
+
+See the [placement audit and design](banner-management-plan.md) for
+model, request, media and query details.
+
 ## Repository evidence and proposed stack
 The initial setup found an empty repository and adopted Django/PostgreSQL (D-001).
 That finding is historical. At reviewed development 88c7536 the application contains

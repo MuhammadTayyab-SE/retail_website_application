@@ -50,6 +50,17 @@ body.retail-admin {
 .retail-admin .retail-navigation a:hover { background:var(--accent-hover); color:var(--card-bg); }
 .retail-admin .retail-navigation a[aria-current="page"] { background:var(--selected); color:var(--sidebar-bg); font-weight:650; }
 .retail-nav-label { color:var(--border); font-size:11px; letter-spacing:1px; text-transform:uppercase; margin:16px 16px 0; }
+.retail-nav-group > summary { display:flex; align-items:center; justify-content:space-between; min-height:44px; padding:8px 16px; border-radius:8px; color:var(--border); cursor:pointer; font-weight:650; list-style:none; }
+.retail-nav-group > summary::-webkit-details-marker { display:none; }
+.retail-nav-group > summary::after { content:""; width:8px; height:8px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); margin-inline-end:2px; }
+.retail-nav-group[open] > summary::after { transform:rotate(225deg); }
+.retail-nav-group > summary:hover, .retail-nav-group[data-nav-current] > summary { background:#26394c; color:white; }
+.retail-nav-items { display:grid; gap:3px; margin:.25rem 0 .375rem .75rem; border-inline-start:1px solid #45576b; padding-inline-start:.375rem; }
+.retail-admin .retail-nav-items > a { min-height:44px; padding:8px 12px; font-size:13px; }
+.retail-admin .retail-menu-close { display:none; }
+@media(max-width:1024px) {
+  .retail-admin .retail-menu-close { display:block; align-self:flex-end; min-height:44px; padding:6px 12px; margin-bottom:12px; border:1px solid #45576b; border-radius:8px; color:white; background:transparent; }
+}
 .retail-sidebar-account { margin-top:auto; padding-top:32px; }
 .retail-mobile-account { display:none; }
 .retail-sidebar-profile { display:flex; align-items:center; gap:12px; border-top:1px solid var(--muted); padding-top:24px; margin:0 8px; }

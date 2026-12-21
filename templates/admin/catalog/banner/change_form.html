@@ -1,0 +1,151 @@
+{% extends "admin/change_form.html" %}
+{% load admin_urls static tz %}
+
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/admin/banner.css' %}?v=4">
+{% endblock %}
+
+{% block content_title %}
+  <div class="retail-page-heading banner-editor-heading">
+    <div>
+      <h1>{{ title }}</h1>
+      <p>Configure artwork, Shop filters, and publication.</p>
+    </div>
+    <div class="banner-editor-heading-actions">
+      {% if change and not is_popup %}<a class="retail-button secondary" href="{% url 'admin:catalog_banner_history' original.pk|admin_urlquote %}">History</a>{% endif %}
+      <a class="retail-button secondary" href="{% url 'admin:catalog_banner_changelist' %}">Back to banners</a>
+    </div>
+  </div>
+{% endblock %}
+
+{% block object-tools %}{% endblock %}
+
+{% block form_top %}
+  {{ banner_frames|json_script:"banner-placement-frames" }}
+  <span data-original-banner-placement="{{ original.placement|default:'' }}"{% if original.archived_at %} data-banner-archived{% endif %} hidden></span>
+  {% if original and not has_change_permission %}
+    <p class="banner-editor-heading-actions">
+      <a class="retail-button secondary" href="{% url 'admin:catalog_banner_preview' original.pk 'desktop' %}">Preview desktop artwork</a>
+      {% if original.mobile_image %}<a class="retail-button secondary" href="{% url 'admin:catalog_banner_preview' original.pk 'mobile' %}">Preview mobile artwork</a>{% endif %}
+    </p>
+  {% endif %}
+{% endblock %}
+
+{% block field_sets %}
+  {% if add or has_change_permission %}
+  {% with form=adminform.form %}
+  <div class="banner-editor-layout">
+    <div class="banner-editor-stack">
+      <section class="retail-card banner-editor-card" aria-labelledby="banner-details-title">
+        <header class="banner-editor-card-heading"><h2 id="banner-details-title">Banner details</h2></header>
+        <div class="banner-editor-card-body banner-editor-fields">
+          {% include "admin/catalog/banner/editor_field.html" with field=form.name only %}
+          {% include "admin/catalog/banner/editor_field.html" with field=form.placement only %}
+          {% include "admin/catalog/banner/editor_field.html" with field=form.placement_category wide=True only %}
+          {% include "admin/catalog/banner/editor_field.html" with field=form.alt_text wide=True only %}
+        </div>
+      </section>
+
+      <section class="retail-card banner-editor-card" aria-labelledby="banner-artwork-title" data-banner-device-editor>
+        <header class="banner-editor-card-heading">
+          <h2 id="banner-artwork-title">Banner artwork</h2>
+          <p>Upload an image and adjust it to the fixed placement.</p>
+        </header>
+        <div class="banner-editor-card-body">
+          <div class="banner-device-tabs" role="tablist" aria-label="Artwork device" hidden>
+            <button id="banner-desktop-tab" type="button" role="tab" aria-controls="banner-desktop-panel" aria-selected="true" data-device-tab="desktop">Desktop <span>· Required</span>{% if form.desktop_image.errors or form.desktop_crop.errors %}<span class="banner-tab-error"> · Error</span>{% endif %}</button>
+            <button id="banner-mobile-tab" type="button" role="tab" aria-controls="banner-mobile-panel" aria-selected="false" data-device-tab="mobile">Mobile <span>· Optional</span>{% if form.mobile_image.errors or form.mobile_crop.errors %}<span class="banner-tab-error"> · Error</span>{% endif %}</button>
+          </div>
+          <div id="banner-desktop-panel" class="banner-device-panel" data-device-panel="desktop">
+            <h3 class="banner-device-fallback">Desktop artwork</h3>
+            {{ form.desktop_image.errors }}{{ form.desktop_crop.errors }}
+            {{ form.desktop_image }}{{ form.desktop_crop }}
+          </div>
+          <div id="banner-mobile-panel" class="banner-device-panel" data-device-panel="mobile">
+            <h3 class="banner-device-fallback">Mobile artwork</h3>
+            {{ form.mobile_image.errors }}{{ form.mobile_crop.errors }}
+            {{ form.mobile_image }}{{ form.mobile_crop }}
+            <p class="banner-editor-notice">Desktop artwork is used on mobile when you leave this image empty.</p>
+          </div>
+          {% if form.mobile_image.errors or form.mobile_crop.errors %}
+            <ul class="errorlist" data-banner-unsupported-mobile-errors hidden>
+              {% for error in form.mobile_image.errors %}<li>{{ error }}</li>{% endfor %}
+              {% for error in form.mobile_crop.errors %}<li>{{ error }}</li>{% endfor %}
+              <li>Choose a placement that supports mobile artwork to review this upload.</li>
+            </ul>
+          {% endif %}
+          {% include "admin/catalog/banner/editor_field.html" with field=form.review_crop check=True only %}
+        </div>
+      </section>
+    </div>
+
+    <div class="banner-editor-stack">
+      <section class="retail-card banner-editor-card" aria-labelledby="banner-targeting-title">
+        <header class="banner-editor-card-heading">
+          <h2 id="banner-targeting-title">Shop targeting</h2>
+          <p>Choose what customers see after clicking.</p>
+        </header>
+        <div class="banner-editor-card-body">
+          <fieldset class="banner-target-options" id="id_target_mode" data-banner-target-mode>
+            <legend class="visually-hidden">Target mode</legend>
+            {{ form.target_mode.errors }}
+            {% for option in form.target_mode %}
+              <label class="banner-target-option">
+                {{ option.tag }}
+                <span><strong>{{ option.choice_label }}</strong>
+                  {% if option.data.value == "all" %}<small>Open the Shop with all visible products.</small>
+                  {% else %}<small>Choose products, categories, brands, or offers.</small>{% endif %}
+                </span>
+              </label>
+            {% endfor %}
+          </fieldset>
+          <div class="banner-editor-fields banner-target-filters" data-banner-filters>
+            {% include "admin/catalog/banner/editor_field.html" with field=form.category wide=True only %}
+            {% include "admin/catalog/banner/editor_field.html" with field=form.subcategory wide=True only %}
+            {% include "admin/catalog/banner/editor_field.html" with field=form.brand wide=True only %}
+            {% include "admin/catalog/banner/editor_field.html" with field=form.product wide=True only %}
+            {% include "admin/catalog/banner/editor_field.html" with field=form.sale_only check=True wide=True only %}
+            {% include "admin/catalog/banner/editor_field.html" with field=form.min_price only %}
+            {% include "admin/catalog/banner/editor_field.html" with field=form.max_price only %}
+          </div>
+        </div>
+      </section>
+
+      <section class="retail-card banner-editor-card" aria-labelledby="banner-publication-title">
+        <header class="banner-editor-card-heading banner-editor-card-heading-inline">
+          <h2 id="banner-publication-title">Publication</h2>
+          <span class="banner-editor-chip" data-banner-status>{% if original.archived_at %}Archived{% elif form.is_active.value %}Active{% else %}Inactive{% endif %}</span>
+        </header>
+        <div class="banner-editor-card-body">
+          {% include "admin/catalog/banner/editor_field.html" with field=form.is_active check=True only %}
+          {% include "admin/catalog/banner/editor_field.html" with field=form.publication only %}
+          <div class="banner-editor-fields" data-banner-schedule>
+            {% include "admin/catalog/banner/editor_field.html" with field=form.starts_at wide=True only %}
+            {% include "admin/catalog/banner/editor_field.html" with field=form.ends_at wide=True only %}
+            {% get_current_timezone as banner_timezone %}
+            <p class="banner-editor-muted banner-editor-wide">Schedule times use {{ banner_timezone }}.</p>
+          </div>
+          {% include "admin/catalog/banner/editor_field.html" with field=form.priority only %}
+          {% include "admin/catalog/banner/editor_field.html" with field=form.display_order only %}
+          <div class="banner-editor-divider">
+            {% include "admin/catalog/banner/editor_field.html" with field=form.is_default check=True only %}
+          </div>
+        </div>
+      </section>
+
+      <section class="retail-card banner-editor-card" aria-labelledby="banner-summary-title" data-banner-summary hidden>
+        <header class="banner-editor-card-heading"><h2 id="banner-summary-title">Configuration summary</h2></header>
+        <dl class="banner-editor-card-body banner-editor-summary">
+          <div><dt>Placement</dt><dd data-summary-placement></dd></div>
+          <div><dt>Destination</dt><dd data-summary-target></dd></div>
+          <div><dt>Publication</dt><dd data-summary-publication></dd></div>
+        </dl>
+      </section>
+    </div>
+  </div>
+  {% endwith %}
+  {% else %}
+    {{ block.super }}
+  {% endif %}
+{% endblock %}

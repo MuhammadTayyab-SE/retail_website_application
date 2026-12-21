@@ -5,19 +5,17 @@
 {% include 'catalog/home02/snapshot/hero.html' %}
 {% include 'catalog/home02/snapshot/offer-ticker.html' %}
 {% include 'catalog/home02/snapshot/featured-and-sidebar.html' %}
-{% include 'catalog/home02/snapshot/promotions.html' %}
 {% include 'catalog/home02/snapshot/weekly-deals.html' %}
-{% include 'catalog/home02/snapshot/section-spacing.html' %}
+{% if banners.home_promotions_left or banners.home_promotions_center or banners.home_promotions_right %}
+  {% include 'catalog/home02/snapshot/promotions.html' %}
+{% endif %}
+{% if banners.home_presale_strip %}
+  {% include 'catalog/home02/snapshot/section-spacing.html' %}
+{% endif %}
 {% include 'catalog/home02/snapshot/sale-and-top-rated.html' %}
 {% if homepage_category_section_urls %}
   <div class="homepage-category-feed" data-homepage-category-feed>
     {{ homepage_category_section_urls|json_script:'homepage-category-section-urls' }}
-    <template data-homepage-category-group>
-      <div class="homepage-category-group">
-        <div class="homepage-category-banner" aria-hidden="true"></div>
-        <div class="homepage-category-group-sections"></div>
-      </div>
-    </template>
     <div class="homepage-category-loader" data-homepage-category-loader hidden>
       <p role="status"></p>
       <button type="button" class="shop-button btn-common" hidden>Load next category</button>

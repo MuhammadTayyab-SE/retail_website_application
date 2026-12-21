@@ -1,4 +1,7 @@
 <section class="homepage-category-section" aria-labelledby="homepage-category-{{ category.pk }}">
+  {% if category_banners %}
+    {% include 'catalog/home02/dynamic/banner.html' with banner=category_banners.0 frame="retail-banner-category" %}
+  {% endif %}
   <div class="rt-section-title style1">
     <div class="title-holder">
       <div class="heading-wrap button-display">

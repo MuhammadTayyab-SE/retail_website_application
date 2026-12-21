@@ -1,0 +1,43 @@
+{% extends "admin/change_form.html" %}
+{% load static admin_urls %}
+
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/homepage-news.css' %}?v=2">{% endblock %}
+{% block content_title %}
+  <div class="retail-page-heading news-page-heading">
+    <div><h1 data-news-editor-title>{% if add %}Add announcement{% elif has_change_permission %}Edit announcement{% else %}View announcement{% endif %}</h1></div>
+    <a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">Back to announcements</a>
+  </div>
+{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block field_sets %}
+  <div class="news-editor">
+    {% if has_change_permission or add %}
+      {% with editor=adminform.form %}
+      <div class="news-editor-field">
+        {{ editor.text.label_tag }}{{ editor.text }}{{ editor.text.errors }}
+      </div>
+      <div class="news-editor-options">
+        <div class="news-editor-field">
+          <label class="news-switch">{{ editor.is_active }}<span class="news-switch-track" aria-hidden="true"></span>Active</label>
+          {{ editor.is_active.errors }}
+        </div>
+        <div class="news-editor-field">
+          {{ editor.display_order.label_tag }}{{ editor.display_order }}
+          {% if editor.display_order.help_text %}<small id="{{ editor.display_order.auto_id }}_helptext">{{ editor.display_order.help_text }}</small>{% endif %}
+          {{ editor.display_order.errors }}
+        </div>
+      </div>
+      {% endwith %}
+    {% else %}
+      {% for fieldset in adminform %}{% include "admin/includes/fieldset.html" with heading_level=2 prefix="news" id_prefix=0 id_suffix=forloop.counter0 %}{% endfor %}
+    {% endif %}
+  </div>
+{% endblock %}
+{% block submit_buttons_bottom %}
+  {% if has_change_permission or add %}
+  <div class="news-editor-actions">
+    <a class="retail-button secondary" data-cancel-announcement href="{% url opts|admin_urlname:'changelist' %}">Cancel</a>
+    <button class="retail-button" type="submit" name="_save" value="1">{% if add %}Add announcement{% else %}Save changes{% endif %}</button>
+  </div>
+  {% endif %}
+{% endblock %}

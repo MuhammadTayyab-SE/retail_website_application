@@ -1,0 +1,18 @@
+<li class="banner-placement-card retail-card">
+  <div class="banner-placement-title">
+    <h3>{{ placement.label }}</h3>
+    <span>{{ placement.count }} banner{{ placement.count|pluralize }}</span>
+  </div>
+  <dl class="banner-placement-spec">
+    {% if placement.frame.mobile == placement.frame.desktop %}
+      <div><dt>Desktop and mobile</dt><dd>{{ placement.frame.desktop.0 }} × {{ placement.frame.desktop.1 }} px</dd></div>
+    {% else %}
+      <div><dt>{% if placement.frame.mobile %}Desktop{% else %}Desktop only{% endif %}</dt><dd>{{ placement.frame.desktop.0 }} × {{ placement.frame.desktop.1 }} px</dd></div>
+      {% if placement.frame.mobile %}<div><dt>Mobile</dt><dd>{{ placement.frame.mobile.0 }} × {{ placement.frame.mobile.1 }} px</dd></div>{% endif %}
+    {% endif %}
+  </dl>
+  <div class="banner-placement-actions">
+    <a href="{{ placement.list_url }}" class="retail-button secondary" aria-label="View banners for {{ placement.label }}">View banners</a>
+    {% if placement.add_url %}<a href="{{ placement.add_url }}" class="retail-button" aria-label="Add banner to {{ placement.label }}">Add banner</a>{% endif %}
+  </div>
+</li>

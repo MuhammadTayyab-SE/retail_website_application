@@ -1,10 +1,31 @@
 {% extends "admin/base_site.html" %}
-{% load static %}
-{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=2">{% endblock %}
+{% block content_title %}
+<div class="retail-page-heading"><div><h1>Settings</h1><p>Manage account security, order preferences, and storefront content.</p></div></div>
+{% endblock %}
 {% block content %}
-{% include "retail_admin/settings_tabs.html" %}
-<section class="retail-card retail-settings-card" aria-labelledby="account-settings-title">
-  <div class="retail-card-heading"><div><h2 id="account-settings-title">Account security</h2><p>Manage the password for your administrator account.</p></div></div>
-  <div class="retail-settings-body">{% if user.has_usable_password %}<a class="retail-button" href="{% url 'admin:password_change' %}">Change password</a>{% else %}<p>Password changes are managed by your sign-in provider.</p>{% endif %}</div>
-</section>
+<div class="settings-grid">
+  <section class="retail-card settings-card">
+    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg></span>
+    <div><h2>Account &amp; security</h2><p>{% if user.has_usable_password %}Manage the password for your administrator account.{% else %}Your sign-in provider manages your password.{% endif %}</p>
+    {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">Change password</a>{% endif %}</div>
+  </section>
+  {% if can_view_order_settings %}
+  <section class="retail-card settings-card">
+    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8m-8 5h8m-8 5h5"/></svg></span>
+    <div><h2>Order settings</h2><p>Configure checkout, delivery, pickup, and payment rules.</p><a href="{% url 'admin:order-settings' %}">Open order settings</a></div>
+  </section>
+  {% endif %}
+  {% if can_view_banners %}
+  <section class="retail-card settings-card">
+    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4"/></svg></span>
+    <div><h2>Storefront &amp; banners</h2><p>Manage promotional artwork, homepage placements, and banner visibility.</p><a href="{% url 'admin:catalog_banner_changelist' %}">Manage banners</a></div>
+  </section>
+  {% endif %}
+  {% if can_view_homepage_news %}
+  <section class="retail-card settings-card">
+    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
+    <div><h2>Announcements</h2><p>Write, publish, and order the messages customers see on your homepage.</p><a href="{% url 'admin:catalog_homepagenews_changelist' %}">Manage announcements</a></div>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}

@@ -21,7 +21,7 @@
 {% block blockbots %}<meta name="robots" content="NONE,NOARCHIVE">{% endblock %}
 </head>
 
-<body class="retail-admin {% if is_popup %}popup {% endif %}{% block bodyclass %}{% endblock %}"
+<body class="retail-admin{% if is_settings_workspace %} retail-settings-workspace{% endif %} {% if is_popup %}popup {% endif %}{% block bodyclass %}{% endblock %}"
   data-admin-utc-offset="{% now "Z" %}">
 <a href="#content-start" class="skip-to-content-link">{% translate 'Skip to main content' %}</a>
 <!-- Container -->
