@@ -1,10 +1,15 @@
 {% if homepage_news %}
 <section class="homepage-news" aria-label="Store news">
   <h2>News</h2>
-  <ul>
-    {% for text in homepage_news %}
-    <li>{{ text }}</li>
-    {% endfor %}
-  </ul>
+  <div class="homepage-news-viewport" tabindex="0">
+    <div class="homepage-news-track">
+      <ul>
+        {% for text in homepage_news %}<li>{{ text }}</li>{% endfor %}
+      </ul>
+      <ul aria-hidden="true">
+        {% for text in homepage_news %}<li>{{ text }}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
 </section>
 {% endif %}
