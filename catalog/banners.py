@@ -103,13 +103,13 @@ def resolve_banners(categories, *, category_id=None, known_products=None, now=No
             groups.setdefault(banner.placement, []).append(banner)
     resolved = {}
     for placement, group in groups.items():
-        promos = [banner for banner in group if not banner.is_default]
         if PLACEMENTS[placement].carousel:
-            selection = sorted(promos, key=lambda item: (item.display_order, item.pk))
+            selection = sorted(group, key=lambda item: (item.display_order, item.pk))
         else:
+            promos = [banner for banner in group if not banner.is_default]
             selection = sorted(promos, key=lambda item: (-item.priority, item.pk))[:1]
-        if not selection:
-            selection = [banner for banner in group if banner.is_default]
+            if not selection:
+                selection = [banner for banner in group if banner.is_default]
         resolved[placement] = [banner_card(banner) for banner in selection]
     return resolved
 

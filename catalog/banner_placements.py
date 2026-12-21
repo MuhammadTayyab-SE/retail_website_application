@@ -15,7 +15,7 @@ PLACEMENTS = {
     "home.hero.side.top": Placement("Hero side top", (360, 249), None),
     "home.hero.side.bottom": Placement("Hero side bottom", (360, 249), None),
     "home.featured.sidebar": Placement("Featured products sidebar", (310, 480), (310, 480)),
-    "home.featured.strip": Placement("Before Trending Products", (1530, 183), (1530, 183)),
+    "home.featured.strip": Placement("Before Trending Products", (1530, 183), (900, 300)),
     "home.promotions.left": Placement("Promotional row left", (494, 250), (494, 250)),
     "home.promotions.center": Placement("Promotional row center", (494, 250), (494, 250)),
     "home.promotions.right": Placement("Promotional row right", (494, 250), (494, 250)),

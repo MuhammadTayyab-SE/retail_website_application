@@ -1050,6 +1050,10 @@
 .retail-banner-hero-side { min-height: 249px; height: 100%; }
 .retail-banner-feature { height: 462px; }
 .retail-banner-strip { aspect-ratio: 1530 / 183; }
+.homepage-featured-banner {
+  width: 100%;
+  padding-bottom: 11px;
+}
 .retail-banner-promo { aspect-ratio: 494 / 250; }
 .retail-promo-grid {
   display: grid;
@@ -1066,6 +1070,11 @@
 }
 .retail-banner-weekly { height: 535px; border-radius: 10px; }
 @media (max-width: 767px) {
+  .retail-banner-featured-strip { aspect-ratio: 3 / 1; }
+  .retail-banner-featured-strip .retail-banner-link:not([data-banner-mobile]) img {
+    object-fit: contain;
+    transform: none;
+  }
   .retail-banner-link[data-banner-mobile] {
     --art-x: var(--mobile-art-x);
     --art-y: var(--mobile-art-y);

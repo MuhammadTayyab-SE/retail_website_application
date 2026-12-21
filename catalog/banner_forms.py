@@ -133,7 +133,10 @@ class BannerForm(forms.ModelForm):
         self.fields["is_active"].label = "Active"
         self.fields["is_active"].help_text = "Allow this banner to appear when it is eligible."
         self.fields["is_default"].label = "Use as default banner"
-        self.fields["is_default"].help_text = "Displayed when no promotion is eligible."
+        self.fields["is_default"].help_text = (
+            "For static placements, displayed when no other promotion is eligible. "
+            "The main hero carousel includes every eligible slide in display order."
+        )
         self.previous_placement = self.instance.placement
         for device in ("desktop", "mobile"):
             image = self.fields[f"{device}_image"]

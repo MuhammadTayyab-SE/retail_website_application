@@ -24,7 +24,7 @@ actual responsive containers and preserve their CSS constraints and slot counts.
 | `home.hero.carousel` | Main hero. Up to three live catalog photos selected in `home02`, each linking to its category in Shop. Existing Swiper provides controls and reduced-motion behavior. | `hero.html` and `dynamic/hero-slider.html`. Reference 810 × 520. Desktop height 522 px, smaller screens use `clamp(280px, 56vw, 440px)`. |
 | `home.hero.side.top`, `home.hero.side.bottom` | Two independent static positions beside the hero. Current content is selected catalog photos linking to Shop categories. | `dynamic/hero-promos.html`. Each 360 × 249 reference, hidden through 1024 px. |
 | `home.featured.sidebar` | Tall artwork beside Featured Products and above the Best Selling list. A separate Shop Now link opens unfiltered Shop. | `featured-and-sidebar.html`, `ads_12.jpg`, 310 × 480 source, 462 px frame. |
-| `home.featured.strip` | Horizontal artwork below Featured Products and before Trending Products. The image has no link. | `featured-and-sidebar.html`, `home_01_sl_4-2.jpg`, 1530 × 183. |
+| `home.featured.strip` | Linked artwork below Featured Products and before Trending Products. On phones the desktop fallback shows the full image without cropping. | `featured-and-sidebar.html`, 1530 × 183 desktop and 900 × 300 mobile. |
 | `home.promotions.left`, `home.promotions.center`, `home.promotions.right` | Three independently configurable slots between Deal of the Week and On Sale Products. The row appears when at least one slot has an eligible banner. | `promotions.html`. Each slot uses the existing 494 × 250 artwork ratio and responsive stacking order. |
 | `home.weekly.left`, `home.weekly.right` | Artwork on either side of Deal of the Week. Both images stood alone before this work. | `weekly-deals.html`, `ads_8.jpg` and `ads_9.jpg`. Each 266 × 489 reference. The existing frames are 535 px on wider screens and 489 px on mobile. |
 | `home.presale.strip` | Independent horizontal artwork immediately before On Sale Products. The strip appears when it has an eligible banner. | `section-spacing.html`, 1530 × 183. It follows any promotional row and precedes the progressively loaded category feed. |
@@ -89,7 +89,7 @@ Use indexes that match registry key/category and the active, unarchived
 candidate query. Add time-related indexes only if query plans justify them.
 Default resolution occurs after validating state and targeting. A static group
 tries candidates by priority and then its eligible default. A carousel uses all
-eligible ordered slides, then its default only if none remains. If neither path
+eligible slides in display order, including an eligible default. If neither path
 returns art, retain the frame without an anchor or placeholder artwork. A
 carousel still occupies one layout slot even when its slide count changes.
 

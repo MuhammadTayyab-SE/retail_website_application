@@ -318,6 +318,32 @@ class BannerResolutionTests(TestCase):
         self.assertEqual(slides[0]["href"], f"/shop/?category={self.category.pk}")
 
     @override_settings(ALLOWED_HOSTS=["testserver"])
+    def test_home_carousel_includes_eligible_default_in_slide_order(self):
+        for order, alt, active, default in (
+            (2, "Default hero slide", True, True),
+            (1, "First hero slide", True, False),
+            (0, "Inactive hero slide", False, False),
+            (3, "Last hero slide", True, False),
+        ):
+            create_banner(
+                placement="home.hero.carousel",
+                display_order=order,
+                alt_text=alt,
+                is_active=active,
+                is_default=default,
+            )
+
+        response = self.client.get(reverse("home"))
+        html = response.content.decode()
+        first = html.index('alt="First hero slide"')
+        default = html.index('alt="Default hero slide"')
+        last = html.index('alt="Last hero slide"')
+        self.assertLess(first, default)
+        self.assertLess(default, last)
+        self.assertContains(response, 'aria-label="Next promotion"')
+        self.assertNotContains(response, "Inactive hero slide")
+
+    @override_settings(ALLOWED_HOSTS=["testserver"])
     def test_home_renders_configured_fixed_placements_and_filtered_links(self):
         for index, key in enumerate(PLACEMENTS.keys() - {CATEGORY_RAIL}):
             create_banner(

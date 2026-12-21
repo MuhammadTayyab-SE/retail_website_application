@@ -40,11 +40,11 @@
                     </div>
                 </div>
                 </div>
-                <div class="elementor-element elementor-element-44dcb4a elementor-widget elementor-widget-rt-image" data-id="44dcb4a" data-element_type="widget" data-e-type="widget" data-widget_type="rt-image.default">
-                <div class="elementor-widget-container">
-                    <div class="rt-image">
-            {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_featured_strip.0 frame="retail-banner-strip" %}    </div>              </div>
+                {% if banners.home_featured_strip %}
+                <div class="homepage-featured-banner">
+                    {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_featured_strip.0 frame="retail-banner-strip retail-banner-featured-strip" %}
                 </div>
+                {% endif %}
                 <div class="elementor-element elementor-element-0756d00 homepage-desktop-product-list elementor-invisible elementor-widget elementor-widget-rt-title" data-id="0756d00" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
                 <div class="elementor-widget-container">
                     <div class="rt-section-title style1">

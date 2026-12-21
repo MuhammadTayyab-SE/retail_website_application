@@ -388,7 +388,8 @@ class BannerAdmin(admin.ModelAdmin):
             else f"Priority {obj.priority}"
         )
         if obj.is_default:
-            order = f"Fallback · {order}"
+            designation = "Default" if PLACEMENTS[obj.placement].carousel else "Fallback"
+            order = f"{designation} · {order}"
         return format_html(
             '<span class="banner-list-detail">{}</span>'
             '<span class="banner-list-muted">{}</span><span class="banner-list-muted">{}</span>',
