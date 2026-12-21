@@ -2,7 +2,7 @@
 {% block bodyclass %}{{ block.super }} retail-product-form{% endblock %}
 {% block content_title %}
 <div class="product-form-heading">
-  <div><h1>Adjust stock</h1><p>{{ variant.product.name }} · {{ variant.label }} · {{ variant.sku }} · {{ variant.available_stock|floatformat:"-2" }} {{ variant.inventory_unit }} available</p></div>
+  <div><h1>Adjust stock</h1><p>{{ variant.product.name }} · {{ variant.label }} · {{ variant.sku }} · {{ variant.available_stock|floatformat:"-2" }} {{ variant.stock_unit }} available</p></div>
   <a class="product-form-close" href="{% url 'admin:catalog_stock_history' variant.pk %}" aria-label="Back to stock history">&times;</a>
 </div>
 {% endblock %}

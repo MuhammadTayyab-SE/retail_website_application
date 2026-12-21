@@ -92,6 +92,72 @@ class ProductTests(TestCase):
             AuditEvent.objects.filter(module="catalog.product", action="create").exists()
         )
 
+    def test_weight_product_editor_creates_one_sku_and_persists_canonical_rules(self):
+        self.client.force_login(self.owner)
+        add = reverse("admin:catalog_product_add")
+        response = self.client.get(add)
+        self.assertContains(response, 'name="inventory_type"')
+        self.assertContains(response, 'name="weight_presets"')
+        data = self.product_data(
+            name="Loose rice",
+            sku="",
+            product_editor="1",
+            inventory_type="weight",
+            is_active="",
+            variant_is_active="on",
+            minimum_weight="0.25",
+            minimum_weight_unit="kg",
+            purchase_increment="250",
+            purchase_increment_unit="g",
+            weight_presets="1 kg\n250 g\n0.5 kg",
+            allow_custom_weight="on",
+        )
+        for overrides, message in (
+            ({"weight_presets": "1 kg\n1000 g"}, "Preset weights must be unique."),
+            ({"weight_presets": "0.3 kg"}, "250 g steps"),
+            ({"variants-TOTAL_FORMS": "1"}, "Weight products support a single default SKU."),
+            ({"is_active": "on"}, "Weight checkout must be enabled before publication."),
+        ):
+            response = self.client.post(add, data | overrides)
+            self.assertContains(response, message)
+            self.assertFalse(Product.objects.filter(name="Loose rice").exists())
+
+        response = self.client.post(add, data)
+        self.assertEqual(response.status_code, 302, getattr(response, "context_data", None))
+        product = Product.objects.get(name="Loose rice")
+        variant = product.default_variant
+        self.assertEqual(product.inventory_type, Product.InventoryType.WEIGHT)
+        self.assertFalse(product.is_active)
+        self.assertEqual(product.variants.count(), 1)
+        self.assertTrue(variant.sku)
+        self.assertEqual(variant.inventory_unit, ProductVariant.Unit.KG)
+        rule = variant.weight_purchase_rule
+        self.assertEqual((rule.minimum_grams, rule.increment_grams), (250, 250))
+        self.assertEqual(rule.preset_grams, [250, 500, 1000])
+        self.assertTrue(rule.allow_custom_weight)
+
+        edit = reverse("admin:catalog_product_change", args=[product.pk])
+        data["sku"] = variant.sku
+        response = self.client.get(edit)
+        self.assertContains(response, 'name="inventory_type"')
+        self.assertNotContains(response, "data-add-variant")
+        self.assertContains(response, 'data-gallery-card="default"')
+        response = self.client.post(edit, data | {"purchase_increment": "500"})
+        self.assertContains(response, "500 g steps")
+        rule.refresh_from_db()
+        self.assertEqual(rule.increment_grams, 250)
+        response = self.client.post(edit, data | {"weight_presets": "0.75 kg"})
+        self.assertEqual(response.status_code, 302, getattr(response, "context_data", None))
+        rule.refresh_from_db()
+        self.assertEqual(rule.preset_grams, [750])
+
+        variant_add = reverse("admin:catalog_product_variant_add", args=[product.pk])
+        self.assertEqual(self.client.get(variant_add).status_code, 403)
+        self.assertEqual(self.client.post(variant_add, data).status_code, 403)
+        self.client.force_login(self.worker)
+        self.assertContains(self.client.get(edit), "Minimum 250 g")
+        self.assertEqual(self.client.post(edit, data).status_code, 403)
+
     def test_success_notification_uses_accessible_dismissible_toast(self):
         self.client.force_login(self.owner)
         response = self.client.post(
