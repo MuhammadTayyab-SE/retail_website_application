@@ -1,23 +1,268 @@
-﻿{% extends "admin/base_site.html" %}
-{% load i18n log tz %}
+{% extends "admin/base_site.html" %}
+{% load i18n static tz %}
+
+{% block extrahead %}
+  {{ block.super }}
+  <script defer src="{% static 'catalog/admin/dashboard.js' %}?v=1"></script>
+{% endblock %}
+
 {% block bodyclass %}{{ block.super }} retail-dashboard{% endblock %}
-{% block nav-breadcrumbs %}<div class="retail-overview-header"><span>Workspace</span><span aria-hidden="true">/</span><strong>Overview</strong></div>{% endblock %}
+{% block nav-breadcrumbs %}
+  <div class="retail-overview-header"><span>Workspace</span><span aria-hidden="true">/</span><strong>Overview</strong></div>
+{% endblock %}
 {% block content_title %}{% endblock %}
+
 {% block content %}
-<div class="retail-page-heading"><div><span class="retail-eyebrow">YOUR RETAIL WORKSPACE</span><h1>Store overview</h1><p>A clear picture of your catalog, all in one place.</p></div><div class="retail-heading-actions">{% if can_view_products %}<a class="retail-button secondary" href="{% url 'catalog-view' %}">View catalog</a>{% endif %}<a class="retail-button" href="{% url 'admin:catalog_category_add' %}"><span aria-hidden="true">+</span> Add category</a></div></div>
-<section class="retail-stat-grid" aria-label="Category summary">
-  <article class="retail-stat"><span>Total categories<span class="retail-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span></span><strong>{{ category_summary.total }}</strong><small>Across your catalog</small></article>
-  <article class="retail-stat"><span>Active categories<span class="retail-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><strong>{{ category_summary.active }}</strong><small>Visibility also depends on parent status</small></article>
-  <article class="retail-stat"><span>Inactive categories<span class="retail-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M9 8v8m6-8v8" stroke-linecap="round"/></svg></span></span><strong>{{ category_summary.inactive }}</strong><small>Not currently active</small></article>
-  <article class="retail-stat"><span>Parent Categories<span class="retail-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7V5h7l2 2h9v13H3Z" stroke-linejoin="round"/></svg></span></span><strong>{{ parent_category_count }}</strong><small>Sections that organize your categories</small></article>
-</section>
-<div class="retail-dashboard-grid">
-  <section class="retail-card retail-latest-categories dashboard-overview-panel" aria-labelledby="latest-categories-title"><div class="retail-card-heading"><h2 id="latest-categories-title">Latest categories</h2><a href="{% url 'admin:catalog_category_changelist' %}">View all <span aria-hidden="true">&rarr;</span></a></div>
-  {% if recent_categories %}<div class="retail-table-scroll"><table class="retail-category-table"><thead><tr><th scope="col">Category</th><th scope="col" class="retail-overview-parent">Parent</th><th scope="col" class="retail-overview-status">Is active</th><th scope="col" class="retail-overview-action"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>{% for category in recent_categories %}<tr><th scope="row"><a class="retail-category-identity" href="{% url 'admin:catalog_category_change' category.pk %}"><span class="category-thumb">{% if category.photo %}<img src="{% url 'category-photo' category.pk %}" alt="" style="object-position:{{ category.photo_x }}% {{ category.photo_y }}%;transform:scale({{ category.photo_zoom|floatformat:0 }}%)">{% else %}<span class="retail-category-initial" aria-hidden="true">{{ category.name|first|upper }}</span>{% endif %}</span><span>{{ category.name }}</span></a></th><td>{{ category.parent|default:"Independent" }}</td><td><input type="checkbox" class="category-status-checkbox" disabled{% if category.is_active %} checked{% endif %} aria-label="{% if category.is_active %}Active{% else %}Inactive{% endif %}"></td><td><a class="retail-overview-edit" href="{% url 'admin:catalog_category_change' category.pk %}" aria-label="Edit {{ category.name }}">Edit</a></td></tr>{% endfor %}</tbody></table></div>
-  {% else %}<div class="retail-empty"><span aria-hidden="true">+</span><h3>No categories yet</h3><p>Add your first category to start organizing your catalog.</p><a href="{% url 'admin:catalog_category_add' %}">Create a category &rarr;</a></div>{% endif %}</section>
-  <section class="retail-card retail-recent-activity dashboard-overview-panel" aria-labelledby="recent-activity-title"><div class="retail-card-heading"><div><h2 id="recent-activity-title">Recent activity</h2><small>Latest 5 updates</small></div><a href="{% url 'admin:access_auditevent_changelist' %}">View all <span aria-hidden="true">&rarr;</span></a></div>
-  {% get_admin_log 5 as admin_log for_user user %}
-  {% if admin_log %}<ul class="retail-activity">{% for entry in admin_log %}<li><span class="retail-activity-dot" aria-hidden="true"></span><div>{% if entry.is_deletion or not entry.get_admin_url %}<strong>{{ entry.object_repr }}</strong>{% else %}<a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>{% endif %}<span>{% if entry.is_addition %}Added{% elif entry.is_change %}Updated{% else %}Deleted{% endif %}</span>{% timezone "Asia/Karachi" %}<time datetime="{{ entry.action_time|date:'c' }}">{{ entry.action_time|date:"M j, H:i" }}</time>{% endtimezone %}</div></li>{% endfor %}</ul>{% else %}<div class="retail-empty"><h3>No recent activity</h3><p>Your updates will appear here as you manage your catalog.</p></div>{% endif %}</section>
+{% if user.is_superuser %}
+<div class="dashboard-prototype" data-dashboard data-dashboard-data-url="{% url 'admin:dashboard-data' %}">
+  <section class="dashboard-heading">
+    <div>
+      <span class="dashboard-eyebrow">Your retail workspace</span>
+      <h1>Store overview</h1>
+      <p>A clear picture of store performance, operations and inventory.</p>
+    </div>
+    <div class="dashboard-heading-actions">
+      <form method="get" class="dashboard-period-form" aria-label="Dashboard reporting period">
+        <label for="dashboard-period" class="visually-hidden">Reporting period</label>
+        <select id="dashboard-period" name="period" data-dashboard-period>
+          <option value="7"{% if dashboard_period == 7 %} selected{% endif %}>Last 7 days</option>
+          <option value="30"{% if dashboard_period == 30 %} selected{% endif %}>Last 30 days</option>
+          <option value="90"{% if dashboard_period == 90 %} selected{% endif %}>Last 90 days</option>
+          <option value="365"{% if dashboard_period == 365 %} selected{% endif %}>This year</option>
+        </select>
+      </form>
+      {% if can_view_products %}<a class="retail-button secondary" href="{% url 'catalog-view' %}">View catalog</a>{% endif %}
+      {% if can_add_products %}<a class="retail-button" href="{% url 'admin:catalog_product_add' %}"><span aria-hidden="true">+</span> Add product</a>{% endif %}
+    </div>
+  </section>
+
+  {% if dashboard.can_view_orders or dashboard.can_view_products %}
+  <section class="dashboard-kpi-grid" aria-label="Store summary">
+    {% if dashboard.can_view_orders %}
+    <article class="dashboard-kpi">
+      <div class="dashboard-kpi-top"><span>Total revenue</span><span class="dashboard-kpi-icon" aria-hidden="true">₨</span></div>
+      <strong class="dashboard-kpi-value" data-dashboard-kpi="revenue">PKR {{ dashboard.revenue|floatformat:"-2" }}</strong>
+      <div class="dashboard-kpi-foot">
+        {% if dashboard.revenue_change != 0 %}
+          <span class="{% if dashboard.revenue_change >= 0 %}dashboard-up{% else %}dashboard-down{% endif %}">
+            {% if dashboard.revenue_change >= 0 %}↗{% else %}↘{% endif %} {{ dashboard.revenue_change|floatformat:"-1" }}%
+          </span>
+        {% else %}<span>—</span>{% endif %}
+        <span>vs previous period</span>
+      </div>
+    </article>
+    <article class="dashboard-kpi">
+      <div class="dashboard-kpi-top"><span>Total orders</span><span class="dashboard-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span></div>
+      <strong class="dashboard-kpi-value" data-dashboard-kpi="orders">{{ dashboard.orders }}</strong>
+      <div class="dashboard-kpi-foot">
+        {% if dashboard.orders_change != 0 %}
+          <span class="{% if dashboard.orders_change >= 0 %}dashboard-up{% else %}dashboard-down{% endif %}">
+            {% if dashboard.orders_change >= 0 %}↗{% else %}↘{% endif %} {{ dashboard.orders_change|floatformat:"-1" }}%
+          </span>
+        {% else %}<span>—</span>{% endif %}
+        <span>vs previous period</span>
+      </div>
+    </article>
+    <article class="dashboard-kpi">
+      <div class="dashboard-kpi-top"><span>Average order value</span><span class="dashboard-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/><path d="M7 6V4h12"/></svg></span></div>
+      <strong class="dashboard-kpi-value" data-dashboard-kpi="aov">PKR {{ dashboard.aov|floatformat:"-2" }}</strong>
+      <div class="dashboard-kpi-foot">
+        {% if dashboard.aov_change != 0 %}
+          <span class="{% if dashboard.aov_change >= 0 %}dashboard-up{% else %}dashboard-down{% endif %}">
+            {% if dashboard.aov_change >= 0 %}↗{% else %}↘{% endif %} {{ dashboard.aov_change|floatformat:"-1" }}%
+          </span>
+        {% else %}<span>—</span>{% endif %}
+        <span>vs previous period</span>
+      </div>
+    </article>
+    <article class="dashboard-kpi">
+      <div class="dashboard-kpi-top"><span>Pending orders</span><span class="dashboard-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div>
+      <strong class="dashboard-kpi-value" data-dashboard-kpi="pending">{{ dashboard.pending }}</strong>
+      <div class="dashboard-kpi-foot"><span class="dashboard-down">Needs attention</span>
+        <a href="{% url 'admin:order-workspace' section='attention' %}">View pending orders →</a>
+      </div>
+    </article>
+    {% elif dashboard.can_view_products %}
+    <article class="dashboard-kpi">
+      <div class="dashboard-kpi-top"><span>Total products</span><span class="dashboard-kpi-icon" aria-hidden="true">▣</span></div>
+      <strong class="dashboard-kpi-value">{{ dashboard.inventory.total|default:0 }}</strong>
+      <div class="dashboard-kpi-foot"><span>Across your inventory</span></div>
+    </article>
+    <article class="dashboard-kpi">
+      <div class="dashboard-kpi-top"><span>Active products</span><span class="dashboard-kpi-icon" aria-hidden="true">✓</span></div>
+      <strong class="dashboard-kpi-value">{{ dashboard.inventory.active|default:0 }}</strong>
+      <div class="dashboard-kpi-foot"><span>Available in your catalog</span></div>
+    </article>
+    <article class="dashboard-kpi">
+      <div class="dashboard-kpi-top"><span>Inactive products</span><span class="dashboard-kpi-icon" aria-hidden="true">—</span></div>
+      <strong class="dashboard-kpi-value">{{ dashboard.inventory.inactive|default:0 }}</strong>
+      <div class="dashboard-kpi-foot"><span>Not currently active</span></div>
+    </article>
+    <article class="dashboard-kpi">
+      <div class="dashboard-kpi-top"><span>Items on sale</span><span class="dashboard-kpi-icon" aria-hidden="true">%</span></div>
+      <strong class="dashboard-kpi-value">{{ dashboard.inventory.on_sale|default:0 }}</strong>
+      <div class="dashboard-kpi-foot"><span>Currently discounted</span></div>
+    </article>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if dashboard.can_view_orders %}
+  <section class="dashboard-main-grid">
+    <article class="dashboard-card">
+      <div class="dashboard-card-heading">
+        <div><h2>Sales performance</h2><p>Track revenue and order trends over time</p></div>
+        <div class="dashboard-chart-controls" role="group" aria-label="Sales chart metric">
+          <button type="button" class="dashboard-chip active" data-dashboard-metric="revenue">Revenue</button>
+          <button type="button" class="dashboard-chip" data-dashboard-metric="orders">Orders</button>
+          <button type="button" class="dashboard-chip" data-dashboard-metric="units">Units sold</button>
+        </div>
+      </div>
+      <div class="dashboard-card-body">
+        <div class="dashboard-chart-summary">
+          <strong data-dashboard-chart-total>PKR {{ dashboard.revenue|floatformat:"-2" }}</strong>
+        </div>
+        <div class="dashboard-chart-wrap">
+          <span class="dashboard-chart-tooltip" data-dashboard-tooltip></span>
+          <svg data-dashboard-chart viewBox="0 0 680 190" role="img" aria-label="Sales performance chart">
+            <defs>
+              <linearGradient id="dashboard-area" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stop-color="#087f5b" stop-opacity=".18"/>
+                <stop offset="1" stop-color="#087f5b" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <g data-dashboard-grid></g>
+            <path data-dashboard-area class="dashboard-chart-area"></path>
+            <path data-dashboard-line class="dashboard-chart-line"></path>
+            <g data-dashboard-points></g>
+            <g data-dashboard-labels></g>
+          </svg>
+        </div>
+      </div>
+    </article>
+
+    <article class="dashboard-card">
+      <div class="dashboard-card-heading">
+        <div><h2>Order overview</h2><p>Current order status breakdown</p></div>
+        <a class="dashboard-text-link" href="{% url 'admin:orders' %}">View all →</a>
+      </div>
+      <div class="dashboard-order-stats">
+        <div><strong>{{ dashboard.order_overview.pending|default:0 }}</strong><span>Pending</span></div>
+        <div><strong>{{ dashboard.order_overview.processing|default:0 }}</strong><span>Processing</span></div>
+        <div><strong>{{ dashboard.order_overview.ready|default:0 }}</strong><span>To dispatch</span></div>
+      </div>
+      <div class="dashboard-pipeline">
+        {% with overview=dashboard.order_overview %}
+        <div class="dashboard-pipe-row"><span>Pending</span><div><i style="width:{% if dashboard.pending %}{{ dashboard.pending|floatformat:0 }}{% else %}0{% endif %}%"></i></div><strong>{{ overview.pending|default:0 }}</strong></div>
+        <div class="dashboard-pipe-row"><span>Processing</span><div><i class="blue" style="width:{% if overview.processing %}{{ overview.processing|floatformat:0 }}{% else %}0{% endif %}%"></i></div><strong>{{ overview.processing|default:0 }}</strong></div>
+        <div class="dashboard-pipe-row"><span>Shipped</span><div><i class="slate" style="width:{% if overview.shipped %}{{ overview.shipped|floatformat:0 }}{% else %}0{% endif %}%"></i></div><strong>{{ overview.shipped|default:0 }}</strong></div>
+        <div class="dashboard-pipe-row"><span>Delivered</span><div><i class="green" style="width:100%"></i></div><strong>{{ overview.delivered|default:0 }}</strong></div>
+        {% endwith %}
+      </div>
+    </article>
+  </section>
+  {% endif %}
+
+  <section class="dashboard-lower-grid">
+    {% if dashboard.can_view_products or dashboard.can_view_stock %}
+    <article class="dashboard-card dashboard-inventory-card">
+      <div class="dashboard-card-heading">
+        <div><h2>Inventory health</h2><p>Product availability at a glance</p></div>
+        {% if can_view_stock %}<a class="dashboard-text-link" href="{% url 'admin:catalog_stock_overview' %}">Inventory →</a>{% endif %}
+      </div>
+      <div class="dashboard-inventory-summary">
+        <div><strong>{{ dashboard.inventory.total|default:0 }}</strong><span>Total products</span></div>
+        <div><strong>{{ dashboard.inventory.active|default:0 }}</strong><span>Active</span></div>
+        <div class="alert"><strong>{{ dashboard.inventory.inactive|default:0 }}</strong><span>Inactive</span></div>
+      </div>
+      <div class="dashboard-stock-list">
+        <a href="{% url 'admin:catalog_stock_overview' %}" class="dashboard-stock-item">
+          <div><strong>Out of stock</strong><span>Products unavailable to customers</span></div>
+          <em class="red">{{ dashboard.inventory.out_of_stock|default:0 }} products</em>
+        </a>
+        <a href="{% url 'admin:catalog_stock_overview' %}" class="dashboard-stock-item">
+          <div><strong>Low stock</strong><span>Below configured stock threshold</span></div>
+          <em class="amber">{{ dashboard.inventory.low_stock|default:0 }} products</em>
+        </a>
+        <a href="{% url 'admin:catalog_product_changelist' %}?is_on_sale__exact=1" class="dashboard-stock-item">
+          <div><strong>Items on sale</strong><span>Currently discounted</span></div>
+          <em class="green">{{ dashboard.inventory.on_sale|default:0 }} products</em>
+        </a>
+      </div>
+    </article>
+    {% endif %}
+
+    {% if dashboard.can_view_orders and dashboard.can_view_products %}
+    <article class="dashboard-card dashboard-top-products-card">
+      <div class="dashboard-card-heading">
+        <div><h2>Top-selling products</h2><p>Best performers in the selected period</p></div>
+        <a class="dashboard-text-link" href="{% url 'admin:catalog_product_changelist' %}">View all →</a>
+      </div>
+      <div class="dashboard-product-table-wrap">
+        <table class="dashboard-product-table">
+          <thead><tr><th>Product</th><th>Units sold</th><th>Revenue</th></tr></thead>
+          <tbody>
+          {% for product in dashboard.top_products %}
+            <tr><td><strong>{{ product.name }}</strong><span>{{ product.category|default:"Uncategorized" }}</span></td><td>{{ product.units|floatformat:"-2" }}</td><td>PKR {{ product.revenue|floatformat:"-2" }}</td></tr>
+          {% empty %}
+            <tr><td colspan="3" class="dashboard-empty-row">No sales in this period.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <article class="dashboard-card dashboard-attention-card">
+      <div class="dashboard-card-heading">
+        <div><h2>Needs attention</h2><p>Items that may require action</p></div>
+        <em class="dashboard-alert-count">
+          {% with alerts=dashboard.inventory.out_of_stock|add:dashboard.inventory.low_stock|add:dashboard.pending|add:dashboard.inventory.inactive %}
+            {{ alerts }} alerts
+          {% endwith %}
+        </em>
+      </div>
+      <div class="dashboard-alert-list">
+        <a class="dashboard-alert" href="{% url 'admin:catalog_stock_overview' %}">
+          <span class="dashboard-alert-icon red" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 8 8-4 8 4v9l-8 4-8-4z"/><path d="m4 8 8 4 8-4m-11 5 6 6m0-6-6 6"/></svg></span>
+          <div><strong>Out-of-stock products</strong><span>Restock unavailable products</span></div>
+          <b>{{ dashboard.inventory.out_of_stock|default:0 }}</b>
+        </a>
+        <a class="dashboard-alert" href="{% url 'admin:catalog_stock_overview' %}">
+          <span class="dashboard-alert-icon amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 20H2z"/><path d="M12 9v5m0 3v.01"/></svg></span>
+          <div><strong>Low-stock products</strong><span>Review stock levels</span></div>
+          <b>{{ dashboard.inventory.low_stock|default:0 }}</b>
+        </a>
+        <a class="dashboard-alert" href="{% url 'admin:order-workspace' section='attention' %}">
+          <span class="dashboard-alert-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 8 8-4 8 4v9l-8 4-8-4z"/><path d="m4 8 8 4 8-4M12 12v4"/><circle cx="18" cy="18" r="3"/><path d="M18 16.5v1.7l1 0.6"/></svg></span>
+          <div><strong>Pending orders</strong><span>Orders waiting for action</span></div>
+          <b>{{ dashboard.pending|default:0 }}</b>
+        </a>
+      </div>
+    </article>
+    {% endif %}
+  </section>
+
+  <article class="dashboard-card dashboard-activity-card">
+    <div class="dashboard-card-heading">
+      <div><h2>Recent activity</h2><p>Latest updates across your retail workspace</p></div>
+      <a class="dashboard-text-link" href="{% url 'admin:access_auditevent_changelist' %}">View all activity →</a>
+    </div>
+    <div class="dashboard-activity-list">
+      {% for activity in dashboard_recent_activity %}
+        <div class="dashboard-activity">
+          <span aria-hidden="true"></span>
+          <div>
+            <strong>{{ activity.activity_summary|default:activity.module_label }}</strong>
+            <small>{{ activity.actor_display }} · {% timezone "Asia/Karachi" %}{{ activity.occurred_at|timesince }} ago{% endtimezone %}</small>
+          </div>
+        </div>
+      {% empty %}
+        <div class="dashboard-empty-row">No recent activity.</div>
+      {% endfor %}
+    </div>
+  </article>
 </div>
-{% include "retail_admin/product_overview.html" %}
+{% else %}
+{% include "retail_admin/worker_index.html" %}
+{% endif %}
 {% endblock %}

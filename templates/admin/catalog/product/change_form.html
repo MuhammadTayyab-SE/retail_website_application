@@ -2,8 +2,8 @@
 {% load admin_urls static %}
 {% block responsive %}
   {{ block.super }}
-  <link rel="stylesheet" href="{% static 'catalog/admin/variants.css' %}?v=5">
-  {% if add %}<link rel="stylesheet" href="{% static 'catalog/admin/product-create.css' %}?v=2">{% endif %}
+  <link rel="stylesheet" href="{% static 'catalog/admin/variants.css' %}?v=7">
+  {% if add %}<link rel="stylesheet" href="{% static 'catalog/admin/product-create.css' %}?v=3">{% endif %}
 {% endblock %}
 {% block bodyclass %}{{ block.super }} retail-product-form{% if add %} retail-product-create{% endif %}{% endblock %}
 {% block content_title %}
@@ -95,11 +95,99 @@
   {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" and scope.has_add_permission %}<template data-new-gallery>{% with form=scope.formset.empty_form %}<div data-gallery-card="{{ form.prefix }}" hidden>{% include "catalog/product_editor_gallery.html" with gallery=form.photo_forms editable=True %}</div>{% endwith %}</template>{% endif %}{% endfor %}
 </template></section>
 <section id="editor-panel-availability" role="tabpanel" aria-labelledby="editor-tab-availability" data-editor-panel="availability" tabindex="0" hidden><template data-panel-content>
-  <article class="retail-card variant-section">
-    <div class="retail-card-heading"><h2>Availability and visibility</h2></div>
-    <div class="variant-fields"><label class="variant-inventory-setting"><input type="checkbox" checked disabled> Track inventory</label></div>
-    {% for fieldset in adminform %}{% if fieldset.name == "Availability" %}{% include "catalog/product_editor_fieldset.html" with name="availability" %}{% endif %}{% endfor %}
-    {% if original %}<div class="variant-fields"><p>Available {{ original.default_variant.available_stock|floatformat:"-2" }} {{ original.default_variant.inventory_unit }}</p>{% if can_view_stock_history %}<a href="{% url 'admin:catalog_stock_history' original.default_variant.pk %}">Stock history</a>{% endif %}{% if can_adjust_variant_stock %}<a href="{% url 'admin:catalog_stock_adjustment' original.default_variant.pk %}">Adjust stock</a>{% endif %}</div>{% endif %}
+  <article class="retail-card product-availability-panel variant-section">
+    <header class="product-availability-heading">
+      <h2>Availability &amp; publishing</h2>
+      <p>Choose where this product appears and how customers can purchase it.</p>
+    </header>
+
+    <div class="product-availability-section">
+      <h3>Storefront visibility</h3>
+      <div class="product-availability-toggle">
+        <div class="product-availability-copy">
+          <strong id="product-active-label">Product is active</strong>
+          <span>Allow customers to see this product when it is published.</span>
+        </div>
+        <div class="product-availability-control">
+          {{ adminform.form.is_active.errors }}
+          {{ adminform.form.is_active }}
+        </div>
+      </div>
+      <div class="product-availability-toggle">
+        <div class="product-availability-copy">
+          <strong id="default-variant-active-label">Default variant is active</strong>
+          <span>Allow customers to purchase the default product option.</span>
+        </div>
+        <div class="product-availability-control">
+          {{ adminform.form.variant_is_active.errors }}
+          {{ adminform.form.variant_is_active }}
+        </div>
+      </div>
+      <div class="product-availability-toggle">
+        <div class="product-availability-copy">
+          <strong id="featured-product-label">Featured product</strong>
+          <span>Include this product in featured storefront collections.</span>
+        </div>
+        <div class="product-availability-control">
+          {{ adminform.form.is_featured.errors }}
+          {{ adminform.form.is_featured }}
+        </div>
+      </div>
+    </div>
+
+    <div class="product-availability-section product-availability-inventory">
+      <h3>Inventory</h3>
+      <div class="product-availability-toggle track-inventory-setting">
+        <div class="product-availability-copy">
+          <strong>Track inventory</strong>
+          <span>Stock quantities are checked during storefront purchases.</span>
+        </div>
+        <div class="product-availability-control">
+          <input type="checkbox" class="product-boolean-switch" role="switch" aria-checked="true" aria-label="Track inventory" checked disabled>
+        </div>
+      </div>
+      {% if add %}
+        <div class="product-availability-fields">
+          <div class="variant-field">
+            {{ adminform.form.opening_stock.errors }}
+            {{ adminform.form.opening_stock.label_tag }}
+            {{ adminform.form.opening_stock }}
+            {% if adminform.form.opening_stock.help_text %}<p class="help">{{ adminform.form.opening_stock.help_text }}</p>{% endif %}
+          </div>
+          <div class="variant-field">
+            {{ adminform.form.low_stock_threshold.errors }}
+            {{ adminform.form.low_stock_threshold.label_tag }}
+            {{ adminform.form.low_stock_threshold }}
+            {% if adminform.form.low_stock_threshold.help_text %}<p class="help">{{ adminform.form.low_stock_threshold.help_text }}</p>{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="product-availability-fields product-availability-fields-single">
+          <div class="variant-field">
+            {{ adminform.form.low_stock_threshold.errors }}
+            {{ adminform.form.low_stock_threshold.label_tag }}
+            {{ adminform.form.low_stock_threshold }}
+            {% if adminform.form.low_stock_threshold.help_text %}<p class="help">{{ adminform.form.low_stock_threshold.help_text }}</p>{% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if original %}
+      <div class="product-availability-summary">
+        <div>
+          <span>Available stock</span>
+          <strong>{{ original.default_variant.available_stock|floatformat:"-2" }} {{ original.default_variant.inventory_unit }}</strong>
+        </div>
+        {% if can_view_stock_history %}<a class="retail-button secondary" href="{% url 'admin:catalog_stock_history' original.default_variant.pk %}">Stock history</a>{% endif %}
+        {% if can_adjust_variant_stock %}<a class="retail-button" href="{% url 'admin:catalog_stock_adjustment' original.default_variant.pk %}">Adjust stock</a>{% endif %}
+      </div>
+    {% endif %}
+
+    <div class="product-availability-check">
+      <strong>Before publishing</strong>
+      <span>Check the product name, category, price, images and stock quantity. You can save the product and publish it later.</span>
+    </div>
   </article>
   {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}
   <div data-stock-cards>
@@ -136,4 +224,4 @@
 {% endblock %}
 {% block inline_field_sets %}{% endblock %}
 {% block submit_buttons_bottom %}{% if not add %}<div class="product-form-actions{% if change and has_delete_permission %} has-delete{% endif %}">{% if change and has_delete_permission %}<a class="retail-button danger deletelink category-delete-link" href="{% url opts|admin_urlname:'delete' original.pk|admin_urlquote %}">Delete</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">{% if has_change_permission %}Cancel{% else %}Close{% endif %}</a>{% if has_change_permission %}<button type="submit" name="_save" class="retail-button">Save changes</button>{% endif %}</div>{% endif %}{% endblock %}
-{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script defer src="{% static 'catalog/admin/product_editor.js' %}?v=3"></script>{% endblock %}
+{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/product_photo_script.html" %}</script><script defer src="{% static 'catalog/admin/product_editor.js' %}?v=5"></script>{% endblock %}

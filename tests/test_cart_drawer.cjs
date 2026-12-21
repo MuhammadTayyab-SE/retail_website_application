@@ -315,6 +315,21 @@ test('Shop cards use their product metadata and merge into the same cart across 
   assert.equal(nextPage.amounts[0].textContent, 'PKR 500.00');
 });
 
+test('weighted quick-add starts at one kilogram and respects remaining stock', () => {
+  const ui = setup(tabStorage());
+  for (const [id, stock] of [['live-11:1', '3'], ['live-12:2', '0.4']]) {
+    ui.addCard({
+      name: 'Loose rice',
+      dataset: { id, cartUnit: 'kg', cartStock: stock, cartPrice: '100.00' },
+      querySelector: () => null,
+    }, { closest: () => null });
+  }
+  ui.floating.click();
+  const labels = ui.items.children.map(row => row.querySelector('.homepage-cart-item-quantity').textContent);
+  assert.deepEqual(labels, ['1 kg', '0.4 kg']);
+  assert.equal(ui.amounts[0].textContent, 'PKR 140.00');
+});
+
 test('product-page Add to Cart sends complete details and stable standard/variant IDs', () => {
   const storage = tabStorage();
   const ui = setup(storage);
@@ -362,12 +377,12 @@ test('checkout summary edits change the same basket and persist through navigati
 test('weight increments stay exact and subtotal rounds once per line', () => {
   const ui = setup(tabStorage());
   ui.document.listeners['snapshot:add-items']({ detail: [
-    { id: 'live-11:3', name: 'Loose rice', unit: 'kg', price: 1005, stock: '0.3', quantity: '0.1' },
+    { id: 'live-11:3', name: 'Loose rice', unit: 'kg', price: 1005, stock: '0.3', quantity: '0.28' },
   ] });
   ui.floating.click();
   let row = ui.items.children[0];
-  assert.equal(row.querySelector('.homepage-cart-item-quantity').textContent, '0.1 kg');
-  assert.equal(ui.amounts[0].textContent, 'PKR 1.01');
+  assert.equal(row.querySelector('.homepage-cart-item-quantity').textContent, '0.28 kg');
+  assert.equal(ui.amounts[0].textContent, 'PKR 2.81');
   for (let n = 0; n < 2; n++) {
     ui.items.listeners.click({ target: row.querySelector('[data-cart-action="increase"]') });
     row = ui.items.children[0];

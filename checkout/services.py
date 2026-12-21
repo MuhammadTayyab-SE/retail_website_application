@@ -34,9 +34,9 @@ def cart_quantities(items):
                 "An item in your cart is outdated. Remove it and add it again from Shop."
             )
         if type(raw_quantity) not in (int, str) or not re.fullmatch(
-            r"[0-9]{1,10}(?:\.[0-9])?", str(raw_quantity)
+            r"[0-9]{1,10}(?:\.[0-9]{1,2})?", str(raw_quantity)
         ):
-            raise CheckoutError("Enter a positive quantity in tenths of a kg or whole units.")
+            raise CheckoutError("Enter a positive quantity in 0.01 kg increments or whole units.")
         quantity = Decimal(raw_quantity)
         if quantity <= 0:
             raise CheckoutError("Enter a positive quantity.")

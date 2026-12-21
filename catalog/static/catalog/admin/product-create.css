@@ -103,6 +103,34 @@
   margin-top: 16px;
 }
 
+.retail-admin.retail-product-create [data-editor-panel="availability"] .checkbox-row {
+  flex-direction: row-reverse !important;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 58px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.retail-admin.retail-product-create [data-editor-panel="availability"] .checkbox-row:last-child {
+  border-bottom: 0;
+}
+
+.retail-admin.retail-product-create [data-editor-panel="availability"] .checkbox-row label {
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.retail-admin.retail-product-create [data-editor-panel="availability"] .variant-form-field {
+  border-bottom: 1px solid var(--border);
+}
+
+.retail-admin.retail-product-create [data-editor-panel="availability"] .variant-form-field:last-child {
+  border-bottom: 0;
+}
+
 .retail-admin.retail-product-create .product-create-form [data-editor-panel="availability"] .aligned .form-row.errors {
   margin: 0;
   padding: 0;

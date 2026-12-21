@@ -46,6 +46,7 @@ Changes Required / Blocked: record reason, owner, next action.
 - Tests assert real outcomes (not just HTTP 200) for changed behavior and bug regressions.
 
 ## Frontend (customer and admin)
+- Follow [design.md](design.md) for shared storefront and Retail Admin visuals.
 - Use the approved reference named in the ticket. If several exist, document which one governs.
 - Inspect the actual reference; make a section/component checklist first. If it can't be inspected, say so. Don't claim fidelity.
 - Build one section at a time with existing conventions. No invented sections, colors, icons, copy or interactions. Use licensed assets only.

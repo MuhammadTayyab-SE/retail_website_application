@@ -1,9 +1,9 @@
-from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.html import escape
 
+from access.models import AuditEvent
 from catalog.models import Category
 
 
@@ -20,6 +20,20 @@ class AdminVisualIntegrationTests(TestCase):
     def setUp(self):
         self.client.force_login(self.owner)
 
+    def test_dashboard_data_endpoint_returns_real_payload_and_period_filter(self):
+        response = self.client.get(
+            reverse("admin:dashboard-data"),
+            {"period": "7"},
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["period"], 7)
+        self.assertEqual(payload["orders"], 0)
+        self.assertEqual(payload["revenue"], 0)
+        self.assertEqual(len(payload["chart"]), 7)
+        self.assertIn("inventory", payload)
+        self.assertIn("order_overview", payload)
+
     def test_dashboard_uses_database_counts_and_escapes_category_names(self):
         response = self.client.get(reverse("admin:index"))
         self.assertEqual(response.status_code, 200)
@@ -30,11 +44,6 @@ class AdminVisualIntegrationTests(TestCase):
         )
         self.assertEqual(response.context["parent_category_count"], 1)
         self.assertEqual(list(response.context["recent_categories"]), [self.child])
-        self.assertContains(response, "&lt;Seasonal&gt;")
-        self.assertNotContains(response, "<Seasonal>")
-        self.assertContains(
-            response, reverse("admin:catalog_category_change", args=[self.child.pk])
-        )
         self.assertContains(
             response,
             ".retail-admin.retail-dashboard .retail-table-scroll { width:100%; overflow-x:auto;",
@@ -340,13 +349,11 @@ class AdminVisualIntegrationTests(TestCase):
         Category.objects.create(name="Empty parent", is_parent_category=True)
         response = self.client.get(reverse("admin:index"))
         self.assertContains(response, "Store overview")
-        self.assertContains(response, "YOUR RETAIL WORKSPACE")
-        category_metrics = (
-            response.content.decode()
-            .split('aria-label="Category summary"', 1)[1]
-            .split("</section>", 1)[0]
-        )
-        self.assertEqual(category_metrics.count('class="retail-kpi-icon"'), 4)
+        self.assertContains(response, "Your retail workspace")
+        self.assertContains(response, "Sales performance")
+        self.assertContains(response, "Inventory health")
+        self.assertContains(response, "Top-selling products")
+        self.assertContains(response, "Needs attention")
         self.assertContains(response, "Recent activity")
         self.assertContains(response, "Sign out")
         self.assertNotContains(response, "INTERACTIVE PROTOTYPE")
@@ -355,7 +362,7 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertEqual(response.context["parent_category_count"], 2)
         self.assertEqual(set(response.context["recent_categories"]), {independent, self.child})
 
-    def test_dashboard_shows_five_categories_before_products_without_pagination(self):
+    def test_dashboard_keeps_category_context_without_category_panel(self):
         Category.objects.bulk_create(
             [Category(name=f"Dashboard {index:02}") for index in range(11)]
         )
@@ -363,33 +370,26 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertEqual(len(response.context["recent_categories"]), 5)
         self.assertNotContains(response, "dashboard-category-scroll")
         self.assertNotContains(response, 'aria-label="Latest category pages"')
-        html = response.content.decode()
-        self.assertLess(html.index("Category summary"), html.index("Product summary"))
+        self.assertContains(response, "Inventory health")
+        self.assertContains(response, "Order overview")
 
-    def test_dashboard_recent_activity_is_fixed_height_and_limited_to_five(self):
+    def test_dashboard_recent_activity_is_limited_to_four(self):
         for index in range(6):
-            LogEntry.objects.create(
-                user=self.owner,
-                object_id=str(index),
-                object_repr=f"Activity {index}",
-                action_flag=ADDITION,
+            AuditEvent.objects.create(
+                actor_id=self.owner.pk,
+                actor_name=self.owner.username,
+                action="update",
+                module="catalog.category",
+                target_id=str(index),
+                details={"target_name": f"Activity {index}"},
             )
         response = self.client.get(reverse("admin:index"))
-        self.assertContains(response, "Latest 5 updates")
+        self.assertContains(response, "Latest updates across your retail workspace")
         self.assertContains(
             response,
             f'href="{reverse("admin:access_auditevent_changelist")}">View all',
         )
-        self.assertContains(
-            response,
-            "retail-card retail-latest-categories dashboard-overview-panel",
-            count=1,
-        )
-        self.assertContains(
-            response,
-            "retail-card retail-recent-activity dashboard-overview-panel",
-            count=1,
-        )
+        self.assertContains(response, '<article class="dashboard-card dashboard-activity-card">', count=1)
         self.assertNotContains(response, "Activity 0")
-        for index in range(1, 6):
+        for index in range(2, 6):
             self.assertContains(response, f"Activity {index}")

@@ -24,10 +24,10 @@ def worker(username, codename):
 
 class AdjustmentFormTests(SimpleTestCase):
     def test_unit_specific_quantity_and_reason_validation(self):
-        data = {"quantity": "-1.2", "reason": "Wrong count", "operation_key": uuid4()}
+        data = {"quantity": "-1.23", "reason": "Wrong count", "operation_key": uuid4()}
         self.assertTrue(AdjustmentForm("kg", data).is_valid())
         self.assertIn("quantity", AdjustmentForm("each", data).errors)
-        self.assertIn("quantity", AdjustmentForm("kg", {**data, "quantity": "0.05"}).errors)
+        self.assertIn("quantity", AdjustmentForm("kg", {**data, "quantity": "0.005"}).errors)
         self.assertIn("reason", AdjustmentForm("kg", {**data, "reason": " "}).errors)
 
 
@@ -133,17 +133,17 @@ class StockWorkspaceTests(TestCase):
         client.force_login(self.adjuster)
         response = client.get(self.adjust())
         self.assertContains(response, "Record adjustment")
-        data = {"quantity": "-0.3", "reason": "Damaged fruit", "operation_key": uuid4()}
+        data = {"quantity": "-0.33", "reason": "Damaged fruit", "operation_key": uuid4()}
         self.assertEqual(client.post(self.adjust(), data).status_code, 403)
         token = client.cookies["csrftoken"].value
         data["csrfmiddlewaretoken"] = token
-        for changes in [{"quantity": "-0.05"}, {"quantity": "-1.5"}, {"reason": " "}]:
+        for changes in [{"quantity": "-0.005"}, {"quantity": "-1.5"}, {"reason": " "}]:
             self.assertEqual(client.post(self.adjust(), {**data, **changes}).status_code, 200)
         self.assertFalse(StockMovement.objects.filter(kind=StockMovement.Kind.ADJUSTMENT).exists())
         for _ in range(2):
             self.assertRedirects(client.post(self.adjust(), data), self.history())
         self.variant.refresh_from_db()
-        self.assertEqual(str(self.variant.available_stock), "1.10")
+        self.assertEqual(str(self.variant.available_stock), "1.07")
         movement = StockMovement.objects.get(kind=StockMovement.Kind.ADJUSTMENT)
         self.assertEqual(movement.actor_name, "stock-adjuster")
         self.assertEqual(movement.reason, "Damaged fruit")

@@ -129,36 +129,41 @@ class CheckoutTests(TestCase):
         )
         variant = loose.default_variant
         line_id = f"live-{loose.pk}:{variant.pk}"
-        for quantity, line_total in [("0.1", "1.01"), ("0.3", "3.02"), ("1.2", "12.06")]:
+        for quantity, normalized, line_total in [
+            ("0.01", "0.01", "0.10"),
+            ("0.3", "0.3", "3.02"),
+            ("1.20", "1.2", "12.06"),
+            ("1.23", "1.23", "12.36"),
+        ]:
             with self.subTest(quantity=quantity):
                 response = self.quote([{"id": line_id, "quantity": quantity}])
                 self.assertEqual(response.status_code, 200)
                 quoted = response.json()["items"][0]
-                self.assertEqual(quoted["quantity"], quantity)
+                self.assertEqual(quoted["quantity"], normalized)
                 self.assertEqual(quoted["stock"], "2.1")
                 self.assertEqual(quoted["line_total"], line_total)
                 self.assertEqual(quoted["unit"], "kg")
 
-        self.items = [{"id": line_id, "quantity": "1.2"}]
+        self.items = [{"id": line_id, "quantity": "1.23"}]
         payload = self.payload()
         first = self.place(payload)
         self.assertEqual(first.status_code, 200)
         self.assertEqual(self.place(payload).json(), first.json())
         order = Order.objects.get()
         line = order.items.get()
-        self.assertEqual(line.quantity, Decimal("1.2"))
+        self.assertEqual(line.quantity, Decimal("1.23"))
         self.assertEqual(line.inventory_unit, "kg")
-        self.assertEqual(line.line_total, Decimal("12.06"))
+        self.assertEqual(line.line_total, Decimal("12.36"))
         variant.refresh_from_db()
-        self.assertEqual(variant.available_stock, Decimal("0.9"))
+        self.assertEqual(variant.available_stock, Decimal("0.87"))
         self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
-        self.assertContains(self.client.get(first.json()["confirmation_url"]), "1.2 kg")
+        self.assertContains(self.client.get(first.json()["confirmation_url"]), "1.23 kg")
         receipt = self.client.get(reverse("checkout-receipt", args=[order.public_id]))
         reader = PdfReader(BytesIO(b"".join(receipt.streaming_content)))
-        self.assertIn("1.2 kg", "".join(page.extract_text() for page in reader.pages))
+        self.assertIn("1.23 kg", "".join(page.extract_text() for page in reader.pages))
         options = {**LabelForm(order=order).initial, "format": "a4", "contents": "full"}
         label = label_pdf(order, options)
-        self.assertIn("1.2 kg", "".join(page.extract_text() for page in PdfReader(label).pages))
+        self.assertIn("1.23 kg", "".join(page.extract_text() for page in PdfReader(label).pages))
 
     def test_rejects_fractional_pieces_after_duplicate_line_aggregation(self):
         line_id = self.items[0]["id"]

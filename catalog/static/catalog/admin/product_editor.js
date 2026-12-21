@@ -26,6 +26,33 @@
     return panel;
   }
 
+  function enhanceBooleanSwitches(root = editor) {
+    root.querySelectorAll('input[type="checkbox"]').forEach(input => {
+      const name = input.name || '';
+      if (
+        input.closest('.visually-hidden')
+        || name.endsWith('-DELETE')
+        || name.endsWith('-clear')
+        || name.endsWith('_clear')
+      ) {
+        return;
+      }
+      input.classList.add('product-boolean-switch');
+      input.setAttribute('role', 'switch');
+      input.setAttribute('aria-checked', input.checked ? 'true' : 'false');
+      if (input.id === 'id_is_active') input.setAttribute('aria-label', 'Product is active');
+      if (input.id === 'id_variant_is_active') input.setAttribute('aria-label', 'Default variant is active');
+      if (input.id === 'id_is_featured') input.setAttribute('aria-label', 'Featured product');
+      if (name.endsWith('-is_active')) input.setAttribute('aria-label', 'Variant is active');
+    });
+  }
+
+  editor.addEventListener('change', event => {
+    if (event.target.matches('input[type="checkbox"].product-boolean-switch')) {
+      event.target.setAttribute('aria-checked', event.target.checked ? 'true' : 'false');
+    }
+  });
+
   function filterCategories() {
     const parent = editor.querySelector('#id_parent_category');
     const category = editor.querySelector('#id_category');
@@ -72,6 +99,7 @@
 
   function activate(key, focusTab = false) {
     const panel = mount(key);
+    enhanceBooleanSwitches(panel);
     tabs.forEach(tab => {
       const active = tab.dataset.editorTab === key;
       tab.tabIndex = active ? 0 : -1;
@@ -120,6 +148,7 @@
     const select = content('photos').querySelector('[data-gallery-select]');
     select.add(new Option('New variant', prefix));
     total.value = String(Number(total.value) + 1);
+    enhanceBooleanSwitches(editor);
     refreshVariantList();
     variants.querySelector('[data-variant-card="' + prefix + '"] input:not([type="hidden"])')?.focus();
   }
@@ -182,6 +211,9 @@
   editor.addEventListener('change', event => {
     if (event.target.id === 'id_parent_category') filterCategories();
     if (event.target.matches('[data-gallery-select]')) showGallery();
+    if (event.target.matches('input[type="checkbox"]')) {
+      event.target.setAttribute('aria-checked', event.target.checked ? 'true' : 'false');
+    }
     const card = event.target.closest('[data-variant-card]');
     if (card) updateVariant(card);
     updatePreview();

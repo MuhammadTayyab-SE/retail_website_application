@@ -10,19 +10,26 @@ from tests.catalog_fixtures import create_photo, create_product, set_variant_sto
 
 
 class ProductQuantityTemplateTests(SimpleTestCase):
-    def test_quantity_controls_start_at_the_selling_increment(self):
-        for unit, step in (("each", "1"), ("kg", "0.1")):
+    def test_quantity_controls_start_at_one_with_the_existing_selling_increment(self):
+        for unit, step in (("each", "1"), ("kg", "0.01")):
             with self.subTest(unit=unit):
                 html = render_to_string(
                     "catalog/product/quantity.html",
                     {
-                        "option": {"unit": unit, "step": step, "stock": "3", "in_stock": True},
+                        "option": {
+                            "unit": unit,
+                            "step": step,
+                            "stock": "3",
+                            "in_stock": True,
+                            "initial_quantity": "1",
+                        },
                         "quantity_id": "product-quantity",
                     },
                 )
-                self.assertIn(f'min="{step}" step="{step}" max="3" value="{step}"', html)
-                self.assertIn(
-                    'data-quantity-step="-1" aria-label="Decrease quantity" disabled', html
+                self.assertIn(f'min="{step}" step="{step}" max="3" value="1"', html)
+                self.assertEqual(
+                    'data-quantity-step="-1" aria-label="Decrease quantity" disabled' in html,
+                    unit == "each",
                 )
                 self.assertIn('data-quantity-step="1" aria-label="Increase quantity"', html)
 
@@ -106,6 +113,18 @@ class ProductDetailTests(TestCase):
         self.assertEqual(response.context["selected_option"]["price"], "0.00")
         self.assertEqual(response.context["selected_option"]["description"], "Fresh apples")
         self.assertFalse(response.context["selected_option"]["is_on_sale"])
+
+    def test_weight_quantity_starts_at_one_or_available_stock_for_single_product(self):
+        self.variant.delete()
+        for stock, expected in (("5", "1"), ("0.53", "0.53"), ("0.01", "0.01")):
+            with self.subTest(stock=stock):
+                set_variant_stock(self.product.default_variant, Decimal(stock))
+                response = self.client.get(self.url)
+                self.assertContains(
+                    response, f'min="0.01" step="0.01" max="{stock}" value="{expected}"'
+                )
+                self.assertEqual(response.context["selected_option"]["initial_quantity"], expected)
+                self.assertContains(response, 'id="product-selection-weight" hidden')
 
     def test_simple_out_of_stock_product_and_inactive_category(self):
         self.variant.delete()

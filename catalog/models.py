@@ -837,7 +837,7 @@ def stock_unit_constraint(*fields):
             checks &= models.Q(Exact(models.F(field), Round(models.F(field), precision=places)))
         return checks
 
-    return (models.Q(inventory_unit=ProductVariant.Unit.KG) & matches_precision(1)) | (
+    return (models.Q(inventory_unit=ProductVariant.Unit.KG) & matches_precision(2)) | (
         models.Q(inventory_unit=ProductVariant.Unit.EACH) & matches_precision(0)
     )
 

@@ -1,9 +1,332 @@
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
 from django.contrib.admin import AdminSite
 from django.contrib.admin.forms import AdminAuthenticationForm
+from django.db.models import Count, DecimalField, F, Q, Sum
+from django.db.models.functions import Coalesce, TruncDate
+from django.http import JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import path
+from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from access.models import WorkerProfile
+
+
+STORE_TIMEZONE = ZoneInfo("Asia/Karachi")
+
+
+def _period_bounds(days):
+    end = timezone.localdate(timezone=STORE_TIMEZONE)
+    start = end - timedelta(days=max(days - 1, 0))
+    return start, end
+
+
+def _period_change(current, previous):
+    current = Decimal(str(current or 0))
+    previous = Decimal(str(previous or 0))
+    if previous == 0:
+        return 0 if current == 0 else 100
+    return float(((current - previous) / previous * 100).quantize(Decimal("0.1")))
+
+
+def _dashboard_payload(user, period):
+    from checkout.models import Order, OrderItem
+
+    allowed = {
+        "7": 7,
+        "30": 30,
+        "90": 90,
+        "365": 365,
+    }
+    days = allowed.get(str(period), 30)
+    end_day = timezone.localdate(timezone=STORE_TIMEZONE)
+    end = end_day
+    start = end - timedelta(days=days - 1)
+    current_start = datetime.combine(start, time.min, STORE_TIMEZONE)
+    current_end = datetime.combine(end_day, time.max, STORE_TIMEZONE)
+    previous_end = current_start - timedelta(microseconds=1)
+    previous_start = current_start - timedelta(days=days)
+
+    can_view_orders = user.is_superuser or (
+        user.has_perm("checkout.view_order") or user.has_perm("checkout.change_order")
+    )
+    can_view_products = user.is_superuser or (
+        user.has_perm("catalog.view_product") or user.has_perm("catalog.change_product")
+    )
+    can_view_stock = user.is_superuser or (
+        user.has_perm("catalog.view_inventorybalance")
+        or user.has_perm("catalog.adjust_variant_stock")
+    )
+
+    revenue = Decimal("0")
+    orders_count = 0
+    paid_count = 0
+    units = Decimal("0")
+    previous_revenue = Decimal("0")
+    previous_orders = 0
+    previous_paid_count = 0
+    chart_orders = []
+
+    if can_view_orders:
+        current_orders = Order.objects.filter(
+            created_at__gte=current_start,
+            created_at__lte=current_end,
+        ).exclude(status="cancelled")
+        previous_orders_qs = Order.objects.filter(
+            created_at__gte=previous_start,
+            created_at__lte=previous_end,
+        ).exclude(status="cancelled")
+        totals = current_orders.aggregate(
+            order_count=Count("pk"),
+            paid_count=Count("pk", filter=Q(payment_status="paid")),
+            revenue=Coalesce(
+                Sum("total", filter=Q(payment_status="paid")),
+                Decimal("0"),
+                output_field=DecimalField(max_digits=16, decimal_places=2),
+            ),
+        )
+        previous_totals = previous_orders_qs.aggregate(
+            order_count=Count("pk"),
+            paid_count=Count("pk", filter=Q(payment_status="paid")),
+            revenue=Coalesce(
+                Sum("total", filter=Q(payment_status="paid")),
+                Decimal("0"),
+                output_field=DecimalField(max_digits=16, decimal_places=2),
+            ),
+        )
+        revenue = totals["revenue"]
+        orders_count = totals["order_count"]
+        paid_count = totals["paid_count"]
+        previous_revenue = previous_totals["revenue"]
+        previous_orders = previous_totals["order_count"]
+        previous_paid_count = previous_totals["paid_count"]
+
+        units = (
+            OrderItem.objects.filter(
+                order__created_at__gte=current_start,
+                order__created_at__lte=current_end,
+            )
+            .exclude(order__status="cancelled")
+            .aggregate(total=Coalesce(Sum("quantity"), Decimal("0")))["total"]
+        )
+
+        if days == 365:
+            series_start = start.replace(day=1)
+            chart_orders = [
+                {
+                    "label": f"{series_start.year}-{str(series_start.month).zfill(2)}",
+                    "orders": 0,
+                    "revenue": 0,
+                    "units": 0,
+                }
+            ]
+            chart_orders.clear()
+            for offset in range(12):
+                month_start = (series_start.replace(day=1) + timedelta(days=32 * offset)).replace(day=1)
+                if month_start.year > end_day.year or (
+                    month_start.year == end_day.year and month_start.month > end_day.month
+                ):
+                    break
+                chart_orders.append(
+                    {
+                        "label": month_start.strftime("%b"),
+                        "orders": 0,
+                        "revenue": 0,
+                        "units": 0,
+                    }
+                )
+            paid_monthly = (
+                current_orders.filter(payment_status="paid")
+                .annotate(month=TruncDate("created_at", tzinfo=STORE_TIMEZONE))
+                .values("month")
+                .annotate(revenue=Sum("total"), orders=Count("pk"))
+                .order_by("month")
+            )
+            for row in paid_monthly:
+                label = row["month"].strftime("%b")
+                for point in chart_orders:
+                    if point["label"] == label:
+                        point["revenue"] = float(row["revenue"] or 0)
+                        point["orders"] = row["orders"]
+                        break
+            for point in chart_orders:
+                month_start = next(
+                    (
+                        month
+                        for month in (
+                            (series_start.replace(day=1) + timedelta(days=32 * offset)).replace(day=1)
+                            for offset in range(12)
+                        )
+                        if month.strftime("%b") == point["label"]
+                    ),
+                    None,
+                )
+                if month_start is None:
+                    continue
+                if month_start.year == end_day.year and month_start.month == end_day.month:
+                    month_end = end_day
+                else:
+                    next_month = (
+                        month_start.replace(year=month_start.year + 1, month=1)
+                        if month_start.month == 12
+                        else month_start.replace(month=month_start.month + 1)
+                    )
+                    month_end = next_month - timedelta(days=1)
+                month_units = (
+                    OrderItem.objects.filter(
+                        order__created_at__gte=datetime.combine(month_start, time.min, STORE_TIMEZONE),
+                        order__created_at__lte=datetime.combine(month_end, time.max, STORE_TIMEZONE),
+                    )
+                    .exclude(order__status="cancelled")
+                    .aggregate(total=Coalesce(Sum("quantity"), Decimal("0")))["total"]
+                )
+                point["units"] = float(month_units)
+        else:
+            daily = {
+                row["day"]: row
+                for row in current_orders.annotate(
+                    day=TruncDate("created_at", tzinfo=STORE_TIMEZONE)
+                )
+                .values("day")
+                .annotate(
+                    orders=Count("pk"),
+                    revenue=Sum("total", filter=Q(payment_status="paid")),
+                )
+                .order_by()
+            }
+            for offset in range(days):
+                day = start + timedelta(days=offset)
+                row = daily.get(day, {"orders": 0, "revenue": 0})
+                day_units = (
+                    OrderItem.objects.filter(
+                        order__created_at__gte=datetime.combine(day, time.min, STORE_TIMEZONE),
+                        order__created_at__lte=datetime.combine(day, time.max, STORE_TIMEZONE),
+                    )
+                    .exclude(order__status="cancelled")
+                    .aggregate(total=Coalesce(Sum("quantity"), Decimal("0")))["total"]
+                )
+                chart_orders.append(
+                    {
+                        "label": day.strftime("%d %b"),
+                        "orders": row["orders"],
+                        "revenue": float(row["revenue"] or 0),
+                        "units": float(day_units),
+                    }
+                )
+
+    aov = revenue / paid_count if paid_count else Decimal("0")
+    previous_aov = previous_revenue / previous_paid_count if previous_paid_count else Decimal("0")
+
+    order_overview = {}
+    if can_view_orders:
+        order_overview = Order.objects.aggregate(
+            pending=Count("pk", filter=Q(status="placed")),
+            processing=Count("pk", filter=Q(status="processing")),
+            ready=Count("pk", filter=Q(status="ready_for_pickup")),
+            shipped=Count("pk", filter=Q(status="shipped")),
+            delivered=Count(
+                "pk",
+                filter=Q(status__in=["delivered", "collected", "complete"]),
+            ),
+            cancelled=Count("pk", filter=Q(status="cancelled")),
+        )
+
+    inventory = {}
+    top_products = []
+    if can_view_products:
+        from catalog.models import InventoryBalance, Product, ProductVariant
+
+        inventory = Product.objects.aggregate(
+            total=Count("pk"),
+            active=Count("pk", filter=Q(is_active=True)),
+            inactive=Count("pk", filter=Q(is_active=False)),
+            on_sale=Count(
+                "pk",
+                filter=Q(variants__is_active=True, variants__is_on_sale=True),
+                distinct=True,
+            ),
+        )
+        out_ids = set(
+            InventoryBalance.objects.filter(
+                variant__is_active=True,
+                on_hand__lte=F("reserved"),
+            ).values_list("variant__product_id", flat=True)
+        )
+        low_ids = set(
+            InventoryBalance.objects.filter(
+                variant__is_active=True,
+                on_hand__gt=F("reserved"),
+            )
+            .annotate(available=F("on_hand") - F("reserved"))
+            .filter(available__gt=0)
+            .filter(available__lte=F("low_stock_threshold"))
+            .values_list("variant__product_id", flat=True)
+        )
+        inventory["out_of_stock"] = len(out_ids)
+        inventory["low_stock"] = len(low_ids)
+
+        if can_view_orders:
+            top_rows = (
+                OrderItem.objects.filter(
+                    order__created_at__gte=current_start,
+                    order__created_at__lte=current_end,
+                )
+                .exclude(order__status="cancelled")
+                .values("product_id", "name")
+                .annotate(
+                    units=Sum("quantity"),
+                    revenue=Sum("line_total"),
+                )
+                .order_by("-revenue", "name")[:5]
+            )
+            product_categories = dict(
+                Product.objects.filter(
+                    pk__in=[row["product_id"] for row in top_rows if row["product_id"]]
+                ).values_list("pk", "category__name")
+            )
+            top_products = [
+                {
+                    "name": row["name"],
+                    "category": product_categories.get(row["product_id"], ""),
+                    "units": float(row["units"] or 0),
+                    "revenue": float(row["revenue"] or 0),
+                }
+                for row in top_rows
+            ]
+
+    return {
+        "period": days,
+        "can_view_orders": can_view_orders,
+        "can_view_products": can_view_products,
+        "can_view_stock": can_view_stock,
+        "revenue": float(revenue),
+        "orders": orders_count,
+        "units": float(units),
+        "aov": float(aov),
+        "pending": order_overview.get("pending", 0) if order_overview else 0,
+        "revenue_change": _period_change(revenue, previous_revenue),
+        "orders_change": _period_change(orders_count, previous_orders),
+        "aov_change": _period_change(aov, previous_aov),
+        "order_overview": order_overview,
+        "inventory": inventory,
+        "top_products": top_products,
+        "chart": chart_orders,
+    }
+
+
+@require_GET
+def dashboard_data(request):
+    payload = _dashboard_payload(request.user, request.GET.get("period", "30"))
+    if not (
+        payload["can_view_orders"]
+        or payload["can_view_products"]
+        or payload["can_view_stock"]
+    ):
+        return JsonResponse({"error": "Permission denied."}, status=403)
+    return JsonResponse(payload)
 
 
 class RetailAdminAuthenticationForm(AdminAuthenticationForm):
@@ -201,6 +524,7 @@ class RetailAdminSite(AdminSite):
         from checkout import admin_views
 
         return [
+            path("dashboard/data/", self.admin_view(dashboard_data), name="dashboard-data"),
             path(
                 "stock/", self.admin_view(stock_admin.stock_overview), name="catalog_stock_overview"
             ),
@@ -292,9 +616,19 @@ class RetailAdminSite(AdminSite):
     def index(self, request, extra_context=None):
         from django.db.models import Count, Exists, OuterRef, Q
 
+        from access.models import AuditEvent
         from catalog.models import Category, Product
 
         context = dict(extra_context or {})
+        dashboard_period = request.GET.get("period", "30")
+        dashboard = _dashboard_payload(request.user, dashboard_period)
+        context["dashboard"] = dashboard
+        context["dashboard_period"] = dashboard["period"]
+        context["dashboard_recent_activity"] = (
+            AuditEvent.objects.all()[:4]
+            if request.user.is_superuser or request.user.has_perm("access.view_auditevent")
+            else []
+        )
         if request.user.has_perm("catalog.view_product") or request.user.has_perm(
             "catalog.change_product"
         ):

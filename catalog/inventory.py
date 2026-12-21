@@ -7,6 +7,7 @@ from django.db.models import Prefetch
 from catalog.models import InventoryBalance, Product, ProductVariant, StockMovement
 
 MAX_STOCK = Decimal("9999999999.99")
+KG_QUANTITY_STEP = Decimal("0.01")
 VARIANTS_WITH_STOCK = Prefetch(
     "variants",
     queryset=ProductVariant.objects.select_related("inventory_balance").prefetch_related("photos"),
@@ -26,7 +27,7 @@ def stock_quantity(value, unit):
         raise ValidationError("Enter a valid stock quantity.") from exc
     if not amount.is_finite() or abs(amount) > MAX_STOCK:
         raise ValidationError("Enter a valid stock quantity.")
-    quantum = Decimal("0.1") if unit == ProductVariant.Unit.KG else Decimal("1")
+    quantum = KG_QUANTITY_STEP if unit == ProductVariant.Unit.KG else Decimal("1")
     rounded = amount.quantize(quantum)
     if amount != rounded:
         raise ValidationError(f"Enter stock quantities in increments of {quantum} {unit}.")

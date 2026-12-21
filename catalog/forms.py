@@ -3,7 +3,12 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 
-from catalog.inventory import record_stock_movement, set_stock_threshold, stock_quantity
+from catalog.inventory import (
+    KG_QUANTITY_STEP,
+    record_stock_movement,
+    set_stock_threshold,
+    stock_quantity,
+)
 from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
 
 
@@ -90,11 +95,11 @@ class StockSettingsForm(forms.ModelForm):
     opening_stock = forms.CharField(
         required=False,
         help_text="Set the initial quantity when creating the variant.",
-        widget=forms.NumberInput(attrs={"min": 0, "step": "0.1"}),
+        widget=forms.NumberInput(attrs={"min": 0, "step": KG_QUANTITY_STEP}),
     )
     low_stock_threshold = forms.CharField(
         required=False,
-        widget=forms.NumberInput(attrs={"min": 0, "step": "0.1"}),
+        widget=forms.NumberInput(attrs={"min": 0, "step": KG_QUANTITY_STEP}),
     )
 
     def configure_stock_fields(self, variant):
@@ -141,7 +146,13 @@ class ProductForm(StockSettingsForm):
     parent_category = forms.ModelChoiceField(
         queryset=Category.objects.parents(), required=False, empty_label="Independent category"
     )
-    variant_is_active = forms.BooleanField(label="Active default variant", required=False)
+    variant_is_active = forms.BooleanField(
+        label="Active default variant",
+        required=False,
+        widget=forms.CheckboxInput(
+            attrs={"role": "switch", "aria-label": "Default variant is active"}
+        ),
+    )
     sku = forms.CharField(
         label="SKU",
         max_length=100,
@@ -194,6 +205,12 @@ class ProductForm(StockSettingsForm):
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
             "category": CategoryByParentSelect,
+            "is_active": forms.CheckboxInput(
+                attrs={"role": "switch", "aria-label": "Product is active"}
+            ),
+            "is_featured": forms.CheckboxInput(
+                attrs={"role": "switch", "aria-label": "Featured product"}
+            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -335,6 +352,12 @@ class VariantForm(StockSettingsForm):
         widgets = {
             "attributes": forms.Textarea(attrs={"rows": 2}),
             "description": forms.Textarea(attrs={"rows": 3}),
+            "is_active": forms.CheckboxInput(
+                attrs={"role": "switch", "aria-label": "Variant is active"}
+            ),
+            "is_default": forms.CheckboxInput(
+                attrs={"role": "switch", "aria-label": "Default variant"}
+            ),
         }
         help_texts = {
             "sku": "Leave blank to generate a SKU for a new variant.",

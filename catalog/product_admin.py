@@ -20,7 +20,12 @@ from catalog.forms import (
     VariantForm,
     VariantPhotoFormSet,
 )
-from catalog.inventory import VARIANTS_WITH_STOCK, record_stock_movement, stock_quantity
+from catalog.inventory import (
+    KG_QUANTITY_STEP,
+    VARIANTS_WITH_STOCK,
+    record_stock_movement,
+    stock_quantity,
+)
 from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
 from catalog.skus import SKU_LOCK
 from config.admin import site
@@ -532,7 +537,8 @@ class ProductAdmin(ProductAdminBase):
 
 class StockForm(forms.Form):
     quantity = forms.CharField(
-        label="Quantity to add", widget=forms.NumberInput(attrs={"min": "0.1", "step": "0.1"})
+        label="Quantity to add",
+        widget=forms.NumberInput(attrs={"min": KG_QUANTITY_STEP, "step": KG_QUANTITY_STEP}),
     )
     variant = forms.ModelChoiceField(queryset=ProductVariant.objects.none())
     operation_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid4)

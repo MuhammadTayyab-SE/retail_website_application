@@ -15,13 +15,13 @@ class ExactQuantityTests(SimpleTestCase):
         amounts, fractional = cart_quantities(
             [
                 {"id": key, "quantity": "0.1"},
-                {"id": key, "quantity": "0.2"},
-                {"id": key, "quantity": "1.2"},
+                {"id": key, "quantity": "0.23"},
+                {"id": key, "quantity": "1.20"},
             ]
         )
-        self.assertEqual(amounts[(11, 4)], Decimal("1.5"))
+        self.assertEqual(amounts[(11, 4)], Decimal("1.53"))
         self.assertEqual(fractional, {(11, 4)})
-        for invalid in ["0.05", "1e309", "NaN", "Infinity", True, "2147483647.1"]:
+        for invalid in ["0.005", "1e309", "NaN", "Infinity", True, "2147483647.1"]:
             with self.subTest(invalid=invalid), self.assertRaises(CheckoutError):
                 cart_quantities([{"id": key, "quantity": invalid}])
 
@@ -39,7 +39,8 @@ class HistoricalOrderQuantityMigrationTests(TransactionTestCase):
     after = [("checkout", "0004_exact_order_quantities")]
 
     def tearDown(self):
-        MigrationExecutor(connection).migrate(self.after)
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
 
     def test_forward_migration_keeps_existing_quantity_and_snapshot_data(self):
         executor = MigrationExecutor(connection)

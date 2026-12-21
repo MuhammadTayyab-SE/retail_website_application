@@ -1,8 +1,20 @@
-<div class="variant-fields">
+<div class="variant-fields variant-stock-fields">
 {% if editable %}
   {% for field in form.visible_fields %}
-    {% if field.name == "is_active" or field.name == "opening_stock" or field.name == "low_stock_threshold" %}
-    <div class="variant-field">{{ field.errors }}{{ field.label_tag }}{{ field }}{% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}</div>
+    {% if field.name == "is_active" %}
+      <div class="variant-stock-toggle">
+        <div class="product-availability-copy">
+          <strong>Variant is active</strong>
+          <span>Allow customers to purchase this option.</span>
+        </div>
+        {{ field.errors }}
+        {{ field }}
+      </div>
+    {% elif field.name == "opening_stock" or field.name == "low_stock_threshold" %}
+      <div class="variant-field variant-stock-number">
+        {{ field.errors }}{{ field.label_tag }}{{ field }}
+        {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+      </div>
     {% endif %}
   {% endfor %}
 {% else %}

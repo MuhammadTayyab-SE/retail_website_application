@@ -13,7 +13,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
-from catalog.inventory import record_stock_movement, stock_quantity
+from catalog.inventory import KG_QUANTITY_STEP, record_stock_movement, stock_quantity
 from catalog.models import InventoryBalance, Product, ProductVariant, StockMovement
 from config.admin import site
 
@@ -137,7 +137,7 @@ class AdjustmentForm(forms.Form):
     def __init__(self, unit, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.unit = unit
-        step = "0.1" if unit == ProductVariant.Unit.KG else "1"
+        step = KG_QUANTITY_STEP if unit == ProductVariant.Unit.KG else 1
         self.fields["quantity"].widget = forms.NumberInput(attrs={"step": step})
         self.fields["quantity"].help_text = f"Enter a positive or negative amount in {unit}."
 
