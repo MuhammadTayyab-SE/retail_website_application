@@ -67,6 +67,14 @@ class ProductEditorTests(TestCase):
         self.assertContains(response, 'role="tab"', count=4)
         for label in ("Basic Info", "Variants", "Photos", "Availability"):
             self.assertContains(response, f">{label}</button>")
+        self.assertContains(response, 'class="product-create-layout"')
+        self.assertContains(response, "Product preview")
+        self.assertContains(response, "Catalog management")
+        self.assertContains(response, "Good product listings get noticed.")
+        self.assertContains(response, "data-editor-next")
+        self.assertContains(response, 'name="_save"')
+        self.assertContains(response, "No variants added yet")
+        self.assertContains(response, "data-remove-variant")
         self.assertContains(response, "data-panel-content")
         self.assertContains(response, "product_editor.js")
 

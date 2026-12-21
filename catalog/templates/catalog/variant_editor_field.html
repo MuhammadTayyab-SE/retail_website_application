@@ -1,0 +1,6 @@
+<div class="variant-field{% if field.name == 'description' or field.name == 'attributes' %} variant-field-wide{% endif %}{% if field.errors %} variant-field-error{% endif %}">
+  {{ field.errors }}
+  <label for="{{ field.id_for_label }}">{{ label|default:field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+  {{ field }}
+  {% if field.help_text %}<p class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+</div>

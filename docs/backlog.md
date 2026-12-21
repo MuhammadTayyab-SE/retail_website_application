@@ -1,5 +1,12 @@
 # Project backlog
 
+## Weight-based products and inventory
+
+[WINV-01–WINV-09](weight-inventory-plan.md) are in Backlog pending plan approval.
+The proposed sequence is **01 → 02 → 03 → 05 → 04 → 06 → 07 → 08 → 09** with
+one focused PR per ticket. The plan records the migration, discount and
+cancellation decisions that gate implementation.
+
 ## Similar Products phase 1
 
 - [SIM-01 / #71](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/71) — In Development. Select recommendations and expose a read-only product detail endpoint. Depends on the variant inventory and visibility implementation in local development.

@@ -6,6 +6,13 @@
   const tabs = [...editor.querySelectorAll('[data-editor-tab]')];
   const panels = new Map([...editor.querySelectorAll('[data-editor-panel]')]
     .map(panel => [panel.dataset.editorPanel, panel]));
+  const actions = editor.querySelector('[data-create-actions]');
+  const previous = actions?.querySelector('[data-editor-previous]');
+  const next = actions?.querySelector('[data-editor-next]');
+  const save = actions?.querySelector('[data-editor-save]');
+  const progress = actions?.querySelector('[data-editor-progress]');
+  const preview = editor.querySelector('[data-product-preview]');
+  let activeIndex = 0;
   const errors = '.errorlist, .inline-related.errors';
   const content = key => {
     const panel = panels.get(key);
@@ -41,6 +48,28 @@
     });
   }
 
+  function updatePreview() {
+    if (!preview) return;
+    const basic = content('basic');
+    const category = basic.querySelector('#id_category');
+    const parent = basic.querySelector('#id_parent_category');
+    const categoryLabel = category?.value ? category.selectedOptions[0]?.textContent : '';
+    const parentLabel = parent?.value ? parent.selectedOptions[0]?.textContent : '';
+    preview.querySelector('[data-preview-name]').textContent =
+      basic.querySelector('#id_name')?.value.trim() || 'Not entered';
+    preview.querySelector('[data-preview-category]').textContent =
+      categoryLabel || parentLabel || 'Not selected';
+    preview.querySelector('[data-preview-status]').textContent =
+      content('availability').querySelector('#id_is_active')?.checked ? 'Active' : 'Inactive';
+
+    const source = content('photos').querySelector('[data-gallery-card="default"] .is-showcase img[src]');
+    const image = preview.querySelector('[data-preview-image]');
+    if (source && image.getAttribute('src') !== source.getAttribute('src')) image.src = source.src;
+    if (!source) image.removeAttribute('src');
+    image.hidden = !source;
+    preview.querySelector('[data-preview-no-image]').hidden = Boolean(source);
+  }
+
   function activate(key, focusTab = false) {
     const panel = mount(key);
     tabs.forEach(tab => {
@@ -51,7 +80,23 @@
     });
     panels.forEach(section => { section.hidden = section !== panel; });
     if (key === 'basic') filterCategories();
+    if (key === 'variants') {
+      panel.querySelectorAll('[data-variant-card]').forEach(updateVariant);
+      panel.querySelectorAll('.variant-extra').forEach(details => {
+        if (details.querySelector(errors)) details.open = true;
+      });
+      refreshVariantList();
+    }
     if (key === 'photos') showGallery();
+    if (actions) {
+      activeIndex = tabs.findIndex(tab => tab.dataset.editorTab === key);
+      const finalStep = activeIndex === tabs.length - 1;
+      previous.disabled = activeIndex === 0;
+      next.hidden = finalStep;
+      save.hidden = !finalStep;
+      progress.textContent = `Step ${activeIndex + 1} of ${tabs.length}`;
+      updatePreview();
+    }
     return panel;
   }
 
@@ -75,7 +120,22 @@
     const select = content('photos').querySelector('[data-gallery-select]');
     select.add(new Option('New variant', prefix));
     total.value = String(Number(total.value) + 1);
+    refreshVariantList();
     variants.querySelector('[data-variant-card="' + prefix + '"] input:not([type="hidden"])')?.focus();
+  }
+
+  function refreshVariantList() {
+    const variants = content('variants');
+    const count = variants.querySelector('[data-variant-count]');
+    if (!count) return;
+    const visibleCount = variants.querySelectorAll('[data-variant-card]:not([hidden])').length;
+    count.textContent = '(' + visibleCount + ')';
+    variants.querySelector('[data-variant-empty]').hidden = visibleCount > 0;
+    const total = variants.querySelector('[name="variants-TOTAL_FORMS"]');
+    const limit = variants.querySelector('[name="variants-MAX_NUM_FORMS"]');
+    variants.querySelectorAll('[data-add-variant]').forEach(button => {
+      button.disabled = Number(total?.value || 0) >= Number(limit?.value || 24);
+    });
   }
 
   function updateVariant(card) {
@@ -83,6 +143,7 @@
     const name = card.querySelector('input[name$="-package_content"]')?.value.trim();
     const title = card.querySelector('[data-variant-title]');
     const deleted = card.querySelector('input[name$="-DELETE"]')?.checked ?? false;
+    card.hidden = deleted;
     if (name && title) title.textContent = name;
     const stock = content('availability').querySelector('[data-stock-card="' + key + '"]');
     if (stock) {
@@ -102,14 +163,31 @@
     const tab = event.target.closest('[data-editor-tab]');
     if (tab) activate(tab.dataset.editorTab);
     if (event.target.closest('[data-add-variant]')) addVariant();
+    const remove = event.target.closest('[data-remove-variant]');
+    if (remove) {
+      const card = remove.closest('[data-variant-card]');
+      card.querySelector('input[name$="-DELETE"]').checked = true;
+      updateVariant(card);
+      refreshVariantList();
+      content('variants').querySelector('[data-add-variant]')?.focus();
+    }
+    const step = event.target.closest('[data-editor-previous], [data-editor-next]');
+    if (step) {
+      const offset = step === previous ? -1 : 1;
+      const target = tabs[activeIndex + offset];
+      if (target) activate(target.dataset.editorTab, true);
+    }
+    if (event.target.closest('[data-make-showcase], [data-photo-delete]')) updatePreview();
   });
   editor.addEventListener('change', event => {
     if (event.target.id === 'id_parent_category') filterCategories();
     if (event.target.matches('[data-gallery-select]')) showGallery();
     const card = event.target.closest('[data-variant-card]');
     if (card) updateVariant(card);
+    updatePreview();
   });
   editor.addEventListener('input', event => {
+    if (event.target.id === 'id_name') updatePreview();
     if (!event.target.matches('input[name$="-package_content"]')) return;
     const card = event.target.closest('[data-variant-card]');
     if (card) updateVariant(card);

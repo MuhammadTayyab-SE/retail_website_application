@@ -1,11 +1,23 @@
-{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
 {{ form.non_field_errors }}
-<div class="variant-fields">
-{% for field in form.visible_fields %}
-  {% if field.name != "opening_stock" and field.name != "low_stock_threshold" and field.name != "is_active" %}
-  <div class="variant-field{% if field.name == 'description' or field.name == 'attributes' %} variant-field-wide{% endif %}">
-    {{ field.errors }}{{ field.label_tag }}{{ field }}{% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
-  </div>
+<div class="variant-identity-row">
+  {% include "catalog/variant_editor_field.html" with field=form.package_content label="Variant / option" %}
+  {% include "catalog/variant_editor_field.html" with field=form.sku label="SKU" %}
+  {% include "catalog/variant_editor_field.html" with field=form.regular_price label="Price" %}
+  {% if form.DELETE %}
+    <div class="variant-remove-control">
+      <span class="visually-hidden">{{ form.DELETE }}{{ form.DELETE.label_tag }}</span>
+      <button class="variant-remove" type="button" data-remove-variant aria-label="Remove variant">&times;</button>
+    </div>
   {% endif %}
-{% endfor %}
 </div>
+<details class="variant-extra">
+  <summary>More variant details</summary>
+  <div class="variant-setup-fields">
+    {% for field in form.visible_fields %}
+      {% if field.name != "package_content" and field.name != "sku" and field.name != "regular_price" and field.name != "DELETE" and field.name != "opening_stock" and field.name != "low_stock_threshold" and field.name != "is_active" %}
+        {% include "catalog/variant_editor_field.html" %}
+      {% endif %}
+    {% endfor %}
+  </div>
+</details>

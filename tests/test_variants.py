@@ -182,8 +182,15 @@ class VariantTests(TestCase):
 
     def test_create_additional_variant_records_its_own_opening_balance(self):
         self.client.force_login(self.owner)
+        url = reverse("admin:catalog_product_variant_add", args=[self.product.pk])
+        form = self.client.get(url)
+        self.assertContains(form, "Product variants")
+        self.assertContains(form, "Variant setup")
+        for field in ("opening_stock", "low_stock_threshold", "is_active"):
+            self.assertContains(form, f'name="{field}"')
+            self.assertContains(form, f'for="id_{field}"')
         response = self.client.post(
-            reverse("admin:catalog_product_variant_add", args=[self.product.pk]),
+            url,
             {
                 "inventory_unit": "kg",
                 "package_content": "Loose",
@@ -200,6 +207,7 @@ class VariantTests(TestCase):
         variant = self.product.variants.get(package_content="Loose")
         self.assertEqual(str(variant.available_stock), "3.40")
         self.assertEqual(str(variant.inventory_balance.low_stock_threshold), "1.20")
+        self.assertTrue(variant.is_active)
         self.assertEqual(self.product.default_variant.available_stock, 9)
 
     def test_variant_editor_saves_and_scopes_photo_ids(self):

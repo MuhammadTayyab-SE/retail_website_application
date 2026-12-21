@@ -1,0 +1,17 @@
+{% for line in fieldset %}
+  <div class="form-row{% if not line.fields|length == 1 %} flex-container fieldBox{% endif %}">
+    {% for field in line %}
+      <div class="variant-form-field{% if line.fields|length == 1 and not field.is_readonly %} full{% endif %}{% if field.field.name == 'description' or field.field.name == 'attributes' %} full{% endif %}{% if field.errors and line.fields|length == 1 %} variant-field-error{% endif %}">
+        {% if field.is_fieldset %}<fieldset>{{ field.label_tag }}</fieldset>{% endif %}
+        {% if field.is_checkbox %}
+          <div class="checkbox-row">{{ field.field }} {{ field.label_tag }}</div>
+        {% else %}
+          {{ field.label_tag }}
+          {% if field.is_readonly %}<div class="readonly">{{ field.contents }}</div>{% else %}{{ field.field }}{% endif %}
+        {% endif %}
+        {% if field.field.help_text %}<p class="help hint" id="{{ field.field.id_for_label }}_helptext">{{ field.field.help_text }}</p>{% endif %}
+        {% if line.fields|length == 1 %}{{ line.errors }}{% else %}{{ field.errors }}{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+{% endfor %}

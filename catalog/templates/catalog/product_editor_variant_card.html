@@ -1,0 +1,8 @@
+<article class="variant-editor-card" data-variant-card="{{ form.prefix }}">
+  <h3 class="visually-hidden" data-variant-title>{% if form.instance.pk %}{{ form.instance.label }}{% else %}New variant{% endif %}</h3>
+  {% if add or editable %}
+    {% include "catalog/product_editor_variant_fields.html" %}
+  {% else %}
+    {% include "catalog/product_editor_variant_readonly.html" %}
+  {% endif %}
+</article>
