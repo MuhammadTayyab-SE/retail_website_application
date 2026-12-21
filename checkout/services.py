@@ -2,13 +2,14 @@ import hashlib
 import json
 import re
 from collections import Counter
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from django.db import transaction
 from django.urls import reverse
 
 from catalog.inventory import quantity_text, record_stock_movement
 from catalog.models import Product, ProductVariant, StockMovement
+from catalog.pricing import rounded_money
 from checkout.models import DeliveryPolicy, Order, OrderItem
 
 MAX_CART_QUANTITY = Decimal("2147483647")
@@ -47,10 +48,6 @@ def cart_quantities(items):
         if quantities[key] > MAX_CART_QUANTITY:
             raise CheckoutError("The requested quantity is too large.")
     return quantities, fractional
-
-
-def rounded_money(amount):
-    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def priced_items(items, *, lock=False):
@@ -162,7 +159,7 @@ def policy_totals(lines, policy, city="", delivery_method="delivery", *, enforce
         if threshold is not None and subtotal >= threshold
         else policy.delivery_fee
     )
-    tax = (subtotal * policy.tax_rate / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    tax = rounded_money(subtotal * policy.tax_rate / 100)
     if subtotal + delivery + tax > MAX_ORDER_TOTAL:
         raise CheckoutError("The order total is too large. Please reduce the quantities.")
     return {

@@ -12,9 +12,19 @@ from django.views.decorators.http import require_POST
 
 from catalog import banner_admin, brand_admin, product_admin  # noqa: F401
 from catalog.admin_widgets import PlainRelatedChoicesMixin
-from catalog.forms import CategoryForm
-from catalog.models import Category, HomepageNews, HomepageNewsSettings, Product
+from catalog.forms import CategoryForm, WeightDiscountTierForm
+from catalog.models import Category, HomepageNews, HomepageNewsSettings, Product, WeightDiscountTier
 from config.admin import site
+
+
+@admin.register(WeightDiscountTier, site=site)
+class WeightDiscountTierAdmin(admin.ModelAdmin):
+    form = WeightDiscountTierForm
+    change_list_template = "admin/catalog/weightdiscounttier/change_list.html"
+    list_display = ("name", "rule", "minimum_grams", "basis", "amount", "is_active", "priority")
+    list_filter = ("basis", "is_active")
+    search_fields = ("name", "rule__variant__sku", "rule__variant__product__name")
+    list_select_related = ("rule", "rule__variant", "rule__variant__product")
 
 
 @admin.register(HomepageNews, site=site)

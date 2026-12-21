@@ -23,11 +23,13 @@ from catalog.forms import (
 from catalog.inventory import (
     KG_QUANTITY_STEP,
     VARIANTS_WITH_STOCK,
+    quantity_text,
     record_stock_movement,
-    stock_quantity,
+    stock_input,
 )
 from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
 from catalog.skus import SKU_LOCK
+from catalog.weights import WeightUnit
 from config.admin import site
 
 
@@ -191,7 +193,15 @@ class ProductAdmin(ProductAdminBase):
     fieldsets = [
         (
             "Basic Info",
-            {"fields": ["name", ("parent_category", "category"), "brand", "description"]},
+            {
+                "fields": [
+                    "name",
+                    "inventory_type",
+                    ("parent_category", "category"),
+                    "brand",
+                    "description",
+                ]
+            },
         ),
         (
             "Variants",
@@ -212,13 +222,30 @@ class ProductAdmin(ProductAdminBase):
     ]
 
     def get_fieldsets(self, request, obj=None):
-        if obj is not None:
-            return self.fieldsets
-        title, options = self.fieldsets[-1]
-        return [
-            *self.fieldsets[:-1],
-            (title, {**options, "fields": [*options["fields"], "opening_stock"]}),
-        ]
+        fieldsets = list(self.fieldsets)
+        if obj is None:
+            title, options = fieldsets[-1]
+            fieldsets[-1] = (title, {**options, "fields": [*options["fields"], "opening_stock"]})
+        if obj is None or obj.inventory_type == Product.InventoryType.WEIGHT:
+            fieldsets.append(
+                (
+                    "Weight purchase rules",
+                    {
+                        "description": (
+                            "Set how customers will buy this SKU when weight checkout is ready. "
+                            "Stock is configured separately."
+                        ),
+                        "fields": [
+                            "weight_pricing_unit",
+                            ("minimum_weight", "minimum_weight_unit"),
+                            ("purchase_increment", "purchase_increment_unit"),
+                            "weight_presets",
+                            "allow_custom_weight",
+                        ],
+                    },
+                )
+            )
+        return fieldsets
 
     def parent_category(self, obj):
         return obj.category.parent
@@ -267,6 +294,10 @@ class ProductAdmin(ProductAdminBase):
         if not inline.has_add_permission(request, obj):
             inline.max_num = 0
         inlines = [inline]
+        if (obj and obj.inventory_type == Product.InventoryType.WEIGHT) or (
+            obj is None and request.POST.get("inventory_type") == Product.InventoryType.WEIGHT
+        ):
+            return inlines
         if (
             request.method != "POST"
             or "product_editor" in request.POST
@@ -394,7 +425,7 @@ class ProductAdmin(ProductAdminBase):
             except ValidationError as error:
                 form.add_error(None, error)
             else:
-                message = f"Added {quantity} {variant.inventory_unit} to {product.name}."
+                message = f"Added {quantity_text(quantity)} {variant.stock_unit} to {product.name}."
                 if shipment:
                     message += f" Shipment {shipment} was recorded."
                 self.message_user(request, message, messages.SUCCESS)
@@ -462,6 +493,10 @@ class ProductAdmin(ProductAdminBase):
         product = get_object_or_404(Product.objects.select_for_update(), pk=object_id)
         if not self.has_view_or_change_permission(request, product):
             raise PermissionDenied
+        if product.inventory_type == Product.InventoryType.WEIGHT:
+            if request.method == "POST" or variant_id is None:
+                raise PermissionDenied("Configure the default weight SKU on the product page.")
+            return HttpResponseRedirect(reverse("admin:catalog_product_change", args=[product.pk]))
         editable = self.has_change_permission(request, product)
         if request.method == "POST" and not editable or variant_id is None and not editable:
             raise PermissionDenied
@@ -540,6 +575,7 @@ class StockForm(forms.Form):
         label="Quantity to add",
         widget=forms.NumberInput(attrs={"min": KG_QUANTITY_STEP, "step": KG_QUANTITY_STEP}),
     )
+    unit = forms.ChoiceField(label="Weight unit", choices=WeightUnit.choices, initial=WeightUnit.KG)
     variant = forms.ModelChoiceField(queryset=ProductVariant.objects.none())
     operation_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid4)
     shipment_number = forms.CharField(
@@ -552,6 +588,10 @@ class StockForm(forms.Form):
 
     def __init__(self, product, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if product.inventory_type == Product.InventoryType.WEIGHT:
+            self.fields["quantity"].widget.attrs.update({"min": 0, "step": "any"})
+        else:
+            self.fields.pop("unit")
         variants = ProductVariant.objects.filter(product=product).select_related("product")
         self.fields["variant"].queryset = variants
         self.single_variant = variants.first() if variants.count() == 1 else None
@@ -565,7 +605,7 @@ class StockForm(forms.Form):
         variant = cleaned.get("variant") or self.single_variant
         if variant and "quantity" in cleaned:
             try:
-                quantity = stock_quantity(cleaned["quantity"], variant.inventory_unit)
+                quantity = stock_input(cleaned["quantity"], variant, cleaned.get("unit"))
                 if quantity <= 0:
                     raise ValidationError("Enter a positive received quantity.")
             except ValidationError as error:

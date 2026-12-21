@@ -67,8 +67,10 @@
     const panel = content('photos');
     const select = panel.querySelector('[data-gallery-select]');
     if (!select) return;
+    if (isWeightProduct()) select.value = 'default';
     if (select.selectedOptions[0]?.hidden) select.value = 'default';
-    select.closest('.product-photo-selector').hidden = [...select.options].filter(option => !option.hidden).length < 2;
+    select.closest('.product-photo-selector').hidden = isWeightProduct()
+      || [...select.options].filter(option => !option.hidden).length < 2;
     panel.querySelectorAll('[data-gallery-card]').forEach(card => {
       card.hidden = card.dataset.galleryCard !== select.value;
       if (!card.hidden && card.isConnected) globalThis.initializeProductGalleries?.(card);
@@ -86,8 +88,8 @@
       basic.querySelector('#id_name')?.value.trim() || 'Not entered';
     preview.querySelector('[data-preview-category]').textContent =
       categoryLabel || parentLabel || 'Not selected';
-    preview.querySelector('[data-preview-status]').textContent =
-      content('availability').querySelector('#id_is_active')?.checked ? 'Active' : 'Inactive';
+    const active = !isWeightProduct() && content('availability').querySelector('#id_is_active')?.checked;
+    preview.querySelector('[data-preview-status]').textContent = active ? 'Active' : 'Inactive';
 
     const source = content('photos').querySelector('[data-gallery-card="default"] .is-showcase img[src]');
     const image = preview.querySelector('[data-preview-image]');
@@ -95,6 +97,35 @@
     if (!source) image.removeAttribute('src');
     image.hidden = !source;
     preview.querySelector('[data-preview-no-image]').hidden = Boolean(source);
+  }
+
+  function inventoryType() {
+    return content('basic').querySelector('#id_inventory_type')?.value
+      || (editor.hasAttribute('data-weight-product') ? 'weight' : '');
+  }
+
+  function isWeightProduct() {
+    return inventoryType() === 'weight';
+  }
+
+  function syncInventoryType() {
+    const weight = isWeightProduct();
+    for (const key of ['variants', 'availability']) {
+      const panel = content(key);
+      panel.querySelectorAll('[data-weight-only]').forEach(node => { node.hidden = !weight; });
+      panel.querySelectorAll('[data-each-variants], [data-stock-cards]').forEach(node => { node.hidden = weight; });
+    }
+    const unit = content('variants').querySelector('#id_unit');
+    if (unit && inventoryType()) unit.value = weight ? 'kg' : 'each';
+    const availability = content('availability');
+    for (const id of ['opening_stock', 'low_stock_threshold', 'is_active']) {
+      const input = availability.querySelector('#id_' + id);
+      if (input) {
+        const frame = input.closest('[data-each-availability]');
+        if (frame) frame.hidden = weight;
+      }
+    }
+    showGallery();
   }
 
   function activate(key, focusTab = false) {
@@ -129,6 +160,7 @@
   }
 
   function addVariant() {
+    if (isWeightProduct()) return;
     const variants = content('variants');
     const total = variants.querySelector('input[name="variants-TOTAL_FORMS"]');
     const maximum = variants.querySelector('input[name="variants-MAX_NUM_FORMS"]');
@@ -210,6 +242,7 @@
   });
   editor.addEventListener('change', event => {
     if (event.target.id === 'id_parent_category') filterCategories();
+    if (event.target.id === 'id_inventory_type') syncInventoryType();
     if (event.target.matches('[data-gallery-select]')) showGallery();
     if (event.target.matches('input[type="checkbox"]')) {
       event.target.setAttribute('aria-checked', event.target.checked ? 'true' : 'false');
@@ -238,11 +271,17 @@
     event.preventDefault();
     activate(tabs[next].dataset.editorTab, true);
   });
-  form.addEventListener('submit', () => panels.forEach((unused, key) => mount(key)));
+  form.addEventListener('submit', () => {
+    panels.forEach((unused, key) => mount(key));
+    if (!isWeightProduct()) return;
+    editor.querySelectorAll('[name^="variants-"], #id_opening_stock, #id_low_stock_threshold, #id_is_active')
+      .forEach(field => { field.disabled = true; });
+  });
 
   const invalidTab = ['basic', 'photos', 'variants', 'availability']
     .find(key => content(key).querySelector(errors));
   const initial = activate(invalidTab ?? 'basic');
+  syncInventoryType();
   if (invalidTab === 'photos') {
     const invalidGallery = [...initial.querySelectorAll('[data-gallery-card]')]
       .find(card => card.querySelector(errors));

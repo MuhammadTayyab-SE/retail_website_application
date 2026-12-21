@@ -1,3 +1,5 @@
+import re
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -9,7 +11,53 @@ from catalog.inventory import (
     set_stock_threshold,
     stock_quantity,
 )
-from catalog.models import Brand, Category, Product, ProductPhoto, ProductVariant, StockMovement
+from catalog.models import (
+    Brand,
+    Category,
+    Product,
+    ProductPhoto,
+    ProductVariant,
+    StockMovement,
+    WeightDiscountTier,
+    WeightPurchaseRule,
+)
+from catalog.weights import WeightUnit, weight_in_grams
+
+WEIGHT_PRESET = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*(kg|g)", re.IGNORECASE)
+
+
+class WeightDiscountTierForm(forms.ModelForm):
+    minimum_grams = forms.DecimalField(label="Minimum weight", min_value=0, max_digits=16)
+    threshold_unit = forms.ChoiceField(
+        label="Minimum weight unit", choices=WeightUnit.choices, initial=WeightUnit.G
+    )
+
+    class Meta:
+        model = WeightDiscountTier
+        fields = (
+            "rule",
+            "name",
+            "minimum_grams",
+            "threshold_unit",
+            "basis",
+            "amount",
+            "is_active",
+            "starts_at",
+            "ends_at",
+            "priority",
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("minimum_grams") is not None and cleaned.get("threshold_unit"):
+            try:
+                grams = weight_in_grams(cleaned["minimum_grams"], cleaned["threshold_unit"])
+                if not grams:
+                    raise ValidationError("Enter a minimum weight greater than zero.")
+                cleaned["minimum_grams"] = grams
+            except ValidationError as exc:
+                self.add_error("minimum_grams", exc)
+        return cleaned
 
 
 def validate_photo_upload(image):
@@ -151,6 +199,27 @@ class StockSettingsForm(forms.ModelForm):
 
 
 class ProductForm(StockSettingsForm):
+    weight_pricing_unit = forms.ChoiceField(
+        label="Price per", choices=WeightUnit.choices, initial=WeightUnit.KG, required=False
+    )
+    minimum_weight = forms.CharField(label="Minimum purchase weight", required=False)
+    minimum_weight_unit = forms.ChoiceField(
+        label="Minimum weight unit",
+        choices=WeightUnit.choices,
+        initial=WeightUnit.G,
+        required=False,
+    )
+    purchase_increment = forms.CharField(label="Purchase increment", required=False)
+    purchase_increment_unit = forms.ChoiceField(
+        label="Increment unit", choices=WeightUnit.choices, initial=WeightUnit.G, required=False
+    )
+    weight_presets = forms.CharField(
+        label="Preset weights",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        help_text="Enter one weight per line, such as 250 g or 1.5 kg.",
+    )
+    allow_custom_weight = forms.BooleanField(label="Allow custom weight", required=False)
     parent_category = forms.ModelChoiceField(
         queryset=Category.objects.parents(), required=False, empty_label="Independent category"
     )
@@ -191,6 +260,7 @@ class ProductForm(StockSettingsForm):
         model = Product
         fields = [
             "name",
+            "inventory_type",
             "sku",
             "unit",
             "barcode",
@@ -230,6 +300,27 @@ class ProductForm(StockSettingsForm):
             else ProductVariant(product=self.instance, is_default=True)
         )
         self.configure_stock_fields(self.variant)
+        self.weight_rule = None
+        if "inventory_type" in self.fields:
+            self.fields["inventory_type"].initial = Product.InventoryType.EACH
+            if not self._creating:
+                self.fields["inventory_type"].disabled = True
+        if "unit" in self.fields and (
+            self.instance.inventory_type
+            or (self._creating and self.data.get("inventory_type") in Product.InventoryType.values)
+        ):
+            self.fields["unit"].required = False
+        if self.instance.inventory_type == Product.InventoryType.WEIGHT:
+            rule = getattr(self.variant, "weight_purchase_rule", None)
+            if rule:
+                self.weight_rule = rule
+                self.initial.update(
+                    weight_pricing_unit=rule.pricing_unit,
+                    minimum_weight=rule.minimum_grams,
+                    purchase_increment=rule.increment_grams,
+                    weight_presets="\n".join(f"{grams} g" for grams in rule.preset_grams),
+                    allow_custom_weight=rule.allow_custom_weight,
+                )
         self.initial.setdefault("variant_is_active", self.variant.is_active)
         if self.instance.category_id:
             self.initial.setdefault("parent_category", self.instance.category.parent_id)
@@ -258,7 +349,22 @@ class ProductForm(StockSettingsForm):
 
     def clean(self):
         cleaned = super().clean()
-        self.clean_stock_fields(cleaned.get("unit"), cleaned)
+        inventory_type = cleaned.get("inventory_type") or self.instance.inventory_type
+        if inventory_type:
+            cleaned["unit"] = (
+                ProductVariant.Unit.KG
+                if inventory_type == Product.InventoryType.WEIGHT
+                else ProductVariant.Unit.EACH
+            )
+        if inventory_type == Product.InventoryType.WEIGHT:
+            if self.data.get("variants-TOTAL_FORMS") not in (None, "", "0"):
+                self.add_error(None, "Weight products support a single default SKU.")
+            self.clean_weight_rule(cleaned)
+            for field in ("opening_stock", "low_stock_threshold"):
+                if field in self.fields and cleaned.get(field) not in (None, "", "0"):
+                    self.add_error(field, "Use stock adjustments to configure weight stock.")
+        else:
+            self.clean_stock_fields(cleaned.get("unit"), cleaned)
         category = cleaned.get("category")
         parent = cleaned.get("parent_category")
         if (
@@ -281,6 +387,52 @@ class ProductForm(StockSettingsForm):
                     break
                 current = current.parent
         return cleaned
+
+    def clean_weight_rule(self, cleaned):
+        grams = {}
+        for field, target in (
+            ("minimum_weight", "minimum_grams"),
+            ("purchase_increment", "increment_grams"),
+        ):
+            unit = cleaned.get(f"{field}_unit")
+            raw = cleaned.get(field)
+            if not raw or not unit:
+                self.add_error(field, "Enter a positive weight and choose its unit.")
+                continue
+            try:
+                value = weight_in_grams(raw, unit)
+                if not value:
+                    raise ValidationError("Enter a positive weight.")
+                grams[target] = value
+            except ValidationError as error:
+                self.add_error(field, error)
+        presets = []
+        for line in (cleaned.get("weight_presets") or "").splitlines():
+            if not line.strip():
+                continue
+            match = WEIGHT_PRESET.fullmatch(line.strip())
+            if not match:
+                self.add_error("weight_presets", "Enter one weight per line with kg or g.")
+                break
+            try:
+                presets.append(weight_in_grams(match[1], match[2].lower()))
+            except ValidationError as error:
+                self.add_error("weight_presets", error)
+                break
+        if len(grams) != 2 or "weight_presets" in self.errors:
+            return
+        rule = self.weight_rule or WeightPurchaseRule()
+        rule.pricing_unit = cleaned.get("weight_pricing_unit") or rule.pricing_unit or WeightUnit.KG
+        rule.preset_grams = presets
+        rule.allow_custom_weight = cleaned.get("allow_custom_weight", False)
+        for field, value in grams.items():
+            setattr(rule, field, value)
+        try:
+            rule.clean()
+        except ValidationError as error:
+            self.add_error("weight_presets", error.messages)
+        else:
+            self.weight_rule = rule
 
     def _post_clean(self):
         super()._post_clean()
@@ -334,7 +486,12 @@ class ProductForm(StockSettingsForm):
             self.variant = self.instance.default_variant
         else:
             self.variant.save()
-        self.save_stock_settings(self.variant, creating=self._creating, actor=actor)
+        if self.instance.inventory_type == Product.InventoryType.WEIGHT:
+            if self.weight_rule:
+                self.weight_rule.variant = self.variant
+                self.weight_rule.save()
+        else:
+            self.save_stock_settings(self.variant, creating=self._creating, actor=actor)
         return self.variant
 
 
