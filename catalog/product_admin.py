@@ -230,6 +230,7 @@ class ProductAdmin(ProductAdminBase):
                             "Stock is configured separately."
                         ),
                         "fields": [
+                            "weight_pricing_unit",
                             ("minimum_weight", "minimum_weight_unit"),
                             ("purchase_increment", "purchase_increment_unit"),
                             "weight_presets",

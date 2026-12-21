@@ -13,11 +13,46 @@ from catalog.models import (
     ProductPhoto,
     ProductVariant,
     StockMovement,
+    WeightDiscountTier,
     WeightPurchaseRule,
 )
 from catalog.weights import WeightUnit, weight_in_grams
 
 WEIGHT_PRESET = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*(kg|g)", re.IGNORECASE)
+
+
+class WeightDiscountTierForm(forms.ModelForm):
+    minimum_grams = forms.DecimalField(label="Minimum weight", min_value=0, max_digits=16)
+    threshold_unit = forms.ChoiceField(
+        label="Minimum weight unit", choices=WeightUnit.choices, initial=WeightUnit.G
+    )
+
+    class Meta:
+        model = WeightDiscountTier
+        fields = (
+            "rule",
+            "name",
+            "minimum_grams",
+            "threshold_unit",
+            "basis",
+            "amount",
+            "is_active",
+            "starts_at",
+            "ends_at",
+            "priority",
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("minimum_grams") is not None and cleaned.get("threshold_unit"):
+            try:
+                grams = weight_in_grams(cleaned["minimum_grams"], cleaned["threshold_unit"])
+                if not grams:
+                    raise ValidationError("Enter a minimum weight greater than zero.")
+                cleaned["minimum_grams"] = grams
+            except ValidationError as exc:
+                self.add_error("minimum_grams", exc)
+        return cleaned
 
 
 def validate_photo_upload(image):
@@ -151,6 +186,9 @@ class StockSettingsForm(forms.ModelForm):
 
 
 class ProductForm(StockSettingsForm):
+    weight_pricing_unit = forms.ChoiceField(
+        label="Price per", choices=WeightUnit.choices, initial=WeightUnit.KG, required=False
+    )
     minimum_weight = forms.CharField(label="Minimum purchase weight", required=False)
     minimum_weight_unit = forms.ChoiceField(
         label="Minimum weight unit",
@@ -252,6 +290,7 @@ class ProductForm(StockSettingsForm):
             if rule:
                 self.weight_rule = rule
                 self.initial.update(
+                    weight_pricing_unit=rule.pricing_unit,
                     minimum_weight=rule.minimum_grams,
                     purchase_increment=rule.increment_grams,
                     weight_presets="\n".join(f"{grams} g" for grams in rule.preset_grams),
@@ -357,7 +396,8 @@ class ProductForm(StockSettingsForm):
                 break
         if len(grams) != 2 or "weight_presets" in self.errors:
             return
-        rule = self.weight_rule or WeightPurchaseRule(pricing_unit=WeightUnit.KG)
+        rule = self.weight_rule or WeightPurchaseRule()
+        rule.pricing_unit = cleaned.get("weight_pricing_unit") or rule.pricing_unit or WeightUnit.KG
         rule.preset_grams = presets
         rule.allow_custom_weight = cleaned.get("allow_custom_weight", False)
         for field, value in grams.items():

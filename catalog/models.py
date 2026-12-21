@@ -924,6 +924,9 @@ class WeightPurchaseRule(models.Model):
             ),
         ]
 
+    def __str__(self):
+        return self.variant.sku
+
     def clean(self):
         super().clean()
         if (
@@ -958,6 +961,48 @@ class WeightPurchaseRule(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         return super().save(*args, **kwargs)
+
+
+class WeightDiscountTier(models.Model):
+    class Basis(models.TextChoices):
+        PERCENT = "percent", "Percentage"
+        UNIT = "unit", "Fixed per pricing unit"
+        LINE = "line", "Fixed per line"
+
+    rule = models.ForeignKey(WeightPurchaseRule, on_delete=models.CASCADE, related_name="tiers")
+    name = models.CharField(max_length=100)
+    minimum_grams = models.PositiveBigIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_WEIGHT_GRAMS)]
+    )
+    basis = models.CharField(max_length=7, choices=Basis.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    is_active = models.BooleanField(default=True)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    priority = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-priority", "-minimum_grams", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    minimum_grams__range=(1, MAX_WEIGHT_GRAMS),
+                    basis__in=["percent", "unit", "line"],
+                    amount__gte=0,
+                )
+                & (~models.Q(basis="percent") | models.Q(amount__lte=100)),
+                name="weight_tier_valid_discount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(starts_at__isnull=True)
+                | models.Q(ends_at__isnull=True)
+                | models.Q(ends_at__gt=models.F("starts_at")),
+                name="weight_tier_valid_window",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
 
 
 def stock_unit_constraint(*fields):

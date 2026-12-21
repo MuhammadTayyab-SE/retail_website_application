@@ -10,7 +10,16 @@ from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from catalog.models import Category, Product, ProductVariant, StockMovement, WeightPurchaseRule
+from catalog.forms import WeightDiscountTierForm
+from catalog.models import (
+    Category,
+    Product,
+    ProductVariant,
+    StockMovement,
+    WeightDiscountTier,
+    WeightPurchaseRule,
+)
+from catalog.pricing import price_weight_line
 from catalog.weights import WeightUnit, validate_purchase_weight, weight_in_grams
 from tests.catalog_fixtures import create_product
 
@@ -93,6 +102,61 @@ class WeightFoundationTests(TestCase):
             rule.preset_grams = presets
             with self.subTest(presets=presets), self.assertRaises(ValidationError):
                 rule.save()
+
+    def test_weight_pricing_uses_exact_conversion_and_tier_before_standard_sale(self):
+        rule = WeightPurchaseRule.objects.create(
+            variant=self.variant,
+            pricing_unit=WeightUnit.KG,
+            minimum_grams=1,
+            increment_grams=1,
+            allow_custom_weight=True,
+        )
+        self.variant.regular_price = Decimal("400.00")
+        self.assertEqual(price_weight_line(self.variant, 250)["line_total"], Decimal("100.00"))
+        self.assertEqual(price_weight_line(self.variant, 1500)["line_total"], Decimal("600.00"))
+        self.variant.sale_price = Decimal("350.00")
+        self.variant.is_on_sale = True
+        admin_form = WeightDiscountTierForm(
+            data={
+                "rule": rule.pk,
+                "name": "Bulk purchase",
+                "minimum_grams": "1",
+                "threshold_unit": "kg",
+                "basis": WeightDiscountTier.Basis.PERCENT,
+                "amount": "5",
+                "is_active": "on",
+                "priority": "0",
+            }
+        )
+        self.assertTrue(admin_form.is_valid(), admin_form.errors)
+        tier = admin_form.save()
+        self.assertEqual(tier.minimum_grams, 1000)
+        self.assertEqual(price_weight_line(self.variant, 500)["line_total"], Decimal("175.00"))
+        line = price_weight_line(self.variant, 1500)
+        self.assertEqual(line["line_total"], Decimal("570.00"))
+        self.assertEqual(line["discount_amount"], Decimal("30.00"))
+        self.assertEqual(line["discount_name"], "Bulk purchase")
+
+    def test_gram_prices_and_fixed_discounts_use_the_configured_basis(self):
+        rule = WeightPurchaseRule.objects.create(
+            variant=self.variant,
+            pricing_unit=WeightUnit.G,
+            minimum_grams=25,
+            increment_grams=25,
+            allow_custom_weight=True,
+        )
+        self.variant.regular_price = Decimal("12.00")
+        self.assertEqual(price_weight_line(self.variant, 25)["line_total"], Decimal("300.00"))
+        tier = WeightDiscountTier.objects.create(
+            rule=rule, name="Weight offer", minimum_grams=25, basis="line", amount=Decimal("10")
+        )
+        self.assertEqual(price_weight_line(self.variant, 25)["line_total"], Decimal("290.00"))
+        tier.basis = "unit"
+        tier.save()
+        self.assertEqual(price_weight_line(self.variant, 25)["line_total"], Decimal("50.00"))
+        tier.amount = Decimal("13")
+        tier.save()
+        self.assertEqual(price_weight_line(self.variant, 25)["line_total"], Decimal("0.00"))
         rule.allow_custom_weight = True
         rule.preset_grams = []
         rule.save()
