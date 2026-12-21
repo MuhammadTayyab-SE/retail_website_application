@@ -81,6 +81,7 @@ class ReceiptTests(TestCase):
             "Unpaid",
             "PKT",
             "Page 1",
+            "Shera Store",
         ):
             self.assertIn(value, text)
 

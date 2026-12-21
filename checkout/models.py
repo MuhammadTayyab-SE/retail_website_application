@@ -141,7 +141,7 @@ class Order(models.Model):
 
     @property
     def number(self):
-        return f"ZLY-{self.public_id.hex[:12].upper()}"
+        return f"SHR-{self.public_id.hex[:12].upper()}"
 
 
 class OrderItem(models.Model):

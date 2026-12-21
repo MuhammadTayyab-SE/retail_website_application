@@ -1,10 +1,16 @@
 {% extends "admin/base.html" %}
 {% load i18n static %}
-{% block title %}{{ title }} | {{ site_title|default:_("Retail admin") }}{% endblock %}
+{% block title %}{{ title }} | {{ site_title|default:_("Shera Store") }}{% endblock %}
 {% block dark-mode-vars %}{% endblock %}
 {% block responsive %}{{ block.super }}<style>{% include "retail_admin/admin_styles.html" %}</style>{% if is_settings_workspace %}<link rel="stylesheet" href="{% static 'catalog/admin/settings.css' %}">{% endif %}{% endblock %}
-{% block usertools %}{% if has_permission %}<div class="retail-header-right"><span class="retail-header-badge">{% if user.is_superuser %}{% translate "Super Admin" %}{% else %}{{ worker_role.role|default:_("Worker") }}{% endif %}</span><span class="retail-header-avatar" aria-hidden="true">{% firstof user.first_name|first|upper user.username|first|upper %}{% if user.last_name %}{{ user.last_name|first|upper }}{% endif %}</span></div>{% endif %}{% endblock %}
+{% block usertools %}{% if has_permission %}<div class="retail-header-right">
+  <a class="retail-header-notification" href="{% if user.is_superuser %}{% url 'admin:index' %}#needs-attention{% elif can_view_orders %}{% url 'admin:order-workspace' section='attention' %}{% elif can_view_stock %}{% url 'admin:catalog_stock_overview' %}{% elif can_view_products %}{% url 'admin:catalog_product_changelist' %}{% else %}{% url 'admin:index' %}{% endif %}"{% if notification_count %} aria-label="{{ notification_count }} alerts requiring attention"{% else %} aria-label="{% translate 'Notifications' %}"{% endif %} title="{% translate 'Notifications' %}">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+    {% if notification_count %}<span class="retail-header-notification-count" aria-hidden="true">{{ notification_count }}</span>{% endif %}
+  </a>
+  <span class="retail-header-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+</div>{% endif %}{% endblock %}
 {% block nav-breadcrumbs %}{% if has_permission %}<div class="retail-overview-header"><span>Workspace</span><span aria-hidden="true">/</span><strong>{{ workspace_header|default:title }}</strong></div>{% endif %}{% endblock %}
 {% block nav-global %}{% endblock %}
 {% block extrabody %}{{ block.super }}{% if has_permission %}{% if opts.model_name == 'category' or is_product_editor or is_product_list %}{% include "catalog/delete_dialog.html" %}{% endif %}{% endif %}{% endblock %}
-{% block footer %}<div class="retail-footer">{% translate "Retail administration" %}</div>{% endblock %}
+{% block footer %}<div class="retail-footer">{% translate "Shera Store administration" %}</div>{% endblock %}

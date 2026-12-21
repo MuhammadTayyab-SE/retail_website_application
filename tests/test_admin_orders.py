@@ -88,7 +88,15 @@ class AdminOrdersTests(TestCase):
         self.assertIn("no-store", detail["Cache-Control"])
 
     def test_order_search_supports_displayed_reference_full_name_and_phone(self):
-        for query in (self.order.number, "Test Customer", "+923001234567", "checkout@example.test"):
+        self.assertEqual(self.order.number, f"SHR-{self.order.public_id.hex[:12].upper()}")
+        legacy_number = self.order.number.replace("SHR-", "ZLY-", 1)
+        for query in (
+            self.order.number,
+            legacy_number,
+            "Test Customer",
+            "+923001234567",
+            "checkout@example.test",
+        ):
             with self.subTest(query=query):
                 response = self.client.get(self.url, {"q": query})
                 self.assertEqual(response.context["order_counts"]["total"], 1)
@@ -681,6 +689,7 @@ class AdminOrdersTests(TestCase):
                 ) as codes:
                     reader = PdfReader(label_pdf(self.order, {**options, "format": format}))
                 text = "\n".join(page.extract_text() for page in reader.pages)
+                self.assertIn("Shera Store", text)
                 qr = [call for call in codes.call_args_list if call.args[0] == "QR"]
                 self.assertEqual(len(qr), 1)
                 self.assertEqual(qr[0].kwargs["value"], self.order.number)

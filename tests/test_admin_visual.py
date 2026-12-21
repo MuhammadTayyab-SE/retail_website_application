@@ -1,10 +1,19 @@
+from datetime import datetime
+from unittest.mock import patch
+from uuid import uuid4
+
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.html import escape
 
 from access.models import AuditEvent
-from catalog.models import Category
+from catalog.models import Category, ProductVariant
+from checkout.models import Order, OrderItem
+from config.dashboard import STORE_TIMEZONE
+from tests.catalog_fixtures import create_product, set_variant_stock
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
@@ -34,21 +43,170 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertIn("inventory", payload)
         self.assertIn("order_overview", payload)
 
-    def test_dashboard_uses_database_counts_and_escapes_category_names(self):
+    def test_dashboard_defaults_to_today_and_last_three_days_includes_today(self):
+        for day in (7, 8, 9, 10, 11):
+            order = Order.objects.create(
+                idempotency_key=uuid4(),
+                browser_owner=uuid4(),
+                contact={},
+                address={},
+                payment_method="cod",
+                payment_status="paid",
+                total=100,
+            )
+            Order.objects.filter(pk=order.pk).update(
+                created_at=datetime(2026, 1, day, tzinfo=STORE_TIMEZONE)
+            )
+
+        overview = reverse("admin:index")
+        with patch(
+            "config.dashboard.timezone.localdate", return_value=datetime(2026, 1, 10).date()
+        ):
+            today = self.client.get(overview)
+            recent = self.client.get(overview, {"period": "3"})
+
+        self.assertContains(today, '<option value="1" selected>Today</option>')
+        self.assertContains(recent, '<option value="3" selected>Last 3 days</option>')
+        self.assertNotContains(recent, "Refresh")
+        self.assertContains(recent, 'data-dashboard-period')
+        self.assertEqual(today.context["dashboard"]["orders"], 1)
+        self.assertEqual(recent.context["dashboard"]["orders"], 3)
+        self.assertEqual(len(recent.context["dashboard"]["chart"]), 3)
+
+    def test_dashboard_renders_styles_only_on_the_overview(self):
         response = self.client.get(reverse("admin:index"))
-        self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "retail_admin/index.html")
-        self.assertEqual(
-            response.context["category_summary"],
-            {"total": 1, "active": 0, "inactive": 1, "roots": 0},
+        self.assertContains(response, "catalog/admin/dashboard.css")
+        self.assertContains(response, 'aria-label="Retail administration"')
+        self.assertContains(response, "retail-brand-wordmark")
+        self.assertContains(response, "RETAIL WORKSPACE")
+        self.assertNotContains(response, "shera-store-logo.png")
+        self.assertNotContains(
+            self.client.get(reverse("admin:catalog_category_changelist")),
+            "catalog/admin/dashboard.css",
         )
-        self.assertEqual(response.context["parent_category_count"], 1)
-        self.assertEqual(list(response.context["recent_categories"]), [self.child])
+
+    def test_dashboard_attention_total_matches_visible_alerts(self):
+        dashboard = self.client.get(reverse("admin:index")).context["dashboard"]
+        dashboard["inventory"].update(out_of_stock=0, low_stock=1, inactive=4)
+        dashboard["pending"] = 7
+        dashboard["order_overview"]["pending"] = 7
+        with patch("config.admin.dashboard_payload", return_value=dashboard):
+            response = self.client.get(reverse("admin:index"))
+
+        self.assertContains(response, "8 alerts")
+        self.assertNotContains(response, "12 alerts")
+
+    def test_header_notification_shows_username_initial_and_live_attention_count(self):
+        category = Category.objects.create(name="Notification products", parent=self.parent)
+        create_product(name="Unavailable product", category=category, stock=0)
+        Order.objects.create(
+            idempotency_key=uuid4(),
+            browser_owner=uuid4(),
+            contact={},
+            address={},
+            payment_method="cod",
+            status="placed",
+        )
+
+        response = self.client.get(reverse("admin:index"))
+        self.assertContains(response, 'class="retail-header-avatar" aria-hidden="true">V</span>')
+        self.assertContains(response, 'class="retail-header-notification"')
+        self.assertContains(response, 'aria-label="2 alerts requiring attention"')
+        self.assertContains(response, 'href="/admin/#needs-attention"')
+        header = response.content.decode().split('<div class="retail-header-right">')[1].split("</div>")[0]
+        self.assertLess(
+            header.index('class="retail-header-notification"'),
+            header.index('class="retail-header-avatar"'),
+        )
         self.assertContains(
             response,
-            ".retail-admin.retail-dashboard .retail-table-scroll { width:100%; overflow-x:auto;",
+            ".retail-admin #header .retail-overview-header,.retail-admin #header "
+            ".retail-breadcrumbs { display:none; }",
         )
-        self.assertContains(response, ".retail-admin.retail-dashboard { overflow-x:hidden; }")
+        self.assertNotContains(response, "Super Admin</span>")
+
+    def test_dashboard_groups_sales_and_keeps_stock_and_units_distinct(self):
+        pantry = Category.objects.create(name="Pantry")
+        product = create_product(name="Rice", category=pantry, unit="kg", stock="3.00")
+        out_of_stock = ProductVariant.objects.create(product=product, package_content="Small")
+        set_variant_stock(out_of_stock, 0)
+        sold = [
+            (2025, 12, 31, "500", "paid", "placed"),
+            (2026, 1, 3, "100", "paid", "placed"),
+            (2026, 1, 4, "200", "paid", "placed"),
+            (2026, 1, 5, "400", "unpaid", "placed"),
+            (2026, 1, 6, "800", "paid", "cancelled"),
+        ]
+        for year, month, day, total, payment, status in sold:
+            order = Order.objects.create(
+                idempotency_key=uuid4(),
+                browser_owner=uuid4(),
+                contact={},
+                address={},
+                payment_method="cod",
+                payment_status=payment,
+                status=status,
+                total=total,
+            )
+            Order.objects.filter(pk=order.pk).update(
+                created_at=datetime(year, month, day, 12, tzinfo=STORE_TIMEZONE)
+            )
+            if day == 3:
+                for unit, quantity, variant, revenue in [
+                    ("each", "2", out_of_stock, "4.00"),
+                    ("", "1", None, "2.00"),
+                    ("kg", "1.53", None, "3.06"),
+                ]:
+                    OrderItem.objects.create(
+                        order=order,
+                        product=product,
+                        variant=variant,
+                        name="Rice",
+                        inventory_unit=unit,
+                        quantity=quantity,
+                        regular_price=2,
+                        unit_price=2,
+                        line_total=revenue,
+                    )
+
+        with patch(
+            "config.dashboard.timezone.localdate", return_value=datetime(2026, 1, 10).date()
+        ):
+            response = self.client.get(reverse("admin:index"), {"period": "365"})
+        payload = response.context["dashboard"]
+        self.assertEqual(
+            payload["chart"],
+            [{"label": "Jan", "revenue": 300.0, "orders": 3}],
+        )
+        self.assertEqual(payload["inventory"]["total"], 1)
+        self.assertEqual(payload["inventory"]["active"], 1)
+        self.assertEqual(payload["inventory"]["out_of_stock"], 0)
+        (row,) = payload["top_products"]
+        self.assertEqual(row["revenue"], 9.06)
+        self.assertEqual(
+            row["quantities"],
+            [
+                {"unit": "each", "quantity": 3, "revenue": 6.0, "historical": False},
+                {"unit": "kg", "quantity": 1.53, "revenue": 3.06, "historical": True},
+            ],
+        )
+        self.assertContains(response, "3 items")
+        self.assertContains(response, "1.53 kg")
+        self.assertContains(response, "(Historical)")
+        self.assertNotContains(response, "3 items + 1.53 kg")
+        self.assertContains(response, 'id="dashboard-chart-data"')
+        self.assertContains(response, 'data-dashboard-metric="', count=2)
+
+    def test_dashboard_query_count_does_not_grow_with_the_period(self):
+        counts = []
+        for period in ("7", "90"):
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(reverse("admin:index"), {"period": period})
+            self.assertContains(response, 'id="dashboard-chart-data"')
+            counts.append(len(queries))
+        self.assertEqual(counts[0], counts[1])
+        self.assertLessEqual(counts[1], 12)
 
     def test_shared_shell_renders_across_management_and_account_pages(self):
         urls = [
@@ -124,7 +282,15 @@ class AdminVisualIntegrationTests(TestCase):
                 self.assertContains(
                     response,
                     ".column-name,.retail-admin.model-category.change-list #result_list "
-                    ".field-name { position:sticky; left:0; width:180px;",
+                    ".field-name { position:sticky; left:0; border-right:1px solid #dce8e3;",
+                )
+                self.assertContains(
+                    response,
+                    ".retail-admin.model-category.change-list #result_list .field-name { width:18%; }",
+                )
+                self.assertContains(
+                    response,
+                    ".retail-admin.model-category.change-list #result_list .field-name { width:14%; }",
                 )
                 self.assertContains(
                     response,
@@ -159,6 +325,32 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIsNone(Category.objects.get(name="Pantry").parent_id)
         self.assertTrue(Category.objects.get(name="Pantry").is_parent_category)
+
+    def test_category_active_switch_is_last_section_before_save_on_both_forms(self):
+        for suffix in ("", "?kind=parent"):
+            with self.subTest(suffix=suffix):
+                response = self.client.get(reverse("admin:catalog_category_add") + suffix)
+                content = response.content.decode()
+                self.assertContains(response, 'class="category-availability-editor"')
+                self.assertContains(response, 'id="id_is_active"')
+                self.assertContains(response, 'class="category-boolean-switch"')
+                self.assertContains(response, 'role="switch"')
+                self.assertEqual(content.count('id="id_is_active"'), 1)
+                if suffix:
+                    self.assertContains(response, "Parent category is active")
+                else:
+                    self.assertContains(response, "Category is active")
+                self.assertNotContains(response, 'id="category-availability-heading"')
+                availability_position = content.index(
+                    '<section class="category-availability-editor"'
+                )
+                active_position = content.index('id="id_is_active"')
+                save_position = content.index('class="submit-row"')
+                self.assertLess(
+                    availability_position,
+                    active_position,
+                )
+                self.assertLess(active_position, save_position)
 
     def test_category_creation_allows_optional_parent(self):
         url = reverse("admin:catalog_category_add")
@@ -345,8 +537,6 @@ class AdminVisualIntegrationTests(TestCase):
                 self.assertContains(response, "cancelButton.addEventListener('click', close)")
 
     def test_reference_overview_preserves_live_data_and_account_controls(self):
-        independent = Category.objects.create(name="Independent")
-        Category.objects.create(name="Empty parent", is_parent_category=True)
         response = self.client.get(reverse("admin:index"))
         self.assertContains(response, "Store overview")
         self.assertContains(response, "Your retail workspace")
@@ -358,16 +548,14 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertContains(response, "Sign out")
         self.assertNotContains(response, "INTERACTIVE PROTOTYPE")
         self.assertNotContains(response, "Role preview")
-        self.assertEqual(response.context["category_summary"]["total"], 2)
-        self.assertEqual(response.context["parent_category_count"], 2)
-        self.assertEqual(set(response.context["recent_categories"]), {independent, self.child})
 
-    def test_dashboard_keeps_category_context_without_category_panel(self):
+    def test_dashboard_omits_unused_category_data(self):
         Category.objects.bulk_create(
             [Category(name=f"Dashboard {index:02}") for index in range(11)]
         )
         response = self.client.get(reverse("admin:index"))
-        self.assertEqual(len(response.context["recent_categories"]), 5)
+        self.assertNotIn("recent_categories", response.context)
+        self.assertNotIn("category_summary", response.context)
         self.assertNotContains(response, "dashboard-category-scroll")
         self.assertNotContains(response, 'aria-label="Latest category pages"')
         self.assertContains(response, "Inventory health")
@@ -389,7 +577,9 @@ class AdminVisualIntegrationTests(TestCase):
             response,
             f'href="{reverse("admin:access_auditevent_changelist")}">View all',
         )
-        self.assertContains(response, '<article class="dashboard-card dashboard-activity-card">', count=1)
+        self.assertContains(
+            response, '<article class="dashboard-card dashboard-activity-card">', count=1
+        )
         self.assertNotContains(response, "Activity 0")
         for index in range(2, 6):
             self.assertContains(response, f"Activity {index}")

@@ -10,6 +10,23 @@
   background: #fff;
   box-shadow: 0 2px 12px #0001;
 }
+#footer-3 .storefront-footer-green {
+  background-color: var(--wp--preset--color--zilly-primary, #1b8057);
+  color: #f3f9f5;
+}
+#footer-3 .storefront-footer-green :is(.rtin-des, .corporate-address, .corporate-address a, .widget_nav_menu a) {
+  color: #f3f9f5;
+}
+#footer-3 .storefront-footer-green :is(.widgettitle, .corporate-address i) {
+  color: #fff;
+}
+#footer-3 .storefront-footer-green :is(.corporate-address a, .widget_nav_menu a):is(:hover, :focus-visible) {
+  color: #fff;
+  text-decoration: underline;
+}
+#footer-3 .storefront-footer-green .footer-copyright-area {
+  background-color: transparent;
+}
 .page-id-178 #products,
 .page-id-178 #deal-of-the-week,
 .page-id-178 .rtsb-products-container {

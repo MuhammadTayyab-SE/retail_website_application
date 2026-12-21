@@ -378,7 +378,7 @@ def label_pdf(order, settings):
             [
                 [
                     [
-                        paragraph("retail.", white_large),
+                        paragraph("Shera Store", white_large),
                         paragraph("ORDER FULFILLMENT", white_small),
                     ],
                     [paragraph(data["courier"], small), paragraph(data["service"], right)],
@@ -441,7 +441,7 @@ def label_pdf(order, settings):
                     [
                         [
                             [
-                                paragraph("retail.", large),
+                                paragraph("Shera Store", large),
                                 paragraph("PACKING SLIP & DISPATCH MANIFEST", small),
                             ],
                             [
@@ -511,7 +511,7 @@ def label_pdf(order, settings):
                             panel(
                                 [
                                     [
-                                        paragraph("retail.", white_large),
+                                        paragraph("Shera Store", white_large),
                                         paragraph(
                                             data["service"] + " / HUB: " + data["hub"], white
                                         ),
@@ -554,7 +554,7 @@ def label_pdf(order, settings):
                 panel(
                     [
                         [
-                            paragraph("retail.", white_large),
+                            paragraph("Shera Store", white_large),
                             paragraph(data["service"] + " / HUB: " + data["hub"], white),
                         ]
                     ],

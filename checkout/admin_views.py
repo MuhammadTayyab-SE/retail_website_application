@@ -260,7 +260,12 @@ def _filtered_orders(request, section):
                 output_field=CharField(),
             ),
         ).filter(
-            Q(reference__icontains=term.upper().removeprefix("ZLY-").replace("-", ""))
+            Q(
+                reference__icontains=term.upper()
+                .removeprefix("SHR-")
+                .removeprefix("ZLY-")
+                .replace("-", "")
+            )
             | Q(customer_name__icontains=term)
             | Q(contact__email__icontains=term)
             | Q(contact__phone__icontains=term)

@@ -7,18 +7,15 @@
   const chart = root.querySelector('[data-dashboard-chart]');
   const tooltip = root.querySelector('[data-dashboard-tooltip]');
   const period = root.querySelector('[data-dashboard-period]');
+  const data = JSON.parse(document.querySelector('#dashboard-chart-data').textContent);
+  const metricButtons = [...root.querySelectorAll('[data-dashboard-metric]')];
   let metric = 'revenue';
 
-  function formatMoney(value) {
-    return `PKR ${Number(value || 0).toLocaleString(undefined, {
-      maximumFractionDigits: 2,
-      minimumFractionDigits: 2,
-    })}`;
-  }
-
-  function formatChange(value) {
-    if (value === null || value === undefined) return '—';
-    return `${value >= 0 ? '↗' : '↘'} ${Math.abs(value).toFixed(1)}%`;
+  function formatValue(value) {
+    if (metric === 'revenue') {
+      return `PKR ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    return `${value.toLocaleString()} ${value === 1 ? 'order' : 'orders'}`;
   }
 
   function drawChart(points) {
@@ -55,9 +52,10 @@
       const y = top + index * innerHeight / 3;
       grid += `<line class="dashboard-gridline" x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"/>`;
       const labelValue = maximum * (3 - index) / 3;
-      labels += metric === 'revenue'
-        ? `<text class="dashboard-axis-label" x="0" y="${y + 3}">PKR ${Math.round(labelValue / 1000)}k</text>`
-        : `<text class="dashboard-axis-label" x="0" y="${y + 3}">${Math.round(labelValue)}</text>`;
+      const label = labelValue.toLocaleString(undefined, {
+        notation: 'compact', maximumFractionDigits: 0,
+      });
+      labels += `<text class="dashboard-axis-label" x="0" y="${y + 3}">${label}</text>`;
     }
 
     const labelStep = points.length > 30 ? 30 : points.length > 14 ? 6 : 2;
@@ -77,9 +75,7 @@
       dot.addEventListener('mouseenter', event => {
         const index = Number(event.target.dataset.point);
         const point = coordinates[index];
-        tooltip.textContent = metric === 'revenue'
-          ? formatMoney(point.value)
-          : `${point.value.toLocaleString()} ${metric === 'orders' ? 'orders' : 'units'}`;
+        tooltip.textContent = formatValue(point.value);
         tooltip.style.display = 'block';
         tooltip.style.left = `${point.x / width * 100}%`;
         tooltip.style.top = `${point.y / height * 100}%`;
@@ -87,53 +83,16 @@
     });
   }
 
-  function updateMetricTotal(payload) {
-    const target = root.querySelector('[data-dashboard-chart-total]');
-    if (!target) return;
-    if (metric === 'revenue') target.textContent = formatMoney(payload.revenue);
-    if (metric === 'orders') target.textContent = `${payload.orders.toLocaleString()} orders`;
-    if (metric === 'units') target.textContent = `${payload.units.toLocaleString()} units`;
-  }
-
-  async function loadDashboard() {
-    const url = root.dataset.dashboardDataUrl;
-    const response = await fetch(`${url}?period=${encodeURIComponent(period?.value || '30')}`, {
-      headers: { 'Accept': 'application/json' },
-    });
-    if (!response.ok) return;
-    const payload = await response.json();
-
-    for (const name of ['revenue', 'orders', 'aov', 'pending']) {
-      const element = root.querySelector(`[data-dashboard-kpi="${name}"]`);
-      if (!element) continue;
-      if (name === 'revenue') element.textContent = formatMoney(payload.revenue);
-      if (name === 'aov') element.textContent = formatMoney(payload.aov);
-      if (name === 'orders' || name === 'pending') element.textContent = payload[name].toLocaleString();
-    }
-
-    updateMetricTotal(payload);
-    drawChart(payload.chart || []);
-
-    const pipeRows = [...root.querySelectorAll('.dashboard-pipe-row')];
-    const counts = [
-      payload.order_overview?.pending || 0,
-      payload.order_overview?.processing || 0,
-      payload.order_overview?.shipped || 0,
-      payload.order_overview?.delivered || 0,
-    ];
-    const maximum = Math.max(...counts, 1);
-    pipeRows.forEach((row, index) => {
-      const fill = row.querySelector('i');
-      if (fill) fill.style.width = `${Math.round(counts[index] / maximum * 100)}%`;
-    });
-  }
-
-  root.querySelectorAll('[data-dashboard-metric]').forEach(button => {
-    button.addEventListener('click', async () => {
-      root.querySelectorAll('[data-dashboard-metric]').forEach(item => item.classList.remove('active'));
-      button.classList.add('active');
+  metricButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      metricButtons.forEach(item => {
+        item.classList.toggle('active', item === button);
+        item.setAttribute('aria-pressed', String(item === button));
+      });
       metric = button.dataset.dashboardMetric;
-      await loadDashboard();
+      root.querySelector('[data-dashboard-chart-total]').textContent = formatValue(data[metric]);
+      tooltip.style.display = 'none';
+      drawChart(data.chart);
     });
   });
 
@@ -146,5 +105,5 @@
     tooltip.style.display = 'none';
   });
 
-  loadDashboard();
+  drawChart(data.chart);
 })();

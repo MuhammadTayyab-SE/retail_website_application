@@ -298,11 +298,21 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
             obj is not None and obj.is_parent_category
         ):
             fieldsets = [
-                ("Parent category details", {"fields": ["name", "position", "is_active"]}),
+                ("Parent category details", {"fields": ["name", "position"]}),
                 self.fieldsets[1],
+                ("Availability", {"fields": ["is_active"]}),
             ]
         else:
             fieldsets = list(super().get_fieldsets(request, obj))
+            details_name, details_options = fieldsets[0]
+            fieldsets[0] = (
+                details_name,
+                {
+                    **details_options,
+                    "fields": [field for field in details_options["fields"] if field != "is_active"],
+                },
+            )
+            fieldsets.append(("Availability", {"fields": ["is_active"]}))
             if not (
                 request.user.has_perm("catalog.view_parentcategory")
                 or request.user.has_perm("catalog.change_parentcategory")

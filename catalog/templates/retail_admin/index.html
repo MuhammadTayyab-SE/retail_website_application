@@ -3,7 +3,12 @@
 
 {% block extrahead %}
   {{ block.super }}
-  <script defer src="{% static 'catalog/admin/dashboard.js' %}?v=1"></script>
+  <script defer src="{% static 'catalog/admin/dashboard.js' %}?v=3"></script>
+{% endblock %}
+
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/admin/dashboard.css' %}?v=3">
 {% endblock %}
 
 {% block bodyclass %}{{ block.super }} retail-dashboard{% endblock %}
@@ -14,7 +19,7 @@
 
 {% block content %}
 {% if user.is_superuser %}
-<div class="dashboard-prototype" data-dashboard data-dashboard-data-url="{% url 'admin:dashboard-data' %}">
+<div class="dashboard-prototype" data-dashboard>
   <section class="dashboard-heading">
     <div>
       <span class="dashboard-eyebrow">Your retail workspace</span>
@@ -25,14 +30,20 @@
       <form method="get" class="dashboard-period-form" aria-label="Dashboard reporting period">
         <label for="dashboard-period" class="visually-hidden">Reporting period</label>
         <select id="dashboard-period" name="period" data-dashboard-period>
+          <option value="1"{% if dashboard_period == 1 %} selected{% endif %}>Today</option>
+          <option value="3"{% if dashboard_period == 3 %} selected{% endif %}>Last 3 days</option>
           <option value="7"{% if dashboard_period == 7 %} selected{% endif %}>Last 7 days</option>
           <option value="30"{% if dashboard_period == 30 %} selected{% endif %}>Last 30 days</option>
           <option value="90"{% if dashboard_period == 90 %} selected{% endif %}>Last 90 days</option>
           <option value="365"{% if dashboard_period == 365 %} selected{% endif %}>This year</option>
         </select>
       </form>
-      {% if can_view_products %}<a class="retail-button secondary" href="{% url 'catalog-view' %}">View catalog</a>{% endif %}
-      {% if can_add_products %}<a class="retail-button" href="{% url 'admin:catalog_product_add' %}"><span aria-hidden="true">+</span> Add product</a>{% endif %}
+      {% if can_view_products or can_add_products %}
+      <div class="dashboard-product-actions" role="group" aria-label="Product actions">
+        {% if can_view_products %}<a class="retail-button secondary" href="{% url 'catalog-view' %}">View catalog</a>{% endif %}
+        {% if can_add_products %}<a class="retail-button" href="{% url 'admin:catalog_product_add' %}"><span aria-hidden="true">+</span> Add product</a>{% endif %}
+      </div>
+      {% endif %}
     </div>
   </section>
 
@@ -41,7 +52,7 @@
     {% if dashboard.can_view_orders %}
     <article class="dashboard-kpi">
       <div class="dashboard-kpi-top"><span>Total revenue</span><span class="dashboard-kpi-icon" aria-hidden="true">₨</span></div>
-      <strong class="dashboard-kpi-value" data-dashboard-kpi="revenue">PKR {{ dashboard.revenue|floatformat:"-2" }}</strong>
+      <strong class="dashboard-kpi-value">PKR {{ dashboard.revenue|floatformat:"-2" }}</strong>
       <div class="dashboard-kpi-foot">
         {% if dashboard.revenue_change != 0 %}
           <span class="{% if dashboard.revenue_change >= 0 %}dashboard-up{% else %}dashboard-down{% endif %}">
@@ -53,7 +64,7 @@
     </article>
     <article class="dashboard-kpi">
       <div class="dashboard-kpi-top"><span>Total orders</span><span class="dashboard-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span></div>
-      <strong class="dashboard-kpi-value" data-dashboard-kpi="orders">{{ dashboard.orders }}</strong>
+      <strong class="dashboard-kpi-value">{{ dashboard.orders }}</strong>
       <div class="dashboard-kpi-foot">
         {% if dashboard.orders_change != 0 %}
           <span class="{% if dashboard.orders_change >= 0 %}dashboard-up{% else %}dashboard-down{% endif %}">
@@ -65,7 +76,7 @@
     </article>
     <article class="dashboard-kpi">
       <div class="dashboard-kpi-top"><span>Average order value</span><span class="dashboard-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/><path d="M7 6V4h12"/></svg></span></div>
-      <strong class="dashboard-kpi-value" data-dashboard-kpi="aov">PKR {{ dashboard.aov|floatformat:"-2" }}</strong>
+      <strong class="dashboard-kpi-value">PKR {{ dashboard.aov|floatformat:"-2" }}</strong>
       <div class="dashboard-kpi-foot">
         {% if dashboard.aov_change != 0 %}
           <span class="{% if dashboard.aov_change >= 0 %}dashboard-up{% else %}dashboard-down{% endif %}">
@@ -77,7 +88,7 @@
     </article>
     <article class="dashboard-kpi">
       <div class="dashboard-kpi-top"><span>Pending orders</span><span class="dashboard-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div>
-      <strong class="dashboard-kpi-value" data-dashboard-kpi="pending">{{ dashboard.pending }}</strong>
+      <strong class="dashboard-kpi-value">{{ dashboard.pending }}</strong>
       <div class="dashboard-kpi-foot"><span class="dashboard-down">Needs attention</span>
         <a href="{% url 'admin:order-workspace' section='attention' %}">View pending orders →</a>
       </div>
@@ -113,14 +124,13 @@
       <div class="dashboard-card-heading">
         <div><h2>Sales performance</h2><p>Track revenue and order trends over time</p></div>
         <div class="dashboard-chart-controls" role="group" aria-label="Sales chart metric">
-          <button type="button" class="dashboard-chip active" data-dashboard-metric="revenue">Revenue</button>
-          <button type="button" class="dashboard-chip" data-dashboard-metric="orders">Orders</button>
-          <button type="button" class="dashboard-chip" data-dashboard-metric="units">Units sold</button>
+          <button type="button" class="dashboard-chip active" data-dashboard-metric="revenue" aria-pressed="true">Revenue</button>
+          <button type="button" class="dashboard-chip" data-dashboard-metric="orders" aria-pressed="false">Orders</button>
         </div>
       </div>
       <div class="dashboard-card-body">
         <div class="dashboard-chart-summary">
-          <strong data-dashboard-chart-total>PKR {{ dashboard.revenue|floatformat:"-2" }}</strong>
+          <strong data-dashboard-chart-total aria-live="polite">PKR {{ dashboard.revenue|floatformat:"-2" }}</strong>
         </div>
         <div class="dashboard-chart-wrap">
           <span class="dashboard-chart-tooltip" data-dashboard-tooltip></span>
@@ -153,10 +163,10 @@
       </div>
       <div class="dashboard-pipeline">
         {% with overview=dashboard.order_overview %}
-        <div class="dashboard-pipe-row"><span>Pending</span><div><i style="width:{% if dashboard.pending %}{{ dashboard.pending|floatformat:0 }}{% else %}0{% endif %}%"></i></div><strong>{{ overview.pending|default:0 }}</strong></div>
-        <div class="dashboard-pipe-row"><span>Processing</span><div><i class="blue" style="width:{% if overview.processing %}{{ overview.processing|floatformat:0 }}{% else %}0{% endif %}%"></i></div><strong>{{ overview.processing|default:0 }}</strong></div>
-        <div class="dashboard-pipe-row"><span>Shipped</span><div><i class="slate" style="width:{% if overview.shipped %}{{ overview.shipped|floatformat:0 }}{% else %}0{% endif %}%"></i></div><strong>{{ overview.shipped|default:0 }}</strong></div>
-        <div class="dashboard-pipe-row"><span>Delivered</span><div><i class="green" style="width:100%"></i></div><strong>{{ overview.delivered|default:0 }}</strong></div>
+        <div class="dashboard-pipe-row"><span>Pending</span><div><i style="width:{% widthratio overview.pending dashboard_pipeline_max 100 %}%"></i></div><strong>{{ overview.pending }}</strong></div>
+        <div class="dashboard-pipe-row"><span>Processing</span><div><i class="blue" style="width:{% widthratio overview.processing dashboard_pipeline_max 100 %}%"></i></div><strong>{{ overview.processing }}</strong></div>
+        <div class="dashboard-pipe-row"><span>Shipped</span><div><i class="slate" style="width:{% widthratio overview.shipped dashboard_pipeline_max 100 %}%"></i></div><strong>{{ overview.shipped }}</strong></div>
+        <div class="dashboard-pipe-row"><span>Delivered</span><div><i class="green" style="width:{% widthratio overview.delivered dashboard_pipeline_max 100 %}%"></i></div><strong>{{ overview.delivered }}</strong></div>
         {% endwith %}
       </div>
     </article>
@@ -200,10 +210,21 @@
       </div>
       <div class="dashboard-product-table-wrap">
         <table class="dashboard-product-table">
-          <thead><tr><th>Product</th><th>Units sold</th><th>Revenue</th></tr></thead>
+          <thead><tr><th>Product</th><th>Quantity sold</th><th>Revenue</th></tr></thead>
           <tbody>
           {% for product in dashboard.top_products %}
-            <tr><td><strong>{{ product.name }}</strong><span>{{ product.category|default:"Uncategorized" }}</span></td><td>{{ product.units|floatformat:"-2" }}</td><td>PKR {{ product.revenue|floatformat:"-2" }}</td></tr>
+            {% for entry in product.quantities %}
+            <tr>
+              {% if forloop.first %}
+                <td rowspan="{{ product.quantities|length }}"><strong>{{ product.name }}</strong><span>{{ product.category|default:"Uncategorized" }}</span></td>
+              {% endif %}
+              <td>
+                {% if entry.unit == "kg" %}{{ entry.quantity|floatformat:2 }} kg{% else %}{{ entry.quantity }} item{{ entry.quantity|pluralize }}{% endif %}
+                {% if entry.historical %}<small>(Historical)</small>{% endif %}
+              </td>
+              <td>PKR {{ entry.revenue|floatformat:"-2" }}</td>
+            </tr>
+            {% endfor %}
           {% empty %}
             <tr><td colspan="3" class="dashboard-empty-row">No sales in this period.</td></tr>
           {% endfor %}
@@ -212,11 +233,11 @@
       </div>
     </article>
 
-    <article class="dashboard-card dashboard-attention-card">
+    <article id="needs-attention" class="dashboard-card dashboard-attention-card">
       <div class="dashboard-card-heading">
         <div><h2>Needs attention</h2><p>Items that may require action</p></div>
         <em class="dashboard-alert-count">
-          {% with alerts=dashboard.inventory.out_of_stock|add:dashboard.inventory.low_stock|add:dashboard.pending|add:dashboard.inventory.inactive %}
+          {% with alerts=dashboard.inventory.out_of_stock|add:dashboard.inventory.low_stock|add:dashboard.pending %}
             {{ alerts }} alerts
           {% endwith %}
         </em>
@@ -262,6 +283,7 @@
     </div>
   </article>
 </div>
+{{ dashboard_chart|json_script:"dashboard-chart-data" }}
 {% else %}
 {% include "retail_admin/worker_index.html" %}
 {% endif %}

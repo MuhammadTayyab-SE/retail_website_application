@@ -50,6 +50,14 @@ class CategoryForm(forms.ModelForm):
         model = Category
         fields = "__all__"
         widgets = {
+            "is_active": forms.CheckboxInput(
+                attrs={
+                    "class": "category-boolean-switch",
+                    "role": "switch",
+                    "aria-labelledby": "category-active-label",
+                    "aria-describedby": "category-active-help",
+                }
+            ),
             "photo": CategoryPhotoInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
             "photo_x": forms.NumberInput(attrs={"type": "range", "min": 0, "max": 100}),
             "photo_y": forms.NumberInput(attrs={"type": "range", "min": 0, "max": 100}),

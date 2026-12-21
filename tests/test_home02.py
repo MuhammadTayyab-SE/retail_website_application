@@ -38,6 +38,8 @@ class Home02QARegressionTests(SimpleTestCase):
                 self.assertEqual(html.count('aria-label="Open basket"'), 2)
                 self.assertEqual(html.count('aria-label="Customer account"'), 2)
                 self.assertIn('action="/shop/"', html)
+                self.assertIn('src="/static/catalog/shera-store-logo.png"', html)
+                self.assertIn('alt="Shera Store"', html)
                 for placeholder in (
                     "/my-account/",
                     "/compare/",
@@ -45,7 +47,7 @@ class Home02QARegressionTests(SimpleTestCase):
                     "/contact/",
                     "/about-us/",
                     "Hotline Number",
-                    "info@zillystore.com",
+                    "info@example.invalid",
                     "tophead-social",
                 ):
                     self.assertNotIn(placeholder, html)

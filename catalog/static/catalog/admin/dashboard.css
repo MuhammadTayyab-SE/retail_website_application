@@ -1,0 +1,585 @@
+.retail-admin.retail-dashboard .dashboard-prototype {
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-family-primary);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.retail-admin.retail-dashboard .dashboard-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 22px;
+  margin-bottom: 22px;
+}
+.retail-admin.retail-dashboard .dashboard-heading h1 {
+  margin: 3px 0 3px;
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -.7px;
+}
+.retail-admin.retail-dashboard .dashboard-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.retail-admin.retail-dashboard .dashboard-eyebrow {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.retail-admin.retail-dashboard .dashboard-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.retail-admin.retail-dashboard .dashboard-product-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.retail-admin.retail-dashboard .dashboard-period-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.retail-admin.retail-dashboard .dashboard-period-form select {
+  min-height: 43px;
+  min-width: 155px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 13px;
+}
+.retail-admin.retail-dashboard .dashboard-period-form .retail-button {
+  flex-shrink: 0;
+  min-height: 43px;
+}
+.retail-admin.retail-dashboard .dashboard-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.retail-admin.retail-dashboard .dashboard-kpi,
+.retail-admin.retail-dashboard .dashboard-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--card-bg);
+  box-shadow: 0 2px 8px rgb(22 40 57 / 3%);
+}
+.retail-admin.retail-dashboard .dashboard-kpi {
+  padding: 18px 19px;
+}
+.retail-admin.retail-dashboard .dashboard-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.retail-admin.retail-dashboard .dashboard-kpi-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 7px;
+  background: #eff7f3;
+  color: var(--accent);
+}
+.retail-admin.retail-dashboard .dashboard-kpi-icon svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+.retail-admin.retail-dashboard .dashboard-kpi-value {
+  display: block;
+  margin: 9px 0 5px;
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -.6px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.retail-admin.retail-dashboard .dashboard-kpi-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.retail-admin.retail-dashboard .dashboard-kpi-foot a {
+  font-size: 12px;
+}
+.retail-admin.retail-dashboard .dashboard-up,
+.retail-admin.retail-dashboard .dashboard-down {
+  font-weight: 800;
+}
+.retail-admin.retail-dashboard .dashboard-up { color: #13835e; }
+.retail-admin.retail-dashboard .dashboard-down { color: #b34b4b; }
+.retail-admin.retail-dashboard .dashboard-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.retail-admin.retail-dashboard .dashboard-card {
+  overflow: hidden;
+}
+.retail-admin.retail-dashboard .dashboard-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 17px 19px 13px;
+}
+.retail-admin.retail-dashboard #content .dashboard-card-heading h2 {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.retail-admin.retail-dashboard .dashboard-card-heading p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.retail-admin.retail-dashboard .dashboard-text-link {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.retail-admin.retail-dashboard .dashboard-chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.retail-admin.retail-dashboard .dashboard-chip {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+.retail-admin.retail-dashboard .dashboard-chip.active {
+  background: #e7f7ef;
+  color: #087452;
+  font-weight: 800;
+}
+.retail-admin.retail-dashboard .dashboard-card-body {
+  padding: 0 19px 18px;
+}
+.retail-admin.retail-dashboard .dashboard-chart-summary {
+  min-height: 32px;
+  font-size: 21px;
+  line-height: 1.3;
+}
+.retail-admin.retail-dashboard .dashboard-chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 200px;
+}
+.retail-admin.retail-dashboard .dashboard-chart-wrap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.retail-admin.retail-dashboard .dashboard-gridline {
+  stroke: #edf1f3;
+  stroke-width: 1;
+}
+.retail-admin.retail-dashboard .dashboard-axis-label {
+  fill: #8a98a5;
+  font-size: 10px;
+}
+.retail-admin.retail-dashboard .dashboard-chart-line {
+  fill: none;
+  stroke: #0b8b64;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.retail-admin.retail-dashboard .dashboard-chart-area {
+  fill: url(#dashboard-area);
+}
+.retail-admin.retail-dashboard .dashboard-chart-dot {
+  fill: var(--card-bg);
+  stroke: #0b8b64;
+  stroke-width: 2;
+}
+.retail-admin.retail-dashboard .dashboard-chart-tooltip {
+  position: absolute;
+  display: none;
+  z-index: 3;
+  transform: translate(-50%, -120%);
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: #173b31;
+  color: white;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.retail-admin.retail-dashboard .dashboard-order-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 4px 19px 15px;
+}
+.retail-admin.retail-dashboard .dashboard-order-stats div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #edf1f3;
+  border-radius: 8px;
+  background: var(--page-bg);
+}
+.retail-admin.retail-dashboard .dashboard-order-stats strong,
+.retail-admin.retail-dashboard .dashboard-order-stats span {
+  display: block;
+}
+.retail-admin.retail-dashboard .dashboard-order-stats strong {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.retail-admin.retail-dashboard .dashboard-order-stats span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.retail-admin.retail-dashboard .dashboard-pipeline {
+  padding: 0 19px 18px;
+}
+.retail-admin.retail-dashboard .dashboard-pipe-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 11px 0;
+}
+.retail-admin.retail-dashboard .dashboard-pipe-row > span {
+  width: 82px;
+  color: #506273;
+  font-size: 12px;
+}
+.retail-admin.retail-dashboard .dashboard-pipe-row > div {
+  height: 8px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #edf1f3;
+}
+.retail-admin.retail-dashboard .dashboard-pipe-row i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: #d69a39;
+}
+.retail-admin.retail-dashboard .dashboard-pipe-row i.blue { background: #4a8db8; }
+.retail-admin.retail-dashboard .dashboard-pipe-row i.slate { background: #6e8bb3; }
+.retail-admin.retail-dashboard .dashboard-pipe-row i.green { background: #0c8964; }
+.retail-admin.retail-dashboard .dashboard-pipe-row strong {
+  width: 32px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.retail-admin.retail-dashboard .dashboard-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr) minmax(250px, .9fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.retail-admin.retail-dashboard .dashboard-inventory-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding: 0 18px 15px;
+}
+.retail-admin.retail-dashboard .dashboard-inventory-summary div {
+  padding: 11px;
+  border-radius: 7px;
+  background: var(--page-bg);
+}
+.retail-admin.retail-dashboard .dashboard-inventory-summary strong,
+.retail-admin.retail-dashboard .dashboard-inventory-summary span {
+  display: block;
+}
+.retail-admin.retail-dashboard .dashboard-inventory-summary strong {
+  font-size: 21px;
+}
+.retail-admin.retail-dashboard .dashboard-inventory-summary span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.retail-admin.retail-dashboard .dashboard-inventory-summary .alert strong {
+  color: #b65c31;
+}
+.retail-admin.retail-dashboard .dashboard-stock-list {
+  padding: 6px 18px 13px;
+  border-top: 1px solid var(--border);
+}
+.retail-admin.retail-dashboard .dashboard-stock-item,
+.retail-admin.retail-dashboard .dashboard-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text);
+}
+.retail-admin.retail-dashboard .dashboard-stock-item {
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f2f4;
+  font-size: 13px;
+}
+.retail-admin.retail-dashboard .dashboard-stock-item:last-child {
+  border-bottom: 0;
+}
+.retail-admin.retail-dashboard .dashboard-stock-item strong,
+.retail-admin.retail-dashboard .dashboard-stock-item span {
+  display: block;
+}
+.retail-admin.retail-dashboard .dashboard-stock-item span {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.retail-admin.retail-dashboard .dashboard-stock-item em,
+.retail-admin.retail-dashboard .dashboard-alert-count {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.dashboard-stock-item em.red,
+.dashboard-alert-count { background: #fff0ed; color: #b64d3b; }
+.dashboard-stock-item em.amber { background: #fff6e6; color: #9c681a; }
+.dashboard-stock-item em.green { background: #e8f7ef; color: #16744f; }
+.retail-admin.retail-dashboard .dashboard-product-table-wrap {
+  padding: 0 17px 12px;
+  overflow-x: auto;
+}
+.retail-admin.retail-dashboard .dashboard-product-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.retail-admin.retail-dashboard .dashboard-product-table th {
+  padding: 9px 7px;
+  border-bottom: 1px solid #edf1f3;
+  color: #8a98a5;
+  font-size: 10px;
+  text-align: left;
+  text-transform: uppercase;
+}
+.retail-admin.retail-dashboard .dashboard-product-table td {
+  padding: 11px 7px;
+  border-bottom: 1px solid #f0f2f4;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.retail-admin.retail-dashboard .dashboard-product-table tr:last-child td {
+  border-bottom: 0;
+}
+.retail-admin.retail-dashboard .dashboard-product-table td strong,
+.retail-admin.retail-dashboard .dashboard-product-table td span {
+  display: block;
+}
+.retail-admin.retail-dashboard .dashboard-product-table td span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.retail-admin.retail-dashboard .dashboard-alert-list {
+  padding: 0 18px 12px;
+}
+.retail-admin.retail-dashboard .dashboard-alert {
+  align-items: flex-start;
+  padding: 11px 0;
+  border-bottom: 1px solid #f0f2f4;
+}
+.retail-admin.retail-dashboard .dashboard-alert:last-child {
+  border-bottom: 0;
+}
+.retail-admin.retail-dashboard .dashboard-alert-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  background: #fff4e7;
+  color: #a76b17;
+}
+.retail-admin.retail-dashboard .dashboard-alert-icon svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+.retail-admin.retail-dashboard .dashboard-alert-icon.red { background: #fff0ee; color: #b64b3e; }
+.retail-admin.retail-dashboard .dashboard-alert-icon.blue { background: #eef5fb; color: #3978ad; }
+.retail-admin.retail-dashboard .dashboard-alert > div {
+  flex: 1;
+  min-width: 0;
+}
+.retail-admin.retail-dashboard .dashboard-alert strong,
+.retail-admin.retail-dashboard .dashboard-alert span {
+  display: block;
+}
+.retail-admin.retail-dashboard .dashboard-alert strong {
+  font-size: 12px;
+}
+.retail-admin.retail-dashboard .dashboard-alert div span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.retail-admin.retail-dashboard .dashboard-alert > b {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.retail-admin.retail-dashboard .dashboard-activity-card {
+  margin-bottom: 16px;
+}
+.retail-admin.retail-dashboard .dashboard-activity-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 19px 17px;
+}
+.retail-admin.retail-dashboard .dashboard-activity {
+  display: flex;
+  min-width: 0;
+  gap: 10px;
+}
+.retail-admin.retail-dashboard .dashboard-activity > span {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.retail-admin.retail-dashboard .dashboard-activity strong,
+.retail-admin.retail-dashboard .dashboard-activity small {
+  display: block;
+}
+.retail-admin.retail-dashboard .dashboard-activity strong {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.retail-admin.retail-dashboard .dashboard-activity small {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 3px;
+}
+.retail-admin.retail-dashboard .dashboard-empty-row {
+  padding: 18px 5px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+}
+
+@media (max-width: 1150px) {
+  .retail-admin.retail-dashboard .dashboard-lower-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .retail-admin.retail-dashboard .dashboard-lower-grid .dashboard-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 850px) {
+  .retail-admin.retail-dashboard .dashboard-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .retail-admin.retail-dashboard .dashboard-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .retail-admin.retail-dashboard .dashboard-lower-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .retail-admin.retail-dashboard .dashboard-activity-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .retail-admin.retail-dashboard #content {
+    padding-inline: 14px;
+  }
+  .retail-admin.retail-dashboard .dashboard-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .retail-admin.retail-dashboard .dashboard-heading-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .retail-admin.retail-dashboard .dashboard-period-form {
+    flex: 1 1 100%;
+  }
+  .retail-admin.retail-dashboard .dashboard-period-form select {
+    width: 100%;
+    min-width: 0;
+  }
+  .retail-admin.retail-dashboard .dashboard-product-actions { flex: 0 0 auto; }
+  .retail-admin.retail-dashboard .dashboard-kpi-grid,
+  .retail-admin.retail-dashboard .dashboard-lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .retail-admin.retail-dashboard .dashboard-lower-grid .dashboard-card:last-child {
+    grid-column: auto;
+  }
+  .retail-admin.retail-dashboard .dashboard-inventory-card { order: 1; }
+  .retail-admin.retail-dashboard .dashboard-attention-card { order: 2; }
+  .retail-admin.retail-dashboard .dashboard-top-products-card { order: 3; }
+  .retail-admin.retail-dashboard .dashboard-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .retail-admin.retail-dashboard .dashboard-chart-wrap {
+    height: 180px;
+  }
+  .retail-admin.retail-dashboard .dashboard-card-heading {
+    align-items: flex-start;
+  }
+  .retail-admin.retail-dashboard .dashboard-chart-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .retail-admin.retail-dashboard .dashboard-chip {
+    min-height: 34px;
+    padding-inline: 8px;
+  }
+  .retail-admin.retail-dashboard .dashboard-activity-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .retail-admin.retail-dashboard .dashboard-order-stats {
+    gap: 7px;
+  }
+  .retail-admin.retail-dashboard .dashboard-order-stats div {
+    padding: 9px;
+  }
+  .retail-admin.retail-dashboard .dashboard-product-table td {
+    overflow-wrap: anywhere;
+  }
+}
