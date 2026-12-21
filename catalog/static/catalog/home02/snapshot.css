@@ -482,7 +482,7 @@
   .rt-marquee, .rt-marquee-item { animation: none !important; }
 }
 @media (max-width: 1024px) {
-  .elementor-178 .elementor-element.homepage-desktop-product-list {
+  .elementor-178 .elementor-element:is(.homepage-desktop-product-list, .homepage-featured-sidebar) {
     display: none;
   }
 }

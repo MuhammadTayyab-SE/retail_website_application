@@ -22,12 +22,18 @@
     </div>
   </div>
   {% if applied_filters %}
-  <ul class="shop-applied-filters" aria-label="Applied filters">
-    {% for label,parameters in applied_filters %}
-    <li><a href="{% url 'shop' %}{% if parameters %}?{{ parameters }}{% endif %}" data-live-shop aria-label="Remove {{ label }} filter">{{ label }} <span aria-hidden="true">&times;</span></a></li>
-    {% endfor %}
-    <li><a href="{% url 'shop' %}" data-live-shop>Clear all</a></li>
-  </ul>
+  <div class="shop-applied-filter-group">
+    <button type="button" class="shop-applied-filters-toggle" aria-expanded="false" aria-controls="shop-applied-filters" hidden>
+      Applied filters ({{ applied_filters|length }})
+      <span aria-hidden="true"></span>
+    </button>
+    <ul id="shop-applied-filters" class="shop-applied-filters" aria-label="Applied filters">
+      {% for label,parameters in applied_filters %}
+      <li><a href="{% url 'shop' %}{% if parameters %}?{{ parameters }}{% endif %}" data-live-shop aria-label="Remove {{ label }} filter">{{ label }} <span aria-hidden="true">&times;</span></a></li>
+      {% endfor %}
+      <li><a href="{% url 'shop' %}" data-live-shop>Clear all</a></li>
+    </ul>
+  </div>
   {% endif %}
   {% if filter_form.errors %}<div class="shop-filter-errors" role="alert"><strong>Check your filters</strong>{{ filter_form.non_field_errors }}{% for field in filter_form %}{% if field.errors %}<p>{{ field.label }}: {{ field.errors|striptags }}</p>{% endif %}{% endfor %}</div>{% endif %}
   <ul class="products columns-4">{% for product in page_obj %}{% include 'catalog/shop/product.html' %}{% empty %}<li class="shop-empty"><h2>No matching products</h2><p>Try a wider price range or remove a filter.</p><a href="{% url 'shop' %}" class="shop-apply" data-live-shop>Show all products</a></li>{% endfor %}</ul>
