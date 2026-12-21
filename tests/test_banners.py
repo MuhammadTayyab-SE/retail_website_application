@@ -467,7 +467,7 @@ class BannerResolutionTests(TestCase):
         self.assertNotContains(section, "Household rail")
         self.assertContains(section, 'media="(max-width: 767px)"')
         html = section.content.decode()
-        self.assertLess(html.index('alt="Pantry rail"'), html.index("homepage-category-carousel"))
+        self.assertLess(html.index('alt="Pantry rail"'), html.index('class="entry-title"'))
         self.assertTrue(section.content.startswith(b'<section class="homepage-category-section"'))
         self.category.position = 99
         self.category.save()

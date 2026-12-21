@@ -28,7 +28,7 @@ actual responsive containers and preserve their CSS constraints and slot counts.
 | `home.promotions.left`, `home.promotions.center`, `home.promotions.right` | Three independently configurable slots between Deal of the Week and On Sale Products. The row appears when at least one slot has an eligible banner. | `promotions.html`. Each slot uses the existing 494 × 250 artwork ratio and responsive stacking order. |
 | `home.weekly.left`, `home.weekly.right` | Artwork on either side of Deal of the Week. Both images stood alone before this work. | `weekly-deals.html`, `ads_8.jpg` and `ads_9.jpg`. Each 266 × 489 reference. The existing frames are 535 px on wider screens and 489 px on mobile. |
 | `home.presale.strip` | Independent horizontal artwork immediately before On Sale Products. The strip appears when it has an eligible banner. | `section-spacing.html`, 1530 × 183. It follows any promotional row and precedes the progressively loaded category feed. |
-| `home.category.rail` + root category PK | Optional horizontal artwork above each parent category’s product carousel. The existing placement key preserves configured banners. | `dynamic/category-section.html`, 1530 × 380 desktop and 900 × 300 mobile. A category without artwork only renders its heading and products. |
+| `home.category.rail` + root category PK | Optional horizontal artwork above each parent category’s heading. The existing placement key preserves configured banners. | `dynamic/category-section.html`, 1530 × 380 desktop and 900 × 300 mobile. A category without artwork only renders its heading and products. |
 
 That is **11 fixed image placements**, including one carousel group, plus the
 existing repeated rail. No separate image slot exists above or between individual

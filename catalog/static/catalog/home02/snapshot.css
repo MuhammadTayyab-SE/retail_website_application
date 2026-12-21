@@ -750,7 +750,11 @@
 }
 .homepage-category-section { margin-block-end: 32px; min-width: 0; }
 .homepage-category-section + .homepage-category-section { margin-block-start: 32px; }
-.homepage-category-section .retail-banner-category { aspect-ratio: 1530 / 380; margin-top: 16px; }
+.homepage-category-section .retail-banner-category { aspect-ratio: 1530 / 380; margin-bottom: 16px; }
+.page-id-178 #rtsb-cart-float-menu {
+  translate: 0 var(--category-cart-shift, 0px);
+  transition-property: opacity, background-color, box-shadow;
+}
 @media (max-width: 767px) {
   .homepage-category-section .retail-banner-category { aspect-ratio: 3 / 1; }
 }

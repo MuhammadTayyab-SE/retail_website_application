@@ -438,7 +438,45 @@
     const loader = categoryFeed.querySelector('[data-homepage-category-loader]');
     const message = loader.querySelector('[role="status"]');
     const button = loader.querySelector('button');
+    const floatingBasket = document.querySelector('#rtsb-cart-float-menu');
+    const header = document.querySelector('#masthead');
     let loading = false;
+    let cartShift = 0;
+    let cartFrame = 0;
+
+    function keepCategoryArtworkClickable() {
+      if (!floatingBasket || cartFrame) return;
+      cartFrame = window.requestAnimationFrame(() => {
+        cartFrame = 0;
+        const basket = floatingBasket.getBoundingClientRect();
+        if (!basket.height) return;
+        const originalTop = basket.top - cartShift;
+        const gap = 8;
+        const banners = Array.from(categoryFeed.querySelectorAll('.retail-banner-category'))
+          .map(banner => banner.getBoundingClientRect())
+          .filter(box => box.right > basket.left && box.left < basket.right
+            && box.bottom > 0 && box.top < window.innerHeight);
+        const overlaps = top => banners.some(box =>
+          top < box.bottom + gap && top + basket.height > box.top - gap);
+        let shift = 0;
+        if (overlaps(originalTop)) {
+          // Move to the closest gap that keeps the basket clear of the sticky header.
+          const minTop = Math.max(0, header?.getBoundingClientRect().bottom ?? 0) + gap;
+          const maxTop = window.innerHeight - basket.height - gap;
+          const candidates = banners.flatMap(box => [box.top - basket.height - gap, box.bottom + gap]);
+          const nearest = candidates
+            .filter(top => top >= minTop && top <= maxTop && !overlaps(top))
+            .sort((left, right) => Math.abs(left - originalTop) - Math.abs(right - originalTop))[0];
+          if (nearest !== undefined) shift = nearest - originalTop;
+        }
+        if (shift !== cartShift) {
+          cartShift = shift;
+          floatingBasket.style.setProperty('--category-cart-shift', `${shift}px`);
+        }
+      });
+    }
+    window.addEventListener('scroll', keepCategoryArtworkClickable, { passive: true });
+    window.addEventListener('resize', keepCategoryArtworkClickable);
     const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) loadNextCategory();
     }, { rootMargin: '0px 0px 160px' }) : null;
@@ -467,6 +505,7 @@
           }
           loader.before(section);
           initializeProductCarousel(carousel);
+          keepCategoryArtworkClickable();
         }
         urls.shift();
       } catch {
