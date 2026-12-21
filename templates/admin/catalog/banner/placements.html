@@ -30,7 +30,7 @@
         {% if placement_query %}<a href="{% url 'admin:catalog_banner_placements' %}">Clear search</a>{% endif %}
       </div>
       {% if fixed_placements and category_placements %}
-        <a class="banner-category-jump" href="#category-banner-placements">Jump to category sidebars</a>
+        <a class="banner-category-jump" href="#category-banner-placements">Jump to parent category banners</a>
       {% endif %}
     </form>
 
@@ -46,8 +46,8 @@
     {% endif %}
     {% if category_placements %}
       <section class="banner-placement-section" aria-labelledby="category-banner-placements">
-        <h2 id="category-banner-placements">Category sidebars</h2>
-        <p>When two categories share a sidebar, the first displayed category supplies the banner.</p>
+        <h2 id="category-banner-placements">Parent category banners</h2>
+        <p>Each banner appears above its category’s product carousel.</p>
         <ul class="banner-placement-grid">
           {% for placement in category_placements %}
             {% include "admin/catalog/banner/placement_card.html" with placement=placement only %}

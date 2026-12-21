@@ -10,8 +10,15 @@ from django.utils.safestring import mark_safe
 from catalog import banner_admin, brand_admin, product_admin  # noqa: F401
 from catalog.admin_widgets import PlainRelatedChoicesMixin
 from catalog.forms import CategoryForm
-from catalog.models import Category, Product
+from catalog.models import Category, HomepageNews, Product
 from config.admin import site
+
+
+@admin.register(HomepageNews, site=site)
+class HomepageNewsAdmin(admin.ModelAdmin):
+    list_display = ("text", "is_active", "display_order")
+    list_filter = ("is_active",)
+    search_fields = ("text",)
 
 
 @admin.register(Category, site=site)

@@ -1,10 +1,10 @@
-{% load static %}
-<div class="elementor-element elementor-element-e7dec89 e-flex e-con-boxed e-con e-parent" data-id="e7dec89" data-element_type="container" data-e-type="container">
-                    <div class="e-con-inner">
-                <div class="elementor-element elementor-element-4acede1 elementor-widget elementor-widget-rt-marquee-slider" data-id="4acede1" data-element_type="widget" data-e-type="widget" data-widget_type="rt-marquee-slider.default">
-                <div class="elementor-widget-container">
-                    <div class="rt-marquee-slider" style="min-height:26px" aria-hidden="true"></div>
-</div>
-</div>
-</div>
-</div>
+{% if homepage_news %}
+<section class="homepage-news" aria-label="Store news">
+  <h2>News</h2>
+  <ul>
+    {% for text in homepage_news %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

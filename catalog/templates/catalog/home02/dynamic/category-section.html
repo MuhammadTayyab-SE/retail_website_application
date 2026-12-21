@@ -8,12 +8,10 @@
       <div class="line-wrap"><span class="title-line"></span><span class="title-border"></span></div>
     </div>
   </div>
+  {% if category_banners %}
+    {% include 'catalog/home02/dynamic/banner.html' with banner=category_banners.0 frame="retail-banner-category" %}
+  {% endif %}
   <div class="homepage-category-carousel rtsb-elementor-container products rtsb-pos-r rtsb-products-container rtsb-no-pagination show-cart-text" style="--rtsb-default-columns: 4; --rtsb-products-per-column: 3">
     {% include 'catalog/home02/dynamic/product-carousel.html' with hide_navigation=True %}
   </div>
 </section>
-{% if category_banners %}
-<template data-category-rail-artwork>
-  {% include 'catalog/home02/dynamic/banner.html' with banner=category_banners.0 frame="retail-banner-category" %}
-</template>
-{% endif %}

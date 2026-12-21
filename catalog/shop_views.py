@@ -64,13 +64,18 @@ def shop(request):
     parameters.pop("page", None)
     parameters.pop("per_page", None)
     applied_filters = []
+    child_category_ids = {str(pk) for pk, root in roots.items() if pk != root.pk}
     if values:
         for name in TARGET_ID_FIELDS:
             if not values[name]:
                 continue
             parameters.setlist(name, values[name])
+            if name == "subcategory":
+                continue
             labels = dict(form.fields[name].choices)
             for selected_value in values[name]:
+                if name == "category" and selected_value in child_category_ids:
+                    continue
                 remaining = parameters.copy()
                 remaining.setlist(
                     name, [value for value in values[name] if value != selected_value]
@@ -89,12 +94,6 @@ def shop(request):
             applied_filters.append((display_value, remaining.urlencode()))
     selected_categories = values.get("category", [])
     selected = next(iter(selected_categories), "")
-    selected_child_categories = [
-        entry["category"]
-        for entry in categories
-        if entry["category"].parent_id is not None
-        and str(entry["category"].pk) in selected_categories
-    ]
     has_active_filters = (
         any(values.get(name) for name in (*TARGET_ID_FIELDS, "unit", "sale", "stock"))
         or values.get("min_price") is not None
@@ -108,8 +107,7 @@ def shop(request):
         ),
         "filter_form": form,
         "selected_categories": selected_categories,
-        "selected_child_categories": selected_child_categories,
-        "category_filter_scrollable": len(top_categories) + len(selected_child_categories) > 15,
+        "category_filter_scrollable": len(top_categories) > 15,
         "has_active_filters": has_active_filters,
         "applied_filters": applied_filters,
         "filter_values": values,
@@ -121,8 +119,11 @@ def shop(request):
             else ()
         ),
         "retained_filters": [
-            (name, value) for name in ("unit", "stock") for value in parameters.getlist(name)
-        ],
+            (name, value)
+            for name in ("unit", "stock", "subcategory")
+            for value in parameters.getlist(name)
+        ]
+        + [("category", value) for value in selected_categories if value in child_category_ids],
         "query": request.GET.get("q", "")[:200],
         "selected": selected,
         "selected_category": next(

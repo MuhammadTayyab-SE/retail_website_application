@@ -64,7 +64,8 @@ class ShopTests(TestCase):
         self.assertEqual(response.context["selected_categories"], [str(self.parent.pk)])
         child = self.client.get(reverse("shop"), {"category": "Fruit"})
         self.assertEqual(list(child.context["page_obj"]), [self.sale])
-        self.assertContains(child, f'name="category" value="{self.child.pk}" checked')
+        self.assertContains(child, f'type="hidden" name="category" value="{self.child.pk}"')
+        self.assertNotContains(child, 'aria-label="Remove Fresh / Fruit filter"')
         missing = self.client.get(reverse("shop"), {"category": "Missing department"})
         self.assertEqual(list(missing.context["page_obj"]), [])
         self.assertTrue(missing.context["filter_form"].errors)
@@ -130,6 +131,9 @@ class ShopTests(TestCase):
         self.assertIn(f"brand={alternate.pk}", applied["Orchard"])
         self.assertIn(f"subcategory={self.child.pk}", applied["Orchard"])
         self.assertContains(response, 'aria-label="Remove Orchard filter"')
+        self.assertContains(response, f'type="hidden" name="subcategory" value="{self.child.pk}"')
+        self.assertNotContains(response, '<h3 class="widget-title">Subcategories</h3>')
+        self.assertNotContains(response, 'aria-label="Remove Fresh / Fruit filter"')
 
     def test_missing_exact_target_cannot_broaden_results(self):
         for data in (

@@ -22,5 +22,5 @@ PLACEMENTS = {
     "home.weekly.left": Placement("Deal of the Week left", (266, 489), (266, 489)),
     "home.weekly.right": Placement("Deal of the Week right", (266, 489), (266, 489)),
     "home.presale.strip": Placement("Before On Sale Products", (1530, 183), (1530, 183)),
-    CATEGORY_RAIL: Placement("Category sidebar", (310, 480), None),
+    CATEGORY_RAIL: Placement("Parent category banner", (1530, 380), (900, 300)),
 }

@@ -13,7 +13,7 @@ from PIL import Image
 from catalog.banner_forms import BannerForm
 from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
 from catalog.banners import resolve_banners
-from catalog.models import Banner, Category
+from catalog.models import Banner, Category, HomepageNews
 from catalog.views import storefront_categories
 from tests.catalog_fixtures import create_product
 
@@ -86,6 +86,16 @@ class BannerAdminTests(TestCase):
         self.addCleanup(self.settings_override.disable)
         self.admin = get_user_model().objects.create_superuser("banner-admin")
         self.client.force_login(self.admin)
+
+    def test_admin_can_publish_homepage_news(self):
+        listing = reverse("admin:catalog_homepagenews_changelist")
+        self.assertContains(self.client.get(listing), "Homepage news")
+        response = self.client.post(
+            reverse("admin:catalog_homepagenews_add"),
+            {"text": "New delivery hours", "display_order": 0, "is_active": "on", "_save": "Save"},
+        )
+        self.assertRedirects(response, listing)
+        self.assertContains(self.client.get(reverse("home")), "New delivery hours")
 
     def test_create_banner_and_find_placement(self):
         category = Category.objects.create(name="Pantry")
@@ -397,14 +407,17 @@ class BannerResolutionTests(TestCase):
         self.assertLess(strip, html.index('data-id="6acfb28"'))
 
     @override_settings(ALLOWED_HOSTS=["testserver"])
-    def test_category_fragments_expose_only_the_associated_rail(self):
+    def test_category_fragments_render_only_their_own_optional_banner(self):
         other = Category.objects.create(name="Household")
         create_product(name="Cleaner", category=other, unit="each", regular_price="200.00")
+        empty_url = reverse("homepage-category-section", args=[other.pk])
+        self.assertNotContains(self.client.get(empty_url), "retail-banner-category")
         for category in (self.category, other):
             create_banner(
                 placement=CATEGORY_RAIL,
                 placement_category=category,
                 is_active=True,
+                mobile_image="banners/mobile.png",
                 alt_text=f"{category.name} rail",
             )
         home = self.client.get(reverse("home"))
@@ -414,6 +427,9 @@ class BannerResolutionTests(TestCase):
         section = self.client.get(url)
         self.assertContains(section, "Pantry rail")
         self.assertNotContains(section, "Household rail")
+        self.assertContains(section, 'media="(max-width: 767px)"')
+        html = section.content.decode()
+        self.assertLess(html.index('alt="Pantry rail"'), html.index("homepage-category-carousel"))
         self.assertTrue(section.content.startswith(b'<section class="homepage-category-section"'))
         self.category.position = 99
         self.category.save()
@@ -423,3 +439,17 @@ class BannerResolutionTests(TestCase):
         self.category.is_active = False
         self.category.save()
         self.assertEqual(self.client.get(url).status_code, 404)
+
+    @override_settings(ALLOWED_HOSTS=["testserver"])
+    def test_homepage_news_is_hidden_when_empty_and_only_shows_active_items_in_order(self):
+        url = reverse("home")
+        self.assertNotContains(self.client.get(url), 'aria-label="Store news"')
+        HomepageNews.objects.create(text="Second announcement", display_order=10)
+        HomepageNews.objects.create(text="Unpublished announcement", is_active=False)
+        HomepageNews.objects.create(text="First announcement <summer>")
+        response = self.client.get(url)
+        self.assertNotContains(response, "Unpublished announcement")
+        html = response.content.decode()
+        self.assertLess(
+            html.index("First announcement &lt;summer&gt;"), html.index("Second announcement")
+        )

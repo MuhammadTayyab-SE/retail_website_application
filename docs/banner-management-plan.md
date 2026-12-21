@@ -28,7 +28,7 @@ actual responsive containers and preserve their CSS constraints and slot counts.
 | `home.promotions.left`, `home.promotions.center`, `home.promotions.right` | Three independently configurable slots between Deal of the Week and On Sale Products. The row appears when at least one slot has an eligible banner. | `promotions.html`. Each slot uses the existing 494 × 250 artwork ratio and responsive stacking order. |
 | `home.weekly.left`, `home.weekly.right` | Artwork on either side of Deal of the Week. Both images stood alone before this work. | `weekly-deals.html`, `ads_8.jpg` and `ads_9.jpg`. Each 266 × 489 reference. The existing frames are 535 px on wider screens and 489 px on mobile. |
 | `home.presale.strip` | Independent horizontal artwork immediately before On Sale Products. The strip appears when it has an eligible banner. | `section-spacing.html`, 1530 × 183. It follows any promotional row and precedes the progressively loaded category feed. |
-| `home.category.rail` + root category PK | One artwork rail for each rendered group of up to two consecutive category sections. JavaScript builds each group as the sections arrive. The original CSS alternated two static background images by group parity. | `content.html`, `snapshot.js`, `snapshot.css` desktop category group. Rail hidden through 1024 px. Source artwork used 266 × 489 or 310 × 480 within the same responsive column. |
+| `home.category.rail` + root category PK | Optional horizontal artwork above each parent category’s product carousel. The existing placement key preserves configured banners. | `dynamic/category-section.html`, 1530 × 380 desktop and 900 × 300 mobile. A category without artwork only renders its heading and products. |
 
 That is **11 fixed image placements**, including one carousel group, plus the
 existing repeated rail. No separate image slot exists above or between individual
@@ -236,11 +236,7 @@ Empty groups are a supported state.
 
 ## 5. Placement decisions
 
-1. **Owner of a shared category rail.** Keep one physical rail per current
-   pair and use the first displayed category as owner, keyed by its stable ID.
-   This preserves layout and stored settings across reordering. A category
-   which moves to second keeps its settings and sits beside the lead category's
-   banner. This is the ownership rule used when implementation was authorized.
-2. **Demo text surfaces.** Clear the marquee subscription copy and footer app
-   discount placeholders while preserving their layout containers. Header
-   navigation and footer logos continue to serve their existing roles.
+1. Each category has its own full-width section and optional banner, keyed by
+   category ID so reordering keeps the associated artwork.
+2. Retail staff with permission manage homepage announcements under
+   Settings → Homepage news. Only active entries display, in display order.

@@ -515,7 +515,6 @@
   max-height: 42px;
 }
 @media (min-width: 1025px) {
-  .homepage-category-group,
   .elementor-178 .elementor-element.elementor-element-6acfb28 > .e-con-inner {
     display: grid;
     grid-template-columns: minmax(0, 22fr) minmax(0, 78fr);
@@ -706,6 +705,7 @@
 #rtsb-container-3086881379 .price del,
 #rtsb-container-3708976172 .price del { font-size: 12px; }
 #rtsb-container-3708976172 .rtsb-item-default { padding: 32px 16px 16px !important; }
+.homepage-news,
 .homepage-category-feed {
   width: 100%;
   max-width: 1554px;
@@ -713,10 +713,28 @@
   padding-inline: 12px;
   box-sizing: border-box;
 }
-.homepage-category-group { margin-block-end: 32px; }
-.homepage-category-banner { display: none; }
-.homepage-category-group-sections { min-width: 0; }
+.homepage-news {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-block-end: 32px;
+  padding-block: 12px;
+}
+.homepage-news h2 { color: var(--zilly-primary-color, #1b8057); font-size: 16px; margin: 0; }
+.homepage-news ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.homepage-category-section { margin-block-end: 32px; min-width: 0; }
 .homepage-category-section + .homepage-category-section { margin-block-start: 32px; }
+.homepage-category-section .retail-banner-category { aspect-ratio: 1530 / 380; margin-top: 16px; }
+@media (max-width: 767px) {
+  .homepage-category-section .retail-banner-category { aspect-ratio: 3 / 1; }
+}
 .homepage-category-section .rt-section-title .heading-wrap.button-display {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -762,21 +780,6 @@
   }
 }
 @keyframes homepage-category-spin { to { transform: rotate(1turn); } }
-@media (min-width: 1025px) {
-  .homepage-category-feed { padding-inline: 0; }
-  .homepage-category-banner,
-  .homepage-category-group-sections { margin-inline: 12px; }
-  .homepage-category-banner {
-    display: block;
-    position: relative;
-    overflow: hidden;
-    border-radius: 8px;
-  }
-  .homepage-category-banner > .retail-banner-category {
-    position: absolute;
-    inset: 0;
-  }
-}
 :is(#rtsb-container-138192095, #homepage-sale-carousel, .homepage-category-carousel) .swiper-wrapper {
   align-items: stretch;
 }

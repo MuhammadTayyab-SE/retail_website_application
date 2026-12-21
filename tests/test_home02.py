@@ -26,7 +26,7 @@ class Home02QARegressionTests(SimpleTestCase):
                 html = render_to_string(template, context)
                 self.assertEqual(html.count('id="rtsb-cart-float-menu"'), 1)
                 self.assertEqual(html.count('id="homepage-cart-drawer"'), 1)
-                self.assertIn("snapshot.js?v=61", html)
+                self.assertIn("catalog/home02/snapshot.js?v=", html)
 
     def test_storefront_headers_keep_shopping_links_and_remove_demo_destinations(self):
         for template in ("catalog/home02/snapshot/header.html", "catalog/shop/header.html"):

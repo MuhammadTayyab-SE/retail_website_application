@@ -59,12 +59,12 @@ class RetailAdminSite(AdminSite):
             route.startswith("catalog_stock_") or route in stock_forms
         )
         context["is_banner_workspace"] = route.startswith("catalog_banner_")
-        context["is_settings_workspace"] = context["is_banner_workspace"] or route in {
-            "settings",
-            "order-settings",
-            "password_change",
-            "password_change_done",
-        }
+        context["is_news_workspace"] = route.startswith("catalog_homepagenews_")
+        context["is_settings_workspace"] = (
+            context["is_banner_workspace"]
+            or context["is_news_workspace"]
+            or route in {"settings", "order-settings", "password_change", "password_change_done"}
+        )
         context["is_catalog_navigation"] = (
             context["is_catalog_workspace"]
             or route.startswith(("catalog_category_", "catalog_parent_", "catalog_brand_"))
@@ -84,6 +84,9 @@ class RetailAdminSite(AdminSite):
             "catalog_banner_add": "Settings / Banners / Add banner",
             "catalog_banner_change": "Settings / Banners / Details",
             "catalog_banner_placements": "Settings / Banners / Placements",
+            "catalog_homepagenews_changelist": "Settings / Homepage news",
+            "catalog_homepagenews_add": "Settings / Homepage news / Add news item",
+            "catalog_homepagenews_change": "Settings / Homepage news / Details",
             "catalog_parent_categories": "Parent Categories",
             "settings": "Settings",
             "orders": "All orders",
@@ -152,6 +155,9 @@ class RetailAdminSite(AdminSite):
         context["can_view_banners"] = request.user.has_perm(
             "catalog.view_banner"
         ) or request.user.has_perm("catalog.change_banner")
+        context["can_view_homepage_news"] = request.user.has_perm(
+            "catalog.view_homepagenews"
+        ) or request.user.has_perm("catalog.change_homepagenews")
         context["can_view_orders"] = request.user.has_perm(
             "checkout.view_order"
         ) or request.user.has_perm("checkout.change_order")

@@ -160,6 +160,20 @@ def banner_image_path(instance, filename):
     return f"banners/{uuid4().hex}.{extension}"
 
 
+class HomepageNews(models.Model):
+    text = models.CharField(max_length=200)
+    is_active = models.BooleanField(default=True, verbose_name="active")
+    display_order = models.PositiveIntegerField(default=0, help_text="Lower numbers appear first.")
+
+    class Meta:
+        ordering = ["display_order", "pk"]
+        verbose_name = "homepage news item"
+        verbose_name_plural = "homepage news"
+
+    def __str__(self):
+        return self.text
+
+
 class Banner(AttributedModel):
     class Publication(models.TextChoices):
         MANUAL = "manual", "Manual"
