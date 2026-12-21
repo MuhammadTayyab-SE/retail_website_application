@@ -1,24 +1,73 @@
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q
 from django.http import HttpResponseBadRequest, HttpResponseRedirect
 from django.urls import path, reverse
+from django.utils.decorators import method_decorator
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
+from django.views.decorators.http import require_POST
 
 from catalog import banner_admin, brand_admin, product_admin  # noqa: F401
 from catalog.admin_widgets import PlainRelatedChoicesMixin
 from catalog.forms import CategoryForm
-from catalog.models import Category, HomepageNews, Product
+from catalog.models import Category, HomepageNews, HomepageNewsSettings, Product
 from config.admin import site
 
 
 @admin.register(HomepageNews, site=site)
 class HomepageNewsAdmin(admin.ModelAdmin):
+    change_list_template = "admin/catalog/homepagenews/change_list.html"
+    change_form_template = "admin/catalog/homepagenews/change_form.html"
     list_display = ("text", "is_active", "display_order")
     list_filter = ("is_active",)
     search_fields = ("text",)
+    actions = None
+    fieldsets = (("Announcement", {"fields": ("text", "is_active", "display_order")}),)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "text":
+            kwargs["widget"] = forms.Textarea(
+                attrs={"rows": 4, "placeholder": "Write an announcement for your customers"}
+            )
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+    def get_urls(self):
+        return [
+            path(
+                "visibility/",
+                self.admin_site.admin_view(self.set_visibility),
+                name="catalog_homepagenews_visibility",
+            ),
+        ] + super().get_urls()
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(
+            request,
+            extra_context={
+                **(extra_context or {}),
+                "news_enabled": HomepageNewsSettings.is_enabled(),
+                "can_change_news": self.has_change_permission(request),
+                "can_delete_news": self.has_delete_permission(request),
+            },
+        )
+
+    @method_decorator(require_POST)
+    def set_visibility(self, request):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        state = request.POST.get("enabled")
+        if state not in {"0", "1"}:
+            return HttpResponseBadRequest("Choose whether announcements are enabled.")
+        HomepageNewsSettings.objects.update_or_create(pk=1, defaults={"enabled": state == "1"})
+        self.message_user(
+            request,
+            "Announcements enabled." if state == "1" else "Announcements paused.",
+            messages.SUCCESS,
+        )
+        return HttpResponseRedirect(reverse("admin:catalog_homepagenews_changelist"))
 
 
 @admin.register(Category, site=site)

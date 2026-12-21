@@ -9,7 +9,7 @@ from django.views.decorators.http import require_safe
 from catalog.banner_placements import CATEGORY_RAIL
 from catalog.banners import resolve_banners
 from catalog.inventory import VARIANTS_WITH_STOCK
-from catalog.models import Category, HomepageNews, Product, ProductPhoto
+from catalog.models import Category, HomepageNews, HomepageNewsSettings, Product, ProductPhoto
 from config.admin import site
 
 HOMEPAGE_CAROUSEL_SIZE = 24
@@ -118,7 +118,11 @@ def home02(request):
         "homepage_sale_products": sale_products,
         "best_selling_products": best_selling_products,
         "banners": banners,
-        "homepage_news": HomepageNews.objects.filter(is_active=True).values_list("text", flat=True),
+        "homepage_news": (
+            HomepageNews.objects.filter(is_active=True).values_list("text", flat=True)
+            if HomepageNewsSettings.is_enabled()
+            else ()
+        ),
         "homepage_top_rated_products": top_rated_products,
         "page_obj": page,
         "query": query,

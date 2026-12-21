@@ -87,15 +87,53 @@ class BannerAdminTests(TestCase):
         self.admin = get_user_model().objects.create_superuser("banner-admin")
         self.client.force_login(self.admin)
 
-    def test_admin_can_publish_homepage_news(self):
+    def test_admin_can_manage_homepage_news_and_pause_the_section(self):
         listing = reverse("admin:catalog_homepagenews_changelist")
-        self.assertContains(self.client.get(listing), "Homepage news")
+        self.assertContains(self.client.get(listing), "<h1>Announcements</h1>")
+        self.assertContains(self.client.get(listing), "Add first announcement")
         response = self.client.post(
             reverse("admin:catalog_homepagenews_add"),
             {"text": "New delivery hours", "display_order": 0, "is_active": "on", "_save": "Save"},
         )
         self.assertRedirects(response, listing)
         self.assertContains(self.client.get(reverse("home")), "New delivery hours")
+        item = HomepageNews.objects.get()
+        edit = reverse("admin:catalog_homepagenews_change", args=[item.pk])
+        delete = reverse("admin:catalog_homepagenews_delete", args=[item.pk])
+        self.assertContains(self.client.get(listing), edit)
+        self.assertContains(self.client.get(listing), delete)
+        self.assertRedirects(
+            self.client.post(
+                edit,
+                {"text": "Updated delivery hours", "display_order": 2, "_save": "Save"},
+            ),
+            listing,
+        )
+        self.assertNotContains(self.client.get(reverse("home")), "Updated delivery hours")
+        self.assertRedirects(
+            self.client.post(
+                edit,
+                {
+                    "text": "Updated delivery hours",
+                    "display_order": 2,
+                    "is_active": "on",
+                    "_save": "Save",
+                },
+            ),
+            listing,
+        )
+        visibility = reverse("admin:catalog_homepagenews_visibility")
+        self.assertEqual(self.client.get(visibility).status_code, 405)
+        self.assertEqual(self.client.post(visibility, {"enabled": "invalid"}).status_code, 400)
+        self.assertRedirects(self.client.post(visibility, {"enabled": "0"}), listing)
+        self.assertNotContains(self.client.get(reverse("home")), 'aria-label="Store announcements"')
+        self.assertContains(self.client.get(listing), "Enable announcements")
+        self.assertRedirects(self.client.post(visibility, {"enabled": "1"}), listing)
+        self.assertContains(self.client.get(reverse("home")), "Updated delivery hours")
+        self.assertEqual(self.client.get(delete).status_code, 200)
+        self.assertTrue(HomepageNews.objects.filter(pk=item.pk).exists())
+        self.assertRedirects(self.client.post(delete, {"post": "yes"}), listing)
+        self.assertNotContains(self.client.get(reverse("home")), "Updated delivery hours")
 
     def test_create_banner_and_find_placement(self):
         category = Category.objects.create(name="Pantry")
@@ -443,11 +481,12 @@ class BannerResolutionTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["testserver"])
     def test_homepage_news_is_hidden_when_empty_and_only_shows_active_items_in_order(self):
         url = reverse("home")
-        self.assertNotContains(self.client.get(url), 'aria-label="Store news"')
+        self.assertNotContains(self.client.get(url), 'aria-label="Store announcements"')
         HomepageNews.objects.create(text="Second announcement", display_order=10)
         HomepageNews.objects.create(text="Unpublished announcement", is_active=False)
         HomepageNews.objects.create(text="First announcement <summer>")
         response = self.client.get(url)
+        self.assertNotContains(response, "<h2>News</h2>")
         self.assertNotContains(response, "Unpublished announcement")
         html = response.content.decode()
         self.assertLess(

@@ -160,6 +160,22 @@ def banner_image_path(instance, filename):
     return f"banners/{uuid4().hex}.{extension}"
 
 
+class HomepageNewsSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    enabled = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(id=1), name="homepage_news_settings_singleton"
+            )
+        ]
+
+    @classmethod
+    def is_enabled(cls):
+        return not cls.objects.filter(pk=1, enabled=False).exists()
+
+
 class HomepageNews(models.Model):
     text = models.CharField(max_length=200)
     is_active = models.BooleanField(default=True, verbose_name="active")
@@ -167,8 +183,8 @@ class HomepageNews(models.Model):
 
     class Meta:
         ordering = ["display_order", "pk"]
-        verbose_name = "homepage news item"
-        verbose_name_plural = "homepage news"
+        verbose_name = "announcement"
+        verbose_name_plural = "announcements"
 
     def __str__(self):
         return self.text

@@ -1,0 +1,27 @@
+{% extends "admin/change_form.html" %}
+{% load static admin_urls %}
+
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/homepage-news.css' %}">{% endblock %}
+{% block content_title %}
+  <div class="retail-page-heading news-page-heading">
+    <div>
+      <h1>{% if add %}Add announcement{% elif has_change_permission %}Edit announcement{% else %}View announcement{% endif %}</h1>
+      <p>Active announcements appear when the homepage ticker is enabled.</p>
+    </div>
+    <a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">Back to announcements</a>
+  </div>
+{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block field_sets %}
+  <div class="news-editor">
+    {% for fieldset in adminform %}{% include "admin/includes/fieldset.html" with heading_level=2 prefix="news" id_prefix=0 id_suffix=forloop.counter0 %}{% endfor %}
+  </div>
+{% endblock %}
+{% block submit_buttons_bottom %}
+  {% if has_change_permission or add %}
+  <div class="news-editor-actions">
+    <a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">Cancel</a>
+    <button class="retail-button" type="submit" name="_save">{% if add %}Add announcement{% else %}Save changes{% endif %}</button>
+  </div>
+  {% endif %}
+{% endblock %}
