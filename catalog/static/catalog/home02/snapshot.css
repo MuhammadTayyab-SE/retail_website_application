@@ -54,6 +54,9 @@
   overflow: hidden;
   border-radius: 6px;
 }
+@media (max-width: 1199.98px) {
+  #footer-3 .footer-newsletter { max-width: 30rem; }
+}
 #footer-3 .footer-newsletter :is(input, button) {
   box-sizing: border-box;
   width: 100%;
