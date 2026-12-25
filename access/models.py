@@ -1,6 +1,7 @@
 from django.conf import settings
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
 
@@ -18,6 +19,38 @@ class Role(models.Model):
 class WorkerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     role = models.ForeignKey(Role, on_delete=models.PROTECT, null=True, blank=True)
+
+
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="customer_profile"
+    )
+    email = models.EmailField(unique=True)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "customer"
+        verbose_name_plural = "customers"
+        default_permissions = ("view",)
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(email=Lower(Trim("email"))) & ~models.Q(email=""),
+                name="access_customer_email_canonical",
+            )
+        ]
+
+    def __str__(self):
+        return self.user.get_full_name() or f"Customer {self.pk}"
+
+    def clean(self):
+        super().clean()
+        self.email = self.email.strip().lower()
+        if self.user_id and (
+            self.user.is_staff
+            or self.user.is_superuser
+            or WorkerProfile.objects.filter(user_id=self.user_id).exists()
+        ):
+            raise ValidationError({"user": "Select a customer user without staff access."})
 
 
 class AttributedModel(models.Model):

@@ -66,6 +66,15 @@ additional variants and their photo groups appear when needed. Reservations rema
 defined. Server-side authorization, Decimal arithmetic, row locking and idempotency
 remain mandatory across checkout and inventory.
 
+## Customer identity
+
+Keep Django's configured user as the authentication principal and Order user
+reference. The access app owns the opt-in CustomerProfile and its unique canonical
+email. Customer profiles start unverified. Keep Workers and Customers separate in
+Retail Admin. Scope customer order access using existing ownership and a verified
+proof for guest access. See the [customer account backlog](features/customer-accounts.md)
+for the planned integration sequence and rollout dependencies.
+
 ## Release and testing
 Feature branches and isolated worktrees target development through draft PRs. QA tests the exact candidate SHA in a separate checkout with a disposable PostgreSQL database and synthetic media/data. Tests must never connect to production. Per-retailer release rollout and rollback must be versioned, migrations reviewed, and restore procedures demonstrated before launch. Production deployment requires explicit user approval. CI, monitoring, backups and concrete command support are future tickets, not existing capabilities.
 

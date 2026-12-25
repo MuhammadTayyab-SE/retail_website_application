@@ -68,11 +68,11 @@ Statuses: Agreed, Proposed, Unresolved. "Agreed current scope" records a settled
 | D-007 | Unresolved | Currency PKR agreed by user. Launch country, tax-inclusive/exclusive pricing, rounding and invoice requirements remain unresolved. | MVP-006, MVP-008 |
 | D-008 | Unresolved | Stock units, reservations, backorders, substitutions, overselling, expiry and audit expectations? | MVP-006 |
 | D-009 | Unresolved | Approved Zilly-inspired direction, branding assets, languages/RTL and responsive/accessibility target? | MVP-007, MVP-009 |
-| D-010 | Unresolved | Guest checkout, customer accounts, cart persistence and authorized order lookup mechanism? | MVP-008, MVP-011, MVP-013 |
+| D-010 | Approved in the Customer Account Management brief | Keep guest checkout. Require phone verification at placement. Use verified customer accounts, persistent owned carts and order-specific proof for guest tracking and claims. | MVP-008, MVP-011, MVP-013, ACCOUNT-01 through ACCOUNT-09 |
 | D-011 | Unresolved | Delivery zones/address validation, pickup, fees, minimums, slots, cutoffs and capacity? | MVP-010 |
 | D-012 | Unresolved | MVP payment methods: cash on delivery, online provider, or both? Refund/payment-failure behavior? | MVP-011 |
 | D-013 | Partially agreed by user 2026-12-25; refunds and customer changes unresolved | Cancel active orders before delivery/collection completes with confirmation and reason; post-dispatch cancellation requires unpaid status and goods received. Returned is available only from Out for Delivery and restores stock after goods-received confirmation. No payment/refund change. | MVP-011-012; refunds/customer changes remain unresolved |
-| D-014 | Unresolved | Email/SMS channels and providers, privacy/retention/consent requirements and notification scope? | MVP-013-014 |
+| D-014 | Channels approved, providers and retention pending | Use verified email and admin-configurable SMS/WhatsApp OTP. Scope notifications to transactional and security events. Confirm provider configuration and retailer retention before rollout. | MVP-013, MVP-014, ACCOUNT-02 through ACCOUNT-04, ACCOUNT-12 through ACCOUNT-14 |
 | D-015 | Unresolved | First retailer and launch scope/date, expected catalog/traffic, performance/availability budgets and optional-feature priorities? | MVP-014 and sequencing |
 | D-016 | Agreed | One shared source with independent retailer domain/server/database/credentials/image storage. | All architecture |
 | D-017 | Agreed | User approval required for merge, production deploy and branch-protection changes; no direct protected-base pushes. | All workflow |

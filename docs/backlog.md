@@ -146,6 +146,27 @@ independent QA. All eight tickets are P1. BANNER-08 is in Backlog while QA is pa
 - Priority: P0. Dependencies: all approved local MVP scope; D-014 and D-015 local validation needs.
 - Acceptance: independent QA runs agreed positive/negative/permission/concurrency and mobile/desktop regression on exact release SHA with synthetic data; local clean-install/startup, configuration and isolated database/media checks are recorded; unavailable local checks and unresolved bugs are explicitly dispositioned by PM/user; production hosting, HTTPS, monitoring, backup retention/recovery and rollout validation are deferred to a future production-readiness ticket; production deployment remains gated on explicit user approval.
 
+## Customer Account Management
+
+See the [discovery report and acceptance criteria](features/customer-accounts.md).
+
+| Ticket | Title | State | Dependencies |
+| --- | --- | --- | --- |
+| [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) | Add the customer identity foundation and admin directory | In QA | Discovery |
+| [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) | Configure customer authentication and verified email flows | Backlog | [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) |
+| [ACCOUNT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/95) | Add Google sign-in and secure account linking | Backlog | [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) |
+| [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) | Verify checkout phone numbers using SMS and WhatsApp | Backlog | [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) |
+| [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) | Build account navigation, dashboard, profile and addresses | Backlog | ACCOUNT-02, ACCOUNT-04 |
+| [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) | Add customer order history, timeline and receipts | Backlog | [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) |
+| [ACCOUNT-07](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/99) | Add verified guest tracking and previous-order claims | Backlog | ACCOUNT-04, ACCOUNT-06 |
+| [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) | Add owned carts and Buy Again | Backlog | [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) |
+| [ACCOUNT-09](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/101) | Add wishlist and named shopping lists | Backlog | [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) |
+| [ACCOUNT-10](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/102) | Integrate eligible customer returns and refunds | Blocked | ACCOUNT-06, ACCOUNT-07 |
+| [ACCOUNT-11](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/103) | Add verified-purchase product reviews and moderation | Backlog | ACCOUNT-06, ACCOUNT-07, ACCOUNT-10 |
+| [ACCOUNT-12](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/104) | Add order notifications and channel administration | Backlog | ACCOUNT-06, ACCOUNT-07, ACCOUNT-10 |
+| [ACCOUNT-13](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/105) | Add account deletion requests and customer support actions | Backlog | ACCOUNT-05, ACCOUNT-06, ACCOUNT-10 |
+| [ACCOUNT-14](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/106) | Run independent customer account QA and document rollout | Backlog | ACCOUNT-03, ACCOUNT-04, ACCOUNT-07, ACCOUNT-09, ACCOUNT-10, ACCOUNT-11, ACCOUNT-12, ACCOUNT-13 |
+
 ## Bug ticket template
 
 ID / linked feature and PR; severity and priority; state; responsible developer role; exact commit SHA; OS/browser/viewport and test database context; prerequisites; numbered reproduction steps; expected result; actual result; evidence; PM routing decision; fix commit; retest and regression evidence. QA reports defects and never silently changes application code.

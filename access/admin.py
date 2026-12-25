@@ -10,7 +10,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
-from access.models import AuditEvent, Role, WorkerProfile
+from access.models import AuditEvent, CustomerProfile, Role, WorkerProfile
 from config.admin import site
 
 
@@ -62,6 +62,7 @@ class RoleForm(forms.ModelForm):
     permissions = PermissionChoices(
         queryset=Permission.objects.filter(
             Q(content_type__app_label="catalog")
+            | Q(content_type__app_label="access", codename="view_customerprofile")
             | Q(
                 content_type__app_label="checkout",
                 content_type__model="order",
@@ -177,7 +178,12 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
     actions = None
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("workerprofile__role")
+        return (
+            super()
+            .get_queryset(request)
+            .filter(customer_profile__isnull=True)
+            .select_related("workerprofile__role")
+        )
 
     def changelist_view(self, request, extra_context=None):
         context = management_context(
@@ -234,6 +240,67 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
         context = dict(extra_context or {})
         context["title"] = "Worker account" if object_id else "Add worker"
         return super().changeform_view(request, object_id, form_url, context)
+
+
+@admin.register(CustomerProfile, site=site)
+class CustomerAdmin(admin.ModelAdmin):
+    actions = None
+    list_display = ("customer_name", "masked_email", "email_verified", "account_active", "joined")
+    search_fields = ("email", "user__first_name", "user__last_name")
+    list_filter = (("email_verified_at", admin.EmptyFieldListFilter), "user__is_active")
+    list_per_page = 25
+    list_max_show_all = 25
+    ordering = ("-user__date_joined", "-pk")
+    fields = readonly_fields = (
+        "customer_name",
+        "email",
+        "email_verified",
+        "account_active",
+        "joined",
+    )
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .filter(
+                user__is_staff=False, user__is_superuser=False, user__workerprofile__isnull=True
+            )
+            .select_related("user")
+        )
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm("access.view_customerprofile")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Name")
+    def customer_name(self, obj):
+        return str(obj)
+
+    @admin.display(description="Email")
+    def masked_email(self, obj):
+        local, _, domain = obj.email.partition("@")
+        return f"{local[:1]}***@{domain}"
+
+    @admin.display(description="Verified email", boolean=True, ordering="email_verified_at")
+    def email_verified(self, obj):
+        return obj.email_verified_at is not None
+
+    @admin.display(description="Active", boolean=True, ordering="user__is_active")
+    def account_active(self, obj):
+        return obj.user.is_active
+
+    @admin.display(description="Joined", ordering="user__date_joined")
+    def joined(self, obj):
+        return obj.user.date_joined
 
 
 @admin.register(Role, site=site)

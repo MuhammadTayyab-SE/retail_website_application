@@ -1,0 +1,144 @@
+# Customer Account Management
+
+## Discovery at development 33854d9
+
+Reviewed the supplied implementation prompt, applicable repository and role instructions, requirements, decisions, architecture, checkout, inventory plan and order-tracking notes. The local PostgreSQL schema has the Django user, worker profile, order and order-item tables. It has no customer profile table. Schema inspection read table names only.
+
+| Area | Existing behavior and implementation gap |
+| --- | --- |
+| CA-01, CA-02 email and CA-10 | Django users, password hashing, sessions, staff login and role permissions exist. The storefront account control is a placeholder. Customer identity, verification/recovery, Google identity and runtime authentication settings are missing. |
+| CA-02 phone, CA-03 and CA-04 | Guest checkout supports delivery/pickup and cash payment, validates contact fields and captures snapshots. Phone syntax validation does not prove ownership. Guest and customer verification and provider selection are missing. |
+| CA-05 and order history | Orders already have optional user ownership, guest session binding, immutable line and policy snapshots, private receipt/PDF routes and staff status activity. Track My Order is a landing page. Customer history, guest proof and claim, customer cancellation and customer-facing timeline are missing. Carrier returns already restore inventory in their own workflow. |
+| CA-06 and CA-07 | Cart lives in browser session storage. Checkout reprices live SKU and deal lines, validates shared stock and records movements. Wishlist is presentation-only. Server-owned carts, safe reconciliation, repeat purchases and private lists are missing. |
+| CA-08 | Catalog and order/bundle purchase records exist. Verified-purchase reviews, moderation and return-adjusted eligibility are missing. |
+| CA-09, notifications and admin | Retail Admin has workers, roles, audit history and orders. Workers currently reads all Django users. Customer management, deletion requests, notification outbox and channel preferences are missing. |
+| Customer returns and refunds | Carrier return is separate from item-level customer returns. This branch has no customer return/refund model or eligibility service to integrate. Reuse the approved module once available. |
+
+## Implementation constraints
+
+- Keep Django's user as the authentication and order ownership key. Add a customer-only profile in the existing access app with database-enforced canonical email uniqueness. Customer login will resolve the profile and use Django password checks and session APIs. Worker usernames and emails are independent. Exclude customer profiles from Worker management and keep customer access out of staff login.
+- Keep order and item records intact. Add no customer backfill from order contacts and treat legacy ownership as unverified. Preserve the existing status codes and checkout pricing, bundle and stock rules. Use explicit, order-specific proof for guest tracking and claims.
+- Keep email verification and checkout phone verification mandatory at their owning entry points. Block enabling providers without valid runtime configuration and keep test transports isolated. Email transport, SMS and WhatsApp provider selection or activation, Google credentials and redirect registration are rollout dependencies. Confirm customer return module availability and retention policy before dependent work.
+- Initial ticket touches access models, the Retail Admin registration and worker isolation, one additive PostgreSQL migration, and targeted identity/permission tests. Introduce verification, external identities and provider settings when their workflows are implemented.
+- Use one active ticket, a draft PR targeting development, independent PM review and QA on the exact SHA, and owner-approved merge. GitHub issue #14 is the historical MVP order-access ticket. The following work covers the additional customer account requirements. No ticket is Done before its approved merge.
+
+## Implementation tickets
+
+### [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) - Add the customer identity foundation and admin directory
+
+**In QA**. Dependencies are Discovery.
+
+- Keep the Django user and Order.user relation. Add an opt-in customer profile with database-enforced canonical email uniqueness and an unverified default.
+- Expose a paginated, read-only directory under Retail Admin with its own view permission and masked list email. Keep customer users outside Workers and outside staff login.
+- Verify fresh migrations, case duplicates, staff compatibility and unauthorized access.
+
+Developer verification used disposable PostgreSQL test databases and synthetic accounts.
+The baseline foundation, admin and checkout suite passed 72 tests. The full
+Django suite passed 415 tests. The four new foundation tests and all 31 JavaScript
+tests passed. Django system checks and migration drift checks passed. Ruff passed
+for edited Python files. Chrome verified directory search, masked list emails
+and read-only details at 1440, 768 and 390 px. Independent PM review and QA are pending.
+
+### [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) - Configure customer authentication and verified email flows
+
+**Backlog**. Dependencies are ACCOUNT-01.
+
+- Add verified email registration, resend, login/logout, reset and password change using Django credentials and purpose-bound expiring single-use proofs.
+- Add retailer-local admin controls for registration, sign-in and recovery availability with runtime email readiness, redacted status and audited changes.
+- Test normalization, invalid/expired/replayed tokens, throttling, enumeration-safe feedback, sessions, disabled accounts and staff isolation with a test transport.
+
+### [ACCOUNT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/95) - Add Google sign-in and secure account linking
+
+**Backlog**. Dependencies are ACCOUNT-02.
+
+- Use a maintained Django-compatible OIDC integration and validated verified identity, issuer, audience, state, nonce and expiry checks.
+- Link on stable subject only after authorized account proof. Handle conflicts, denied consent and Google-only recovery. Runtime disabling must preserve access.
+- Test callbacks, conflicting identity/email, provider disablement and secret handling.
+
+### [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) - Verify checkout phone numbers using SMS and WhatsApp
+
+**Backlog**. Dependencies are ACCOUNT-02.
+
+- Add bounded runtime channel configuration, E.164 normalization, expiring protected OTPs and atomic consumption with resend, attempts and abuse limits.
+- Bind proof to the exact number and account or guest session. Enforce it in existing order creation for both shopper types and fail closed on delivery outage.
+- Test both channels and fallback, replay, concurrent verification, changed numbers and checkout/guest/COD regressions.
+
+### [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) - Build account navigation, dashboard, profile and addresses
+
+**Backlog**. Dependencies are ACCOUNT-02, ACCOUNT-04.
+
+- Replace placeholder account controls with a responsive, verified and owner-scoped account workspace using the existing storefront.
+- Support verified email changes, phone state, password management and saved addresses with transactional default selection. Keep historical order addresses intact.
+- Verify redirects, session behavior, cross-customer access, address defaults and responsive interaction.
+
+### [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) - Add customer order history, timeline and receipts
+
+**Backlog**. Dependencies are ACCOUNT-05.
+
+- Add filtered paginated owner-only history and details with recorded status activity, payment status, SKU/bundle snapshots and accurate totals.
+- Reuse receipt downloads and existing eligible cancellation workflow. Preserve existing statuses, manual confirmation and stock movements.
+- Test owner isolation, pagination, legacy status history, removed items, cancellations and immutable historical values.
+
+### [ACCOUNT-07](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/99) - Add verified guest tracking and previous-order claims
+
+**Backlog**. Dependencies are ACCOUNT-04, ACCOUNT-06.
+
+- Connect Track My Order to expiring order-specific proof. Reveal no order data before verified contact or authorized proof.
+- Match eligible prior orders only after verified contact and order-specific proof. Claim once under lock, preserve snapshots and record minimal audit history.
+- Test guessed numbers, legacy missing contact, duplicate and concurrent claims and existing guest receipt access.
+
+### [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) - Add owned carts and Buy Again
+
+**Backlog**. Dependencies are ACCOUNT-06.
+
+- Persist a private signed-in cart and reconcile the current browser cart during sign-in without losing unrelated valid lines.
+- Repeat individual lines or whole orders using current SKU, weight, quantity, price, stock and deal validity. Report invalid lines without substituting items.
+- Test merge boundaries, stale prices/SKUs/deals, concurrency and existing checkout.
+
+### [ACCOUNT-09](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/101) - Add wishlist and named shopping lists
+
+**Backlog**. Dependencies are ACCOUNT-08.
+
+- Add one wishlist and multiple private, paginated named lists with product/SKU entries and defined uniqueness.
+- Expose owner-scoped edits and add-to-cart actions using current cart validation, including partial results for bulk add.
+- Test multiple lists, duplicate entries, unavailable items and ownership.
+
+### [ACCOUNT-10](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/102) - Integrate eligible customer returns and refunds
+
+**Blocked**. Dependencies are ACCOUNT-06, ACCOUNT-07.
+
+- Integrate the approved item-level return/refund module when present. Preserve windows, reason and evidence configuration, bundle allocation and manual item-level approval.
+- Expose private eligible requests and decisions without internal data. Exercise quantities, duplicate prevention, evidence requirements and refund accuracy.
+
+The item-level customer return/refund implementation is absent from development. Confirm its owning branch or ticket before building the account integration.
+
+### [ACCOUNT-11](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/103) - Add verified-purchase product reviews and moderation
+
+**Backlog**. Dependencies are ACCOUNT-06, ACCOUNT-07, ACCOUNT-10.
+
+- Qualify delivered owned or claimed purchases, including eligible bundle components. Exclude fully returned-only purchases using the return module.
+- Enforce one review per customer/product, moderation permissions and safe public display with bounded aggregates.
+- Test verified ownership, duplicate submissions, moderation, return eligibility and escaped review text.
+
+### [ACCOUNT-12](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/104) - Add order notifications and channel administration
+
+**Backlog**. Dependencies are ACCOUNT-06, ACCOUNT-07, ACCOUNT-10.
+
+- Add private paginated notifications with read state and customer channel preferences, plus audited admin template and channel settings.
+- Reuse actual order/return events. Deliver through configured channels after commit with durable retries and idempotency. Keep OTP settings separate.
+- Test failure/retry, duplicate prevention, guest delivery, safe template rendering and permissions.
+
+### [ACCOUNT-13](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/105) - Add account deletion requests and customer support actions
+
+**Backlog**. Dependencies are ACCOUNT-05, ACCOUNT-06, ACCOUNT-10.
+
+- Allow recent-authenticated customers to submit, view and withdraw pending deletion requests. Add separately authorized review and deactivation with session revocation.
+- Complete deletion only under retailer-approved retention rules. Remove eligible profile data while preserving orders, payments, returns and invoices.
+- Test duplicate requests, withdrawals, review permissions, unresolved orders, revocation and staff protection.
+
+### [ACCOUNT-14](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/106) - Run independent customer account QA and document rollout
+
+**Backlog**. Dependencies are ACCOUNT-03, ACCOUNT-04, ACCOUNT-07, ACCOUNT-09, ACCOUNT-10, ACCOUNT-11, ACCOUNT-12, ACCOUNT-13.
+
+- Run the full PostgreSQL and browser regression suite plus independent QA against the release SHA. Verify authorization, replay, rate limits and bounded queries.
+- Document migrations, provider prerequisites, retention and rollout. Map CA-01 through CA-10 to tested evidence and record unresolved dependencies.
