@@ -160,6 +160,7 @@ def shop(request):
         or values.get("max_price") is not None
     )
     context = {
+        "footer_categories": categories,
         "deal_settings": deal_settings if deal_settings.enabled else None,
         "homepage_categories": top_categories,
         "page_obj": page,

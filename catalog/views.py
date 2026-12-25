@@ -144,6 +144,7 @@ def home02(request):
         "homepage_deals": deals,
         "featured_deal": featured_deal,
         "homepage_categories": top_categories,
+        "footer_categories": categories,
         "homepage_top_categories": top_category_cards,
         "homepage_departments": [
             entry for entry in top_categories if entry["category"].pk in parent_category_ids

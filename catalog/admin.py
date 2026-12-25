@@ -493,7 +493,7 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
 class StorefrontSettingsAdmin(admin.ModelAdmin):
     actions = None
     fieldsets = (
-        ("Store contact details", {"fields": ("store_address", "store_phone")}),
+        ("Store contact details", {"fields": ("store_slogan", "store_address", "store_phone")}),
         (
             "Social media",
             {

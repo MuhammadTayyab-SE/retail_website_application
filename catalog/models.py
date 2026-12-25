@@ -233,6 +233,9 @@ class DealSettings(models.Model):
 
 class StorefrontSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    store_slogan = models.CharField(
+        max_length=160, blank=True, default="Made for your everyday essentials."
+    )
     store_address = models.TextField(blank=True, default="")
     store_phone = models.CharField(max_length=40, blank=True, default="")
     facebook_url = models.URLField(

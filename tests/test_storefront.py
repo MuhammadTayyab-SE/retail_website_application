@@ -223,6 +223,7 @@ class StorefrontSettingsTests(TestCase):
         return html[start:end]
 
     def test_footer_is_shared_with_dynamic_details_and_store_links(self):
+        self.storefront.store_slogan = "Fresh groceries for your family."
         self.storefront.store_address = "17 Example Road\nLahore"
         self.storefront.store_phone = "+92 (300) 123-4567"
         self.storefront.facebook_url = "https://social.example/facebook"
@@ -231,6 +232,11 @@ class StorefrontSettingsTests(TestCase):
             name="Footer product",
             category=Category.objects.create(name="Footer category"),
         )
+
+        category_ids = {product.category_id}
+        for index in range(7):
+            category_ids.add(Category.objects.create(name=f"Footer link {index}").pk)
+        hidden = Category.objects.create(name="Hidden footer category", is_active=False)
 
         footers = []
         for url in (
@@ -246,7 +252,14 @@ class StorefrontSettingsTests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
                 footer = self.footer_from(response)
+                self.assertIn("Fresh groceries for your family.", footer)
                 self.assertIn("17 Example Road", footer)
+                quick_links = footer.split('id="menu-quick-links"', 1)[1].split("</ul>", 1)[0]
+                self.assertEqual(quick_links.count('href="/shop/?category='), 6)
+                self.assertEqual(
+                    sum(f'href="/shop/?category={pk}"' in quick_links for pk in category_ids), 6
+                )
+                self.assertNotIn(f'href="/shop/?category={hidden.pk}"', quick_links)
                 self.assertIn('href="tel:+923001234567"', footer)
                 self.assertIn(self.storefront.facebook_url, footer)
                 self.assertNotIn("<form", footer)
@@ -262,17 +275,22 @@ class StorefrontSettingsTests(TestCase):
                     self.assertEqual(footer.count(reverse("legal-page", args=[slug])), 1)
                     self.assertIn(reverse("legal-page", args=[slug]), policies)
                 for link in (
-                    reverse("shop") + "?q=Smartphones",
-                    reverse("shop") + "?q=Headphones",
-                    reverse("shop") + "?q=Laptop%20%26%20Tablet",
-                    reverse("shop") + "?q=Monitors",
-                    reverse("shop") + "?q=Printers",
-                    reverse("shop") + "?q=Gadgets",
                     reverse("checkout"),
                     reverse("checkout") + "#checkout-summary-title",
                 ):
                     self.assertIn(f'href="{link}"', footer)
-                for label in ("My Orders", "Compare", "My account", "Wishlist"):
+                self.assertNotIn("Compare", footer)
+                self.assertNotIn("Wishlist", footer)
+                for icon in (
+                    "fa-facebook-f",
+                    "fa-x-twitter",
+                    "fa-pinterest-p",
+                    "fa-instagram",
+                    "fa-tiktok",
+                ):
+                    self.assertIn(icon, footer)
+                self.assertIn('aria-label="TikTok unavailable"', footer)
+                for label in ("My Orders", "My account"):
                     self.assertIn(f'aria-disabled="true" title="{label} is unavailable"', footer)
                 self.assertIn('aria-label="Email address" disabled', newsletter)
                 self.assertIn('aria-label="Subscribe to the newsletter" disabled', newsletter)
@@ -336,6 +354,7 @@ class StorefrontSettingsTests(TestCase):
         response = self.client.post(
             settings_url,
             {
+                "store_slogan": "Groceries for every day.",
                 "store_address": "Updated store address",
                 "store_phone": "+92 300 555 0101",
                 "facebook_url": "",
@@ -354,5 +373,6 @@ class StorefrontSettingsTests(TestCase):
         )
         self.assertRedirects(response, reverse("admin:settings"))
         self.storefront.refresh_from_db()
+        self.assertEqual(self.storefront.store_slogan, "Groceries for every day.")
         self.assertEqual(self.storefront.store_address, "Updated store address")
         self.assertEqual(self.storefront.returns_and_exchanges, "Updated returns policy")
