@@ -274,7 +274,8 @@ class StorefrontSettingsTests(TestCase):
                 for obsolete_url in ("/cart/", "/my-orders/", "/my-account/"):
                     self.assertNotIn(f'href="{obsolete_url}"', footer)
                 self.assertIn("Quick Links", footer)
-                self.assertEqual(footer.count('class="footer-item col-xl col-lg-4 col-md-6"'), 5)
+                self.assertEqual(footer.count('class="footer-item col-xl col-md-6"'), 4)
+                self.assertEqual(footer.count('class="footer-item col-xl col-12"'), 1)
                 _, policies = footer.split(">Privacy Policy</h3>", 1)
                 policies, newsletter = policies.split(">Sign Up Newsletter</h3>", 1)
                 for slug in ("delivery-terms", "returns-and-exchanges"):
