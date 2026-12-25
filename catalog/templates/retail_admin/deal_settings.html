@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=5">
+{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div class="deal-settings">
+  {% include "retail_admin/settings_tabs.html" %}
+  <div class="retail-page-heading">
+    <div><h1>Deal of the Week</h1><p>Choose how bundle deals appear on your storefront.</p></div>
+    {% if can_view_deals %}<a class="retail-button" href="{% url 'admin:catalog_deal_changelist' %}">Manage bundle deals</a>{% endif %}
+  </div>
+  <form method="post" enctype="multipart/form-data" class="retail-card orders-settings-form">
+    {% csrf_token %}
+    {{ settings_form.non_field_errors }}
+    <fieldset{% if not can_change_deals %} disabled{% endif %}>
+      <legend class="visually-hidden">Deal of the Week settings</legend>
+      {% for field in settings_form.visible_fields %}
+        {% if field.name == "section_heading" %}<h2>Storefront labels</h2>{% endif %}
+        {% if field.name == "featured_deal" %}<h2>Homepage display</h2>{% endif %}
+        {% if field.name == "vertical_banner" %}<h2>Promotional banner</h2>{% endif %}
+        <div class="orders-setting-row{% if field.name == 'enabled' %} deal-enabled{% endif %}">
+          <div>
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+          </div>
+          <div class="orders-setting-input">{{ field }}{{ field.errors }}</div>
+        </div>
+      {% endfor %}
+    </fieldset>
+    <div class="orders-settings-footer">
+      {% if can_change_deals %}<button type="submit" class="button">Save deal settings</button>
+      {% else %}<p>Your role has read-only access to these settings.</p>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

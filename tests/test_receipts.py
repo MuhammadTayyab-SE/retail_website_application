@@ -60,6 +60,7 @@ class ReceiptTests(TestCase):
         ):
             self.assertContains(response, text)
         self.assertContains(response, self.url())
+        self.assertContains(response, 'src="/static/catalog/shera-store-logo.png"')
         self.assertNotContains(response, "Print receipt")
         self.assertNotContains(response, "WhatsApp receipt have been sent")
 

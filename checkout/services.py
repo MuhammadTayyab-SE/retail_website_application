@@ -4,11 +4,22 @@ import re
 from collections import Counter
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Prefetch
 from django.urls import reverse
 
+from access.audit import record
 from catalog.inventory import quantity_text, record_stock_movement
-from catalog.models import Product, ProductVariant, StockMovement
+from catalog.models import (
+    Deal,
+    DealItem,
+    DealSettings,
+    InventoryBalance,
+    Product,
+    ProductVariant,
+    StockMovement,
+)
 from catalog.pricing import rounded_money
 from checkout.models import DeliveryPolicy, Order, OrderItem
 
@@ -24,12 +35,31 @@ def cart_quantities(items):
     if not isinstance(items, list) or not 1 <= len(items) <= 100:
         raise CheckoutError("Your cart is empty or too large. Please review it before checkout.")
     quantities = Counter()
+    deal_quantities = Counter()
     fractional = set()
     for item in items:
         if not isinstance(item, dict):
             raise CheckoutError("The cart contains an invalid item.")
-        match = re.fullmatch(r"live-([1-9][0-9]{0,17}):([1-9][0-9]{0,17})", str(item.get("id", "")))
+        item_id = str(item.get("id", ""))
         raw_quantity = item.get("quantity")
+        if item_id.startswith("deal-"):
+            match = re.fullmatch(r"deal-([1-9][0-9]{0,17})", item_id)
+            if not match or set(item) - {"id", "quantity"}:
+                raise CheckoutError("Choose complete bundles without modifying components.")
+            if type(raw_quantity) not in (int, str) or not re.fullmatch(
+                r"[0-9]{1,10}(?:\.0{1,2})?", str(raw_quantity)
+            ):
+                raise CheckoutError("Enter a whole number of bundle deals.")
+            quantity = Decimal(raw_quantity)
+            if quantity <= 0:
+                raise CheckoutError("Enter a whole number of bundle deals.")
+            deal_id = int(match[1])
+            deal_quantities[deal_id] += quantity
+            if deal_quantities[deal_id] > MAX_CART_QUANTITY:
+                raise CheckoutError("The requested bundle quantity is too large.")
+            continue
+
+        match = re.fullmatch(r"live-([1-9][0-9]{0,17}):([1-9][0-9]{0,17})", item_id)
         if not match:
             raise CheckoutError(
                 "An item in your cart is outdated. Remove it and add it again from Shop."
@@ -47,12 +77,43 @@ def cart_quantities(items):
         quantities[key] += quantity
         if quantities[key] > MAX_CART_QUANTITY:
             raise CheckoutError("The requested quantity is too large.")
-    return quantities, fractional
+    return quantities, fractional, deal_quantities
 
 
-def priced_items(items, *, lock=False):
-    quantities, fractional = cart_quantities(items)
-    product_ids = sorted({key[0] for key in quantities})
+def priced_items(items):
+    return _price_cart(*cart_quantities(items))
+
+
+def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
+    if lock and deal_quantities:
+        DealSettings.get_settings()
+        enabled = DealSettings.objects.select_for_update().get(pk=1).enabled
+    else:
+        enabled = not deal_quantities or DealSettings.is_enabled()
+    if not enabled:
+        raise CheckoutError("Deal of the Week purchases are currently disabled.")
+    deal_query = Deal.objects.filter(
+        pk__in=sorted(deal_quantities),
+        is_active=True,
+    ).order_by("pk")
+    if lock:
+        deal_query = deal_query.select_for_update()
+    entries = DealItem.objects.select_related("variant")
+    if lock:
+        entries = entries.select_for_update(of=("self",))
+    deals = {
+        deal.pk: deal
+        for deal in deal_query.prefetch_related(Prefetch("items", queryset=entries), "photos")
+    }
+    if set(deal_quantities) != set(deals):
+        raise CheckoutError("A bundle deal is no longer available.")
+    deal_items = {deal_id: list(deal.items.all()) for deal_id, deal in deals.items()}
+    variant_ids = {key[1] for key in quantities if key[1]}
+    product_ids = {key[0] for key in quantities}
+    for entries in deal_items.values():
+        for item in entries:
+            variant_ids.add(item.variant_id)
+            product_ids.add(item.variant.product_id)
     if lock:
         list(
             Product.objects.select_for_update()
@@ -60,39 +121,47 @@ def priced_items(items, *, lock=False):
             .order_by("pk")
             .values_list("pk", flat=True)
         )
-    products = {p.pk: p for p in Product.objects.visible().filter(pk__in=product_ids)}
-    variant_ids = sorted({key[1] for key in quantities if key[1]})
     variants_query = (
         ProductVariant.objects.filter(pk__in=variant_ids, is_active=True)
         .order_by("pk")
-        .select_related("inventory_balance")
+        .select_related("product", "inventory_balance", "weight_purchase_rule")
         .prefetch_related("photos")
     )
     if lock:
         variants_query = variants_query.select_for_update(of=("self",))
     variants = {v.pk: v for v in variants_query}
+    if lock:
+        list(
+            InventoryBalance.objects.select_for_update()
+            .filter(variant_key__in=variant_ids)
+            .order_by("variant_key")
+            .values_list("pk", flat=True)
+        )
+    visible_product_ids = set(
+        Product.objects.visible().filter(pk__in=product_ids).values_list("pk", flat=True)
+    )
     lines = []
+    inventory_demand = Counter()
     for (product_id, variant_id), quantity in quantities.items():
-        product = products.get(product_id)
-        if not product:
+        if product_id not in visible_product_ids:
             raise CheckoutError("A cart product is no longer available. Please review your cart.")
         variant = variants.get(variant_id)
         if not variant or variant.product_id != product_id:
-            raise CheckoutError(f"An option for {product.name} is no longer available.")
+            raise CheckoutError("A cart option is no longer available.")
         if (
             variant.inventory_unit == ProductVariant.Unit.EACH
             and (product_id, variant_id) in fractional
         ):
             raise CheckoutError(
-                f"Enter a whole number of units for {product.name} ({variant.label})."
+                f"Enter a whole number of units for {variant.product.name} ({variant.label})."
             )
         stock = variant.available_stock
-        if quantity > stock:
-            raise CheckoutError(
-                f"Only {quantity_text(stock)} {variant.inventory_unit} of "
-                f"{product.name} ({variant.label}) are available."
-            )
-        variant.product = product
+        required_stock = (
+            quantity * Decimal("1000")
+            if variant.product.inventory_type == Product.InventoryType.WEIGHT
+            else quantity
+        )
+        inventory_demand[variant_id] += required_stock
         price = variant.selling_price
         regular = variant.regular_price
         line_total = rounded_money(price * quantity)
@@ -101,20 +170,139 @@ def priced_items(items, *, lock=False):
         photo = variant.primary_photo
         lines.append(
             {
-                "product": product,
+                "product": variant.product,
                 "variant": variant,
                 "quantity": quantity,
+                "stock_demand": required_stock,
                 "inventory_unit": variant.inventory_unit,
-                "name": product.name if variant.is_default else f"{product.name} ({variant.label})",
+                "name": (
+                    variant.product.name
+                    if variant.is_default
+                    else f"{variant.product.name} ({variant.label})"
+                ),
                 "sku": variant.sku,
-                "description": (variant.description or product.description),
+                "description": (variant.description or variant.product.description),
                 "regular_price": regular,
                 "unit_price": price,
-                "stock": stock,
+                "stock": (
+                    stock / Decimal("1000")
+                    if variant.product.inventory_type == Product.InventoryType.WEIGHT
+                    else stock
+                ),
                 "line_total": line_total,
                 "image": reverse("public-product-photo", args=[photo.pk]) if photo else "",
             }
         )
+    for deal_id, quantity in deal_quantities.items():
+        deal = deals.get(deal_id)
+        entries = deal_items[deal_id]
+        if len(entries) < 2:
+            raise CheckoutError(f"{deal.name} is not configured with enough items.")
+        available = []
+        components = []
+        original = Decimal("0.00")
+        for item in entries:
+            variant = variants.get(item.variant_id)
+            if not variant or variant.product_id != item.variant.product_id:
+                raise CheckoutError(f"An item in {deal.name} is no longer available.")
+            if variant.product_id not in visible_product_ids:
+                raise CheckoutError(f"An item in {deal.name} is unavailable.")
+            item.variant = variant
+            try:
+                item.clean()
+            except ValidationError as exc:
+                raise CheckoutError(f"{deal.name}: {exc.messages[0]}") from exc
+            required = item.required_stock_quantity
+            if required <= 0:
+                raise CheckoutError(f"{deal.name} has an invalid item quantity.")
+            can_make = int(variant.available_stock // required)
+            available.append(can_make)
+            inventory_demand[item.variant_id] += required * quantity
+            original_line_total = item.original_line_total
+            original += original_line_total
+            components.append(
+                {
+                    "product_id": variant.product_id,
+                    "variant_id": item.variant_id,
+                    "label": variant.label,
+                    "regular_price": str(variant.regular_price),
+                    "original": str(original_line_total),
+                    "total_quantity": quantity_text(item.quantity * quantity),
+                    "sku": variant.sku,
+                    "name": variant.product.name,
+                    "quantity": str(item.quantity),
+                    "unit": item.unit,
+                    "inventory_unit": variant.inventory_unit,
+                    "canonical_quantity": str(item.canonical_quantity),
+                    "required_stock_quantity": str(required),
+                }
+            )
+        available_bundles = min(available, default=0)
+        if quantity > available_bundles:
+            raise CheckoutError(
+                f"Only {quantity_text(available_bundles)} bundles of {deal.name} are available."
+            )
+        if deal.price_error(original):
+            raise CheckoutError(f"The price for {deal.name} is no longer valid.")
+        price = deal.price_for(original)
+        line_total = rounded_money(price * quantity)
+        # Allocate cents by largest remainder so the sum always equals the paid line.
+        cents = int(line_total * 100)
+        weights = [int(Decimal(c["original"]) * 100) for c in components]
+        denominator = sum(weights) or 1
+        shares = [divmod(cents * weight, denominator) for weight in weights]
+        remaining = cents - sum(base for base, _ in shares)
+        ranking = sorted(range(len(shares)), key=lambda i: -shares[i][1])
+        extras = set(ranking[:remaining])
+        for index, component in enumerate(components):
+            component["allocated_total"] = str(
+                Decimal(shares[index][0] + (index in extras)).scaleb(-2)
+            )
+        photo = deal.primary_photo
+        lines.append(
+            {
+                "deal": deal,
+                "product": None,
+                "variant": None,
+                "quantity": quantity,
+                "inventory_unit": "each",
+                "name": deal.name,
+                "sku": "",
+                "description": deal.description,
+                "regular_price": original,
+                "unit_price": price,
+                "stock": Decimal(available_bundles),
+                "line_total": line_total,
+                "image": reverse("deal-photo", args=[photo.pk]) if photo else "",
+                "deal_snapshot": {
+                    "deal_id": deal.pk,
+                    "name": deal.name,
+                    "slug": deal.slug,
+                    "discount_type": deal.discount_type,
+                    "discount_amount": str(original - price),
+                    "additional_discounts_allowed": deal.allow_additional_discounts,
+                    "original_price": str(original),
+                    "final_price": str(price),
+                    "quantity": quantity_text(quantity),
+                    "components": components,
+                },
+            }
+        )
+    for variant_id, required in inventory_demand.items():
+        variant = variants[variant_id]
+        if required > variant.available_stock:
+            label = variant.product.name
+            unit = variant.stock_unit
+            available_quantity = variant.available_stock
+            required_quantity = required
+            if unit == "g":
+                available_quantity = (available_quantity / Decimal("1000")).normalize()
+                required_quantity = (required_quantity / Decimal("1000")).normalize()
+                unit = "kg"
+            raise CheckoutError(
+                f"Your cart requires {quantity_text(required_quantity)} {unit} of "
+                f"{label}, but only {quantity_text(available_quantity)} {unit} is available."
+            )
     return lines
 
 
@@ -124,6 +312,8 @@ def policy_totals(lines, policy, city="", delivery_method="delivery", *, enforce
     if delivery_method not in ("delivery", "pickup"):
         raise CheckoutError("This delivery option is not available.")
     pickup = delivery_method == "pickup"
+    if not pickup and not policy.delivery_enabled:
+        raise CheckoutError("Home delivery is not currently available.")
     if pickup and not policy.pickup_enabled:
         raise CheckoutError("Store pickup is not currently available.")
     if (
@@ -184,17 +374,94 @@ def owned_order(order, user, browser_owner):
     return str(order.browser_owner) == str(browser_owner)
 
 
+@transaction.atomic
+def restore_cancelled_order_inventory(order, *, actor=None):
+    _restore_order_inventory(order, outcome="cancel", actor=actor)
+
+
+@transaction.atomic
+def restore_returned_order_inventory(order, *, actor=None):
+    _restore_order_inventory(order, outcome="return", actor=actor)
+
+
+def _restore_order_inventory(order, *, outcome, actor=None):
+    demands = Counter()
+    variants = {}
+    for item in order.items.select_related("variant__product").all():
+        snapshot_components = item.deal_snapshot.get("components", [])
+        if snapshot_components:
+            for component in snapshot_components:
+                variant_id = int(component["variant_id"])
+                variant = (
+                    ProductVariant.objects.filter(pk=variant_id).select_related("product").first()
+                )
+                if variant is None:
+                    raise CheckoutError(
+                        f"Cannot restock {component.get('sku', 'a bundle SKU')} "
+                        "because its SKU was removed."
+                    )
+                required = Decimal(component.get("required_stock_quantity") or "0")
+                if required <= 0:
+                    required = Decimal(component.get("canonical_quantity", "0"))
+                    if variant.product.inventory_type == Product.InventoryType.WEIGHT:
+                        required *= Decimal("1000")
+                demands[variant_id] += required * item.quantity
+                variants[variant_id] = variant
+        elif item.variant_id:
+            variant = item.variant
+            required = item.quantity
+            if variant.product.inventory_type == Product.InventoryType.WEIGHT:
+                required *= Decimal("1000")
+            demands[variant.pk] += required
+            variants[variant.pk] = variant
+        else:
+            raise CheckoutError(
+                f"Cannot restock {item.sku or item.name}; its SKU is no longer available."
+            )
+    # Match checkout's lock order across all products before changing any balances.
+    list(
+        Product.objects.select_for_update()
+        .filter(pk__in={variant.product_id for variant in variants.values()})
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    for variant_id in sorted(demands):
+        record_stock_movement(
+            variants[variant_id],
+            kind=StockMovement.Kind.RESTOCK,
+            amount=demands[variant_id],
+            operation_key=f"order:{order.public_id}:{outcome}:{variant_id}",
+            reason=(
+                f"Cancellation restock for {order.number}"
+                if outcome == "cancel"
+                else f"Returned order restock for {order.number}"
+            ),
+            actor=actor,
+        )
+
+
 def quote_snapshot(lines, totals):
     return {
         "items": sorted(
             [
-                [
-                    line["product"].pk,
-                    line["variant"].pk if line["variant"] else 0,
-                    quantity_text(line["quantity"]),
-                    str(line["regular_price"]),
-                    str(line["unit_price"]),
-                ]
+                (
+                    [
+                        "deal",
+                        line["deal"].pk,
+                        quantity_text(line["quantity"]),
+                        str(line["regular_price"]),
+                        str(line["unit_price"]),
+                        line["deal_snapshot"],
+                    ]
+                    if line.get("deal")
+                    else [
+                        "variant",
+                        line["product"].pk,
+                        line["variant"].pk,
+                        quantity_text(line["quantity"]),
+                        str(line["unit_price"]),
+                    ]
+                )
                 for line in lines
             ]
         ),
@@ -206,26 +473,25 @@ def quote_snapshot(lines, totals):
 
 @transaction.atomic
 def place_order(items, details, user, browser_owner, accepted_quote):
-    quantities, fractional = cart_quantities(items)
-    fingerprint = hashlib.sha256(
-        json.dumps(
-            {
-                "items": sorted(
-                    [
-                        product_id,
-                        variant_id,
-                        quantity_text(quantity),
-                        (product_id, variant_id) in fractional,
-                    ]
-                    for (product_id, variant_id), quantity in quantities.items()
-                ),
-                "details": {
-                    key: value for key, value in details.items() if key != "idempotency_key"
-                },
-            },
-            sort_keys=True,
-        ).encode()
-    ).hexdigest()
+    quantities, fractional, deal_quantities = cart_quantities(items)
+    variant_lines = sorted(
+        [
+            product_id,
+            variant_id,
+            quantity_text(quantity),
+            (product_id, variant_id) in fractional,
+        ]
+        for (product_id, variant_id), quantity in quantities.items()
+    )
+    payload = {
+        "items": [["variant", *line] for line in variant_lines]
+        + sorted(
+            ["deal", deal_id, quantity_text(quantity)]
+            for deal_id, quantity in deal_quantities.items()
+        ),
+        "details": {key: value for key, value in details.items() if key != "idempotency_key"},
+    }
+    fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     order, created = Order.objects.get_or_create(
         idempotency_key=details["idempotency_key"],
         defaults={
@@ -243,29 +509,35 @@ def place_order(items, details, user, browser_owner, accepted_quote):
     if not owned_order(order, user, browser_owner):
         raise CheckoutError("This checkout request is unavailable. Please start a new checkout.")
     if not created:
-        if order.request_fingerprint != fingerprint:
-            raise CheckoutError(
-                "This checkout was already submitted with different details. Start a new checkout."
-            )
-        return order
+        if order.request_fingerprint == fingerprint:
+            return order
+        if not deal_quantities:
+            # Orders placed before bundles used untagged variant lines.
+            payload["items"] = variant_lines
+            legacy_fingerprint = hashlib.sha256(
+                json.dumps(payload, sort_keys=True).encode()
+            ).hexdigest()
+            if order.request_fingerprint == legacy_fingerprint:
+                return order
+        raise CheckoutError(
+            "This checkout was already submitted with different details. Start a new checkout."
+        )
     policy = DeliveryPolicy.objects.filter(pk=1, enabled=True).first()
     if details["payment_method"] != "cod" or not policy or not policy.cash_on_delivery:
         raise CheckoutError("The selected payment method is not available.")
-    lines = priced_items(items, lock=True)
+    lines = _price_cart(quantities, fractional, deal_quantities, lock=True)
     totals = policy_totals(lines, policy, details["city"], details["delivery_method"])
     if quote_snapshot(lines, totals) != accepted_quote:
         raise CheckoutError(
-            "Prices or delivery charges changed. "
-            "Review the refreshed total before placing your order again."
+            (
+                "Bundle contents, prices or delivery charges changed. "
+                if any(line.get("deal") for line in lines)
+                else "Prices or delivery charges changed. "
+            )
+            + "Review the refreshed total before placing your order again."
         )
     order.subtotal, order.delivery_fee = totals["subtotal"], totals["delivery_fee"]
     order.tax, order.total = totals["tax"], totals["total"]
-    if (
-        details["delivery_method"] == "delivery"
-        and policy.delivery_radius_km is not None
-        and policy.distance_verification == "manual"
-    ):
-        order.status = "delivery_review"
     order.policy_snapshot = {
         "tax_rate": str(policy.tax_rate),
         "minimum_order": str(policy.minimum_order),
@@ -290,20 +562,37 @@ def place_order(items, details, user, browser_owner, accepted_quote):
     order.save(
         update_fields=["subtotal", "delivery_fee", "tax", "total", "policy_snapshot", "status"]
     )
-    for line in sorted(lines, key=lambda line: line["variant"].pk):
+    for line in sorted(
+        (line for line in lines if line["variant"] is not None),
+        key=lambda line: line["variant"].pk,
+    ):
         variant = line["variant"]
         record_stock_movement(
             variant,
             kind=StockMovement.Kind.ORDER,
-            amount=-line["quantity"],
+            amount=-line["stock_demand"],
             operation_key=f"order:{order.public_id}:{variant.pk}",
             reason=f"Order {order.public_id}",
             actor=user if user.is_authenticated else None,
         )
+    for line in (line for line in lines if line.get("deal") is not None):
+        deal = line["deal"]
+        bundles = line["quantity"]
+        for item in deal.items.all():
+            amount = -(item.required_stock_quantity * bundles)
+            record_stock_movement(
+                item.variant,
+                kind=StockMovement.Kind.ORDER,
+                amount=amount,
+                operation_key=f"order:{order.public_id}:deal:{deal.pk}:{item.variant.pk}",
+                reason=f"Deal order {deal.name} for {order.public_id}",
+                actor=user if user.is_authenticated else None,
+            )
     OrderItem.objects.bulk_create(
         [
             OrderItem(
                 order=order,
+                deal_snapshot=line.get("deal_snapshot", {}),
                 **{
                     key: line[key]
                     for key in (
@@ -323,4 +612,5 @@ def place_order(items, details, user, browser_owner, accepted_quote):
             for line in lines
         ]
     )
+    record("order_placed", "checkout.order", order.pk, details={"from": "", "to": "placed"})
     return order

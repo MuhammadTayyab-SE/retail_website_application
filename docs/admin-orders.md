@@ -48,20 +48,27 @@ navigation item. The existing inventory and team pages remain available.
 
 ## Approved writes and safeguards
 
-The existing forward-only workflow remains:
+The existing forward-only workflow remains, with a carrier-return outcome:
 
-- Delivery: New -> Processing -> Shipped -> Delivered -> Complete.
+- Delivery: New -> Processing -> Shipped -> Delivered -> Complete, or Returned from Shipped.
 - Pickup: New -> Processing -> Ready for pickup -> Collected -> Complete.
 - Distance review -> Processing requires explicit manual distance verification.
 
-The prototype's new cancellation, return, retry and failed-delivery transitions
-are not enabled without their stock/refund rules. Existing historical failed or
-cancelled records can be displayed and filtered without enabling those writes.
+Staff can cancel active orders before delivery/collection completes. Every
+cancellation requires an explicit confirmation and reason, retained in order
+activity. Cancellation is unavailable after Delivered, Picked Up or Complete.
+After dispatch, cancellation is available only for unpaid orders and requires
+confirmation that the store received all goods before stock is restored.
+
+Returned is available only from Out for Delivery. The admin must confirm receipt
+before the saved order quantities are restored to stock. This records a carrier
+return, does not change payment status and does not issue a refund. Customer-
+initiated returns, refunds and failed-delivery retry remain out of scope.
 
 The user also explicitly approved cash collection and internal notes:
 
 - An order changer can mark an unpaid COD/cash-pickup order paid only after
-  confirming receipt of the money. Other payment methods, cancelled orders,
+  confirming receipt of the money. Other payment methods, cancelled or returned orders,
   paid-to-unpaid changes and unconfirmed submissions are rejected. Payment and
   fulfillment stay independent. Paid receipts acknowledge the recorded payment.
 - Private notes append to the existing immutable AuditEvent table; customer
@@ -87,13 +94,15 @@ separate checkout.view_deliverypolicy/change_deliverypolicy permissions, exposed
 in the existing Roles editor. No add/delete order grants are exposed. Customer
 receipt ownership checks are unchanged.
 
-No new dependency is introduced. The additive checkout migration
+No new dependency is introduced. Catalog migration
+0032_alter_stockmovement_kind generalizes the existing restock movement label.
+The additive checkout migration
 0003_delivery_label_settings adds the default return address to DeliveryPolicy
 and shipping details/revision to Order. Run `python manage.py migrate checkout`
 after pulling, before starting the server. This migration is already applied
-to the local development database used by admin-orders-work. Notifications,
-online payments, Instant delivery, refunds and cancellation/restocking remain
-outside this increment. Their controls are not presented as configured services.
+to the local development database used by admin-orders-work. Notifications, online payments, Instant delivery, refunds and customer-initiated
+returns remain outside this increment. Their controls are not presented as
+configured services.
 
 ## Delivery label studio
 
@@ -105,8 +114,9 @@ order snapshots, not the prototype's sample orders or editable monetary fields.
 
 - Courier, booked service, supplied tracking number, hub, measured weight,
   dimensions, parcel count, instructions and return address can be saved per order.
-  The default return address is managed under Settings > Order settings. A saved
-  order's address stays unchanged when that default is edited later.
+  A blank return-address override uses the store address from Settings >
+  Storefront details & policies. A saved order's address stays unchanged when
+  either default is edited later.
 - Format options are 4x6 inch, 4x4 inch and A4; palettes are branded green and
   thermal black/white. Contents can be full, a quantity summary or hidden, with
   optional SKU codes and item prices. Long contents continue on extra pages;

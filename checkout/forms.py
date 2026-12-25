@@ -41,11 +41,12 @@ class CheckoutForm(forms.Form):
 
     def __init__(self, *args, policy=None, **kwargs):
         super().__init__(*args, **kwargs)
+        methods = []
+        if policy is None or policy.delivery_enabled:
+            methods.append(("delivery", "Standard"))
         if policy and policy.pickup_enabled:
-            self.fields["delivery_method"].choices = [
-                ("delivery", "Standard"),
-                ("pickup", "Store Pickup"),
-            ]
+            methods.append(("pickup", "Store Pickup"))
+        self.fields["delivery_method"].choices = methods
         pickup = self.is_bound and self.data.get("delivery_method") == "pickup"
         for name in ("address", "city"):
             self.fields[name].required = not pickup

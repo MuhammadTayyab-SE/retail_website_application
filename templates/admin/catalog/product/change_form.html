@@ -202,9 +202,6 @@
         {% if rule %}<div class="variant-fields"><p>Minimum {{ rule.minimum_grams }} g</p><p>Increment {{ rule.increment_grams }} g</p><p>Presets {% for grams in rule.preset_grams %}{{ grams }} g{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</p><p>Custom weight {{ rule.allow_custom_weight|yesno:"allowed,unavailable" }}</p></div>{% endif %}
         {% endwith %}
       {% endif %}
-      {% if original.inventory_type == "weight" and original.default_variant.weight_purchase_rule and perms.catalog.view_weightdiscounttier %}
-        <div class="variant-fields"><a href="{% url 'admin:catalog_weightdiscounttier_changelist' %}?rule__id__exact={{ original.default_variant.weight_purchase_rule.pk }}">Manage weight discounts</a></div>
-      {% endif %}
     </article>
   </div>
   {% for scope in inline_admin_formsets %}{% if scope.formset.prefix == "variants" %}

@@ -5,6 +5,27 @@
   const title = document.querySelector('#snapshot-dialog-title');
   const message = document.querySelector('#snapshot-dialog-message');
   const quantities = globalThis.retailQuantity;
+  const gallery = document.querySelector('.deal-thumbnails');
+  gallery?.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const image = button.querySelector('img');
+    const main = document.querySelector('.deal-main-photo');
+    main.src = image.src;
+    main.alt = image.alt;
+    gallery.querySelectorAll('button').forEach(option =>
+      option.setAttribute('aria-pressed', String(option === button)));
+  });
+  const bundleCount = document.querySelector('[data-bundle-count]');
+  function updateBundleTotal() {
+    const price = cartPriceCents(document.querySelector('.deal-detail-card [data-cart-id]').dataset.cartSalePrice);
+    document.querySelector('[data-bundle-total]').textContent = bundleCount.checkValidity()
+      ? formatCartPrice(price * bundleCount.valueAsNumber) : 'Choose an available quantity';
+  }
+  if (bundleCount) {
+    bundleCount.addEventListener('input', updateBundleTotal);
+    document.addEventListener('DOMContentLoaded', updateBundleTotal);
+  }
   const basket = new Map();
   const basketStorageKey = 'retail-preview-basket-v2';
   let staleBasket = false;
@@ -102,13 +123,23 @@
       const unitPrice = item.salePrice ?? item.price;
       if (item.salePrice != null && item.price != null) {
         const regular = document.createElement('del');
-        regular.textContent = formatCartPrice(item.price);
+        regular.textContent = formatCartPrice(item.price * (item.components ? item.quantity : 1));
         prices.append(regular);
       }
       const current = document.createElement('strong');
-      current.textContent = unitPrice == null ? 'Price unavailable' : formatCartPrice(unitPrice);
+      current.textContent = unitPrice == null ? 'Price unavailable' : formatCartPrice(unitPrice * (item.components ? item.quantity : 1));
       prices.append(current);
       details.append(prices);
+      if (item.components) {
+        const contents = document.createElement('details');
+        const heading = document.createElement('summary');
+        heading.textContent = 'Included per bundle';
+        contents.append(heading, document.createTextNode(item.components));
+        details.append(contents);
+        const saving = document.createElement('p');
+        saving.textContent = 'Save ' + formatCartPrice((item.price - unitPrice) * item.quantity);
+        details.append(saving);
+      }
       const line = quantities.lineCents(unitPrice, item.quantity, item.unit);
       if (line === null || !Number.isSafeInteger(total + line)) pricesKnown = false;
       else total += line;
@@ -439,6 +470,7 @@
     const message = loader.querySelector('[role="status"]');
     const button = loader.querySelector('button');
     const floatingBasket = document.querySelector('#rtsb-cart-float-menu');
+    const weeklyGrid = document.querySelector('#deal-of-the-week .homepage-deals-collection');
     const header = document.querySelector('#masthead');
     let loading = false;
     let cartShift = 0;
@@ -452,8 +484,9 @@
         if (!basket.height) return;
         const originalTop = basket.top - cartShift;
         const gap = 8;
-        const banners = Array.from(categoryFeed.querySelectorAll('.retail-banner-category'))
-          .map(banner => banner.getBoundingClientRect())
+        const artwork = Array.from(categoryFeed.querySelectorAll('.retail-banner-category'));
+        if (weeklyGrid) artwork.push(weeklyGrid);
+        const banners = artwork.map(banner => banner.getBoundingClientRect())
           .filter(box => box.right > basket.left && box.left < basket.right
             && box.bottom > 0 && box.top < window.innerHeight);
         const overlaps = top => banners.some(box =>
@@ -475,6 +508,7 @@
         }
       });
     }
+    keepCategoryArtworkClickable();
     window.addEventListener('scroll', keepCategoryArtworkClickable, { passive: true });
     window.addEventListener('resize', keepCategoryArtworkClickable);
     const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => {
@@ -762,6 +796,32 @@
     if (/add_to_cart|add-to-cart/.test(classes + href)) {
       event.preventDefault();
       const data = control.closest('.homepage-card-actions')?.dataset || product?.dataset;
+      if (control.dataset?.cartId?.startsWith('deal-')) {
+        const dealCard = control.closest('.homepage-deal-card, .deal-detail-card');
+        if (bundleCount && !bundleCount.reportValidity()) return;
+        const item = {
+          name: dealCard?.querySelector('h3, h1')?.textContent.trim() || 'Bundle deal',
+          unit: 'each',
+          quantity: bundleCount?.valueAsNumber ?? 1,
+          components: control.dataset.components,
+          description: control.dataset.cartDescription || '',
+          image: (dealCard?.querySelector('.homepage-deal-image img, .deal-thumbnails button:first-child img') || dealCard?.querySelector('.deal-main-photo'))?.src || '',
+          price: cartPriceCents(control.dataset.cartPrice),
+          salePrice: cartPriceCents(control.dataset.cartSalePrice),
+          stock: control.dataset.cartStock == null ? null : Number(control.dataset.cartStock),
+        };
+        const dealId = control.dataset.cartId;
+        if ((basket.get(dealId)?.quantity || 0) + item.quantity > item.stock || !addBasketItem(dealId, item)) {
+          status('Available bundle limit reached');
+          return;
+        }
+        saveBasket();
+        document.querySelectorAll('.rtsb-cart-icon-num').forEach(counter => {
+          counter.textContent = quantities.count(basket.values());
+        });
+        status('Added bundle deal to preview basket');
+        return;
+      }
       // Cached templates and older cards may lack the new data attributes.
       // Read their already-rendered prices without recalculating discounts.
       const priceHost = product?.querySelector('.homepage-featured-price, .product-price');
@@ -806,8 +866,8 @@
     }
     if (/cart-icon|cart-float/.test(classes) || /\/cart\//.test(href)) {
       event.preventDefault();
-      if (cartDrawer && floatingCart) {
-        floatingCart.click();
+      if (cartDrawer && cartTriggers.length) {
+        if (!cartDrawer.open) cartTriggers[0].click();
         return;
       }
       showDialog('Your basket', basket.size ? [...basket.values()].map(item => `${item.name} × ${item.quantity}`).join('\n\n') : 'Your basket is empty.');

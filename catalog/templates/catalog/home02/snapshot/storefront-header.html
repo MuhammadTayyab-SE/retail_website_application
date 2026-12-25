@@ -1,0 +1,35 @@
+{% load static %}
+<div id="page" class="site">
+  <a class="skip-link screen-reader-text" href="#content">Skip to content</a>
+  <header id="masthead" class="site-header">
+    <div id="header-3" class="header-area">
+      <div class="header-menu header-top" id="header-middlebar">
+        <div class="container">
+          <div class="menu-full-wrap">
+            <div class="site-branding">
+              <a class="dark-logo" aria-label="Shera Store home" href="{% url 'home' %}" data-live-catalogue><img class="shera-store-logo" width="126" height="66" src="{% static 'catalog/shera-store-logo.png' %}" alt="Shera Store" style="width:126px;height:66px;object-fit:contain;background:#1b8057;border-radius:6px;"></a>
+              <a class="light-logo" aria-label="Shera Store home" href="{% url 'home' %}" data-live-catalogue><img class="shera-store-logo" width="126" height="66" src="{% static 'catalog/shera-store-logo.png' %}" alt="Shera Store" style="width:126px;height:66px;object-fit:contain;background:#1b8057;border-radius:6px;"></a>
+            </div>
+            {% include 'catalog/home02/snapshot/header-category-search.html' with dropdown_id='dropdownMenuButton1' %}
+            <div class="header-icon-area header-top-icon">{% include 'catalog/home02/snapshot/header-actions.html' %}</div>
+          </div>
+        </div>
+      </div>
+      <div class="header-menu header-bottom" id="header-menu">
+        <div class="container">
+          <div class="menu-full-wrap header-dark">
+            <div class="menu-wrap">
+              <div id="site-navigation" class="main-navigation">
+                {% include 'catalog/home02/snapshot/header-navigation.html' %}
+              </div>
+            </div>
+            {% if deal_navigation_label %}<div class="special-offer">
+              <i class="icon-zilly-percentage" aria-hidden="true"></i>
+              <a href="{% if request.resolver_match.url_name != 'home' %}{% url 'home' %}{% endif %}#deal-of-the-week" data-live-catalogue>{{ deal_navigation_label }}</a>
+            </div>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+  {% include 'catalog/home02/snapshot/header-mobile.html' %}

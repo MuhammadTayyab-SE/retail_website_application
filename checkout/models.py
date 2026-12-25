@@ -22,6 +22,7 @@ class DeliveryPolicy(models.Model):
         max_digits=12, decimal_places=2, null=True, blank=True
     )
     minimum_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    delivery_enabled = models.BooleanField(default=True)
     pickup_enabled = models.BooleanField(default=False)
     pickup_fee = models.DecimalField(
         max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)]
@@ -140,6 +141,15 @@ class Order(models.Model):
         ordering = ["-created_at", "-pk"]
 
     @property
+    def needs_distance_review(self):
+        return self.status == "delivery_review" or (
+            self.status == "placed"
+            and self.delivery_method == "delivery"
+            and self.policy_snapshot.get("delivery_radius_km") is not None
+            and self.policy_snapshot.get("distance_verification") == "manual"
+        )
+
+    @property
     def number(self):
         return f"SHR-{self.public_id.hex[:12].upper()}"
 
@@ -162,6 +172,7 @@ class OrderItem(models.Model):
     regular_price = models.DecimalField(max_digits=12, decimal_places=2)
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
     line_total = models.DecimalField(max_digits=16, decimal_places=2)
+    deal_snapshot = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["pk"]

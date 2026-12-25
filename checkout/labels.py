@@ -219,7 +219,7 @@ def label_details(order, settings):
     warning = ""
     if order.status in {"cancelled", "failed"}:
         warning = "DO NOT DISPATCH - " + order.status.upper()
-    elif order.status == "delivery_review":
+    elif order.needs_distance_review:
         warning = "ADDRESS / DISTANCE REVIEW REQUIRED"
     return {
         "order": order,
@@ -417,6 +417,11 @@ def label_pdf(order, settings):
             rows[0].append(paragraph("LINE TOTAL", white))
         for item in data["receipt"]["items"]:
             name = item.name + ("\nSKU: " + item.sku if settings["show_skus"] and item.sku else "")
+            for part in item.deal_snapshot.get("components", []):
+                quantity = part.get("total_quantity", part["quantity"])
+                name += f"\n{quantity} {part['unit']} {part['name']} {part.get('label', '')}"
+                if settings["show_skus"]:
+                    name += f" ({part['sku']})"
             row = [paragraph(name), paragraph(item.quantity_label, center)]
             if settings["show_prices"]:
                 row.append(paragraph(f"PKR {item.line_total:.2f}", right))

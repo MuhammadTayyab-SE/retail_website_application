@@ -1,4 +1,4 @@
-{% load static %}
+{% load static storefront %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=80">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=104">
   <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=4">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=64"></script>
@@ -74,7 +74,8 @@
     </form>
   </div>
 </main>
-{% include 'catalog/home02/snapshot/footer.html' %}
+{% storefront_footer %}
+</div>
 {% include 'catalog/home02/snapshot/overlays.html' %}
 <dialog id="snapshot-dialog" aria-labelledby="snapshot-dialog-title"><button class="snapshot-dialog-close" aria-label="Close">&times;</button><h2 id="snapshot-dialog-title"></h2><p id="snapshot-dialog-message"></p></dialog>
 <div id="snapshot-status" role="status" aria-live="polite" hidden></div>

@@ -21,6 +21,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from checkout.fulfilment import ORDER_STATUSES
 from checkout.models import order_quantity_summary
 from checkout.services import rounded_money
 
@@ -32,7 +33,7 @@ def receipt_details(order):
     )
     discount = gross - sum((item.line_total for item in lines), Decimal("0.00"))
     pickup = order.delivery_method == "pickup"
-    pending = order.status == "delivery_review"
+    pending = order.needs_distance_review
     return {
         "items": lines,
         "gross_subtotal": gross,
@@ -45,7 +46,11 @@ def receipt_details(order):
         "fulfillment": "Store Pickup" if pickup else "Standard Home Delivery",
         "payment": "Cash on collection" if pickup else "Cash on delivery",
         "payment_status": order.payment_status.replace("_", " ").capitalize(),
-        "status": "Pending delivery-distance review" if pending else "Order received",
+        "status": (
+            "Pending delivery-distance review"
+            if pending
+            else ORDER_STATUSES.get(order.status, order.status)
+        ),
         "message": "Payment received. Keep this receipt for your records."
         if order.payment_status == "paid"
         else (

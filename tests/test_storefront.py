@@ -1,12 +1,13 @@
 import tempfile
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from catalog.models import Category, ProductVariant
+from catalog.models import Category, ProductVariant, StorefrontSettings
 from catalog.views import public_category_photo
 from tests.catalog_fixtures import create_photo, create_product, create_products, new_product
 from tests.test_products import photo_file
@@ -144,7 +145,7 @@ class StorefrontTests(TestCase):
         # Category hierarchy, visibility hierarchy, page count, products, photos.
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("home"), {"q": "Item", "category": self.parent.pk})
-        self.assertLessEqual(len(queries), 12)
+        self.assertLessEqual(len(queries), 13)
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertNotContains(response, 'aria-label="Product pages"')
         self.assertNotContains(response, 'class="homepage-featured-category"')
@@ -203,6 +204,198 @@ class StorefrontTests(TestCase):
         )
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("home"))
-        self.assertLessEqual(len(queries), 12)
+        self.assertLessEqual(len(queries), 13)
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertEqual(len(response.context["homepage_sale_products"]), 7)
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class StorefrontSettingsTests(TestCase):
+    def setUp(self):
+        self.storefront = StorefrontSettings.objects.get(pk=1)
+
+    @staticmethod
+    def footer_from(response):
+        html = response.content.decode()
+        footer_content = html.index('id="footer-3"')
+        start = html.rfind("<footer", 0, footer_content)
+        end = html.index("</footer>", footer_content) + len("</footer>")
+        return html[start:end]
+
+    def test_footer_is_shared_with_dynamic_details_and_store_links(self):
+        self.storefront.store_slogan = "Fresh groceries for your family."
+        self.storefront.store_address = "17 Example Road\nLahore"
+        self.storefront.store_phone = "+92 (300) 123-4567"
+        self.storefront.facebook_url = "https://social.example/facebook"
+        self.storefront.save()
+        product = create_product(
+            name="Footer product",
+            category=Category.objects.create(name="Footer category"),
+        )
+
+        category_ids = {product.category_id}
+        for index in range(7):
+            category_ids.add(Category.objects.create(name=f"Footer link {index}").pk)
+        hidden = Category.objects.create(name="Hidden footer category", is_active=False)
+
+        footers = []
+        for url in (
+            reverse("home"),
+            reverse("shop"),
+            reverse("category-list"),
+            reverse("product-list"),
+            reverse("product-detail", args=[product.pk]),
+            reverse("checkout"),
+            reverse("legal-page", args=["privacy-policy"]),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                footer = self.footer_from(response)
+                self.assertIn("Fresh groceries for your family.", footer)
+                self.assertIn("17 Example Road", footer)
+                quick_links = footer.split('id="menu-quick-links"', 1)[1].split("</ul>", 1)[0]
+                self.assertEqual(quick_links.count('href="/shop/?category='), 6)
+                self.assertEqual(
+                    sum(f'href="/shop/?category={pk}"' in quick_links for pk in category_ids), 6
+                )
+                self.assertNotIn(f'href="/shop/?category={hidden.pk}"', quick_links)
+                self.assertIn('href="tel:+923001234567"', footer)
+                self.assertIn(
+                    'class="icon-zilly-location" aria-hidden="true"></i>\n'
+                    "                    <span>17 Example Road",
+                    footer,
+                )
+                self.assertLess(footer.index("17 Example Road"), footer.index("tel:+923001234567"))
+                self.assertIn(self.storefront.facebook_url, footer)
+                self.assertNotIn("<form", footer)
+                self.assertNotIn("<a href=", footer)
+                self.assertIn('<a data-live-shop rel="privacy-policy"', footer)
+                for obsolete_url in ("/cart/", "/my-orders/", "/my-account/"):
+                    self.assertNotIn(f'href="{obsolete_url}"', footer)
+                self.assertIn("Quick Links", footer)
+                self.assertEqual(footer.count('class="footer-item col-xl col-lg-4 col-md-6"'), 5)
+                _, policies = footer.split(">Privacy Policy</h3>", 1)
+                policies, newsletter = policies.split(">Sign Up Newsletter</h3>", 1)
+                for slug in ("delivery-terms", "returns-and-exchanges"):
+                    self.assertEqual(footer.count(reverse("legal-page", args=[slug])), 1)
+                    self.assertIn(reverse("legal-page", args=[slug]), policies)
+                for link in (
+                    reverse("checkout"),
+                    reverse("checkout") + "#checkout-summary-title",
+                ):
+                    self.assertIn(f'href="{link}"', footer)
+                self.assertNotIn("Compare", footer)
+                self.assertNotIn("Wishlist", footer)
+                for icon in (
+                    "fa-facebook-f",
+                    "fa-x-twitter",
+                    "fa-pinterest-p",
+                    "fa-instagram",
+                    "fa-tiktok",
+                ):
+                    self.assertIn(icon, footer)
+                self.assertIn('aria-label="TikTok unavailable"', footer)
+                for label in ("My Orders", "My account"):
+                    self.assertIn(f'aria-disabled="true" title="{label} is unavailable"', footer)
+                self.assertIn('aria-label="Email address" disabled', newsletter)
+                self.assertIn('aria-label="Subscribe to the newsletter" disabled', newsletter)
+                self.assertNotIn("payment-logo", footer)
+                self.assertIn("shera-store-logo", footer)
+                self.assertIn('src="/static/catalog/shera-store-logo.png"', footer)
+                self.assertNotIn("brand_01.png", footer)
+                self.assertIn("storefront-footer-green", footer)
+                footers.append(footer)
+        self.assertTrue(all(footer == footers[0] for footer in footers[1:]))
+        self.assertContains(self.client.get(reverse("checkout")), 'id="checkout-summary-title"')
+        self.assertRedirects(self.client.get(reverse("deals")), reverse("shop") + "?deals=1")
+
+    def test_all_policy_pages_render_admin_content_as_escaped_plain_text(self):
+        policy_fields = {
+            "returns_and_exchanges": ("returns-and-exchanges", "Returns & Exchanges"),
+            "payment_terms": ("payment-terms", "Payment Terms"),
+            "delivery_terms": ("delivery-terms", "Delivery Terms"),
+            "payment_and_pricing": ("payment-and-pricing", "Payment & Pricing"),
+            "terms_of_use": ("terms-of-use", "Terms of Use"),
+            "privacy_policy": ("privacy-policy", "Privacy Policy"),
+        }
+        for field, (slug, title) in policy_fields.items():
+            with self.subTest(slug=slug):
+                setattr(
+                    self.storefront,
+                    field,
+                    "<script>alert(1)</script>\nPublished policy text",
+                )
+                self.storefront.save()
+                response = self.client.get(reverse("legal-page", args=[slug]))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, title.replace("&", "&amp;"))
+                self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
+                self.assertContains(response, "Published policy text")
+                self.assertNotContains(response, "<script>alert(1)</script>")
+        self.assertEqual(self.client.get(reverse("legal-page", args=["unknown"])).status_code, 404)
+
+    def test_admin_can_update_storefront_details_and_policies(self):
+        owner = get_user_model().objects.create_superuser(
+            "storefront-owner", password="Synthetic-Storefront-1!"
+        )
+        self.client.force_login(owner)
+        settings_url = reverse("admin:catalog_storefrontsettings_change", args=[1])
+        overview = self.client.get(reverse("admin:settings"))
+        self.assertContains(overview, "Storefront details &amp; policies")
+        self.assertContains(overview, f'href="{settings_url}">Manage storefront details')
+        catalog = self.client.get(reverse("admin:app_list", args=["catalog"]))
+        self.assertNotContains(catalog, 'class="model-storefrontsettings"')
+        self.assertNotContains(catalog, f'href="{settings_url}"')
+        editor = self.client.get(settings_url)
+        self.assertContains(editor, 'href="/admin/settings/" aria-current="location"')
+        for index in range(1, 5):
+            self.assertContains(editor, f'href="#storefront-section-{index}"')
+            self.assertContains(editor, f'<details id="storefront-section-{index}"')
+        self.assertContains(editor, "Orders and delivery policies")
+        self.assertContains(editor, "Privacy and terms of use")
+        maps_url = "https://maps.app.goo.gl/ExampleStore"
+
+        response = self.client.post(
+            settings_url,
+            {
+                "store_slogan": "Groceries for every day.",
+                "store_address": "Updated store address",
+                "google_maps_url": maps_url,
+                "store_phone": "+92 300 555 0101",
+                "facebook_url": "",
+                "instagram_url": "",
+                "x_url": "",
+                "pinterest_url": "",
+                "tiktok_url": "",
+                "returns_and_exchanges": "Updated returns policy",
+                "payment_terms": "",
+                "delivery_terms": "",
+                "payment_and_pricing": "",
+                "terms_of_use": "",
+                "privacy_policy": "",
+                "_save": "Save",
+            },
+        )
+        self.assertRedirects(response, reverse("admin:settings"))
+        self.storefront.refresh_from_db()
+        self.assertEqual(self.storefront.store_slogan, "Groceries for every day.")
+        self.assertEqual(self.storefront.store_address, "Updated store address")
+        self.assertEqual(self.storefront.google_maps_url, maps_url)
+        footer = self.footer_from(self.client.get(reverse("home")))
+        self.assertIn(
+            f'href="{maps_url}" target="_blank" rel="noopener noreferrer">'
+            "Updated store address</a>",
+            footer,
+        )
+        self.assertNotIn("<strong>Location</strong>", footer)
+        invalid = self.client.post(
+            settings_url, {"google_maps_url": "https://example.com/maps", "_save": "Save"}
+        )
+        self.assertEqual(
+            invalid.context["adminform"].form.errors["google_maps_url"],
+            ["Enter an HTTPS Google Maps link."],
+        )
+        self.storefront.refresh_from_db()
+        self.assertEqual(self.storefront.google_maps_url, maps_url)
+        self.assertEqual(self.storefront.returns_and_exchanges, "Updated returns policy")

@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from access.admin import RoleForm
 from access.models import AuditEvent, Role, WorkerProfile
-from catalog.models import StockMovement
+from catalog.models import StockMovement, StorefrontSettings
 from checkout.models import DeliveryPolicy, Order
 from checkout.services import place_order, policy_totals, priced_items, quote_snapshot
 from tests.test_checkout import details, fixture
@@ -204,10 +204,10 @@ class AdminOrdersTests(TestCase):
         self.assertContains(self.client.get(reverse("admin:index")), f'href="{self.url}"')
         self.assertEqual(self.client.get(self.detail).status_code, 200)
         self.assertNotContains(self.client.get(self.detail), "Update status")
-        self.assertEqual(self.update_status("processing").status_code, 403)
+        self.assertEqual(self.update_status("confirmed").status_code, 403)
         editor = self.worker("order-editor", ["change_order"])
         self.client.force_login(editor)
-        self.assertEqual(self.update_status("processing").status_code, 302)
+        self.assertEqual(self.update_status("confirmed").status_code, 302)
 
     def test_role_editor_exposes_only_view_and_change_order_permissions(self):
         codes = set(
@@ -219,7 +219,7 @@ class AdminOrdersTests(TestCase):
         self.assertEqual(codes, {"view_order", "change_order"})
 
     def test_delivery_moves_forward_and_keeps_payment_stock_and_prices(self):
-        for status in ("processing", "shipped", "delivered", "complete"):
+        for status in ("confirmed", "processing", "ready_for_dispatch", "shipped", "delivered"):
             response = self.update_status(status)
             self.assertEqual(response.status_code, 302)
             self.order.refresh_from_db()
@@ -230,17 +230,120 @@ class AdminOrdersTests(TestCase):
         self.assertEqual(str(self.order.total), "307.50")
         self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
         self.assertEqual(
-            AuditEvent.objects.filter(action="status_change", module="checkout.order").count(), 4
+            AuditEvent.objects.filter(action="status_change", module="checkout.order").count(), 5
         )
-        self.assertEqual(self.update_status("processing").status_code, 400)
+        self.assertEqual(self.update_status("confirmed").status_code, 400)
+
+    def test_returned_is_available_only_after_dispatch_and_restocks_inventory(self):
+        self.assertEqual(self.update_status("returned").status_code, 400)
+        self.order.status = "ready_for_pickup"
+        self.order.delivery_method = "pickup"
+        self.order.save(update_fields=["status", "delivery_method"])
+        self.assertEqual(self.update_status("returned").status_code, 400)
+
+        self.order.status = "delivered"
+        self.order.delivery_method = "delivery"
+        self.order.save(update_fields=["status", "delivery_method"])
+        self.assertEqual(self.update_status("returned").status_code, 400)
+
+        self.order.status = "shipped"
+        self.order.save(update_fields=["status"])
+        detail = self.client.get(self.detail)
+        self.assertContains(detail, 'option value="returned"')
+        self.assertEqual(self.update_status("returned").status_code, 400)
+        self.assertEqual(self.product.default_variant.available_stock, 3)
+
+        response = self.update_status("returned", goods_received="on")
+        self.assertEqual(response.status_code, 302)
+        self.order.refresh_from_db()
+        self.product.default_variant.refresh_from_db()
+        self.assertEqual(self.order.status, "returned")
+        self.assertEqual(self.order.payment_status, "unpaid")
+        self.assertEqual(self.product.default_variant.available_stock, 5)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).count(), 1)
+        event = AuditEvent.objects.get(action="status_change")
+        self.assertEqual(
+            event.details,
+            {
+                "from": "shipped",
+                "to": "returned",
+                "goods_received": True,
+                "inventory_restored": True,
+            },
+        )
+        detail = self.client.get(self.detail)
+        self.assertEqual(detail.context["progress"][-1]["label"], "Returned")
+        self.assertTrue(detail.context["progress"][-1]["current"])
+        self.assertEqual(self.update_status("returned", goods_received="on").status_code, 400)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).count(), 1)
+
+    def test_returned_orders_cannot_be_marked_as_cash_collected(self):
+        self.order.status = "returned"
+        self.order.save(update_fields=["status"])
+        url = reverse("admin:order-payment", args=[self.order.public_id])
+        response = self.client.post(url, {"expected_payment_status": "unpaid", "confirmed": "on"})
+        self.assertEqual(response.status_code, 400)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_status, "unpaid")
+        self.assertFalse(AuditEvent.objects.filter(action="cash_collected").exists())
+
+    def test_cancellation_is_available_until_fulfillment_is_complete(self):
+        for status, delivery_method in (
+            ("placed", "delivery"),
+            ("delivery_review", "delivery"),
+            ("confirmed", "delivery"),
+            ("processing", "delivery"),
+            ("ready_for_dispatch", "delivery"),
+            ("shipped", "delivery"),
+            ("ready_for_pickup", "pickup"),
+            ("failed", "delivery"),
+        ):
+            self.order.status = status
+            self.order.delivery_method = delivery_method
+            self.order.save(update_fields=["status", "delivery_method"])
+            response = self.client.get(self.detail)
+            self.assertContains(response, "data-cancellation-confirmation")
+            self.assertIn(
+                "confirm_cancellation",
+                response.context["status_form"].fields,
+                status,
+            )
+            self.assertIn(
+                ("cancelled", "Cancelled"),
+                response.context["status_form"].fields["status"].choices,
+                status,
+            )
+
+        for status, delivery_method in (
+            ("delivered", "delivery"),
+            ("collected", "pickup"),
+            ("complete", "delivery"),
+            ("rejected", "delivery"),
+        ):
+            self.order.status = status
+            self.order.delivery_method = delivery_method
+            self.order.save(update_fields=["status", "delivery_method"])
+            response = self.client.get(self.detail)
+            self.assertNotIn(
+                ("cancelled", "Cancelled"),
+                response.context["status_form"].fields["status"].choices,
+                status,
+            )
+
+        self.order.status = "shipped"
+        self.order.payment_status = "paid"
+        self.order.save(update_fields=["status", "payment_status"])
+        paid_dispatch = self.client.get(self.detail).context["status_form"].fields["status"].choices
+        self.assertNotIn(("cancelled", "Cancelled"), paid_dispatch)
+        self.assertIn(("returned", "Returned"), paid_dispatch)
 
     def test_pickup_uses_pickup_stages_and_rejects_shipping(self):
         self.order.delivery_method = "pickup"
         self.order.save(update_fields=["delivery_method"])
-        self.assertEqual(self.update_status("processing").status_code, 302)
+        self.assertEqual(self.update_status("confirmed").status_code, 302)
         self.order.refresh_from_db()
         self.assertEqual(self.update_status("shipped").status_code, 400)
-        for status in ("ready_for_pickup", "collected", "complete"):
+        for status in ("processing", "ready_for_pickup", "collected"):
             self.assertEqual(self.update_status(status).status_code, 302)
             self.order.refresh_from_db()
             self.assertEqual(self.order.status, status)
@@ -248,22 +351,81 @@ class AdminOrdersTests(TestCase):
     def test_distance_review_requires_explicit_verification(self):
         self.order.status = "delivery_review"
         self.order.save(update_fields=["status"])
-        self.assertEqual(self.update_status("processing").status_code, 400)
-        self.assertEqual(self.update_status("processing", distance_verified="on").status_code, 302)
+        self.assertEqual(self.update_status("confirmed").status_code, 400)
+        self.assertEqual(self.update_status("confirmed", distance_verified="on").status_code, 302)
         event = AuditEvent.objects.get(action="status_change")
         self.assertEqual(
             event.details,
-            {"from": "delivery_review", "to": "processing", "distance_verified": True},
+            {"from": "delivery_review", "to": "confirmed", "distance_verified": True},
         )
 
-    def test_skips_cancellation_returns_and_stale_changes_are_rejected(self):
-        for status in ("shipped", "delivered", "complete", "cancelled", "returned", "unknown"):
+    def test_rejects_late_cancellation_returns_and_stale_changes(self):
+        for status in ("shipped", "delivered", "complete", "returned", "unknown"):
             self.assertEqual(self.update_status(status).status_code, 400)
-        self.assertEqual(self.update_status("processing").status_code, 302)
+        self.assertEqual(self.update_status("confirmed").status_code, 302)
         self.assertEqual(self.update_status("shipped", expected="placed").status_code, 409)
         self.order.refresh_from_db()
-        self.assertEqual(self.order.status, "processing")
+        self.assertEqual(self.order.status, "confirmed")
         self.assertEqual(AuditEvent.objects.filter(action="status_change").count(), 1)
+
+    def test_dispatched_cancellation_requires_goods_and_reason(self):
+        self.order.status = "shipped"
+        self.order.save(update_fields=["status"])
+        self.assertEqual(
+            self.update_status("cancelled", cancellation_reason="Declined").status_code, 400
+        )
+        self.assertEqual(
+            self.update_status(
+                "cancelled", goods_received="on", confirm_cancellation="on"
+            ).status_code,
+            400,
+        )
+        self.assertEqual(self.product.default_variant.available_stock, 3)
+        response = self.update_status(
+            "cancelled",
+            goods_received="on",
+            confirm_cancellation="on",
+            cancellation_reason="Customer declined delivery",
+        )
+        self.assertEqual(response.status_code, 302)
+        event = AuditEvent.objects.get(action="status_change")
+        self.assertEqual(event.details["goods_received"], True)
+        self.assertEqual(event.details["reason"], "Customer declined delivery")
+        self.assertContains(self.client.get(self.detail), "Customer declined delivery")
+        self.product.default_variant.refresh_from_db()
+        self.assertEqual(self.product.default_variant.available_stock, 5)
+
+    def test_cancellation_restores_inventory_once(self):
+        self.assertEqual(self.product.default_variant.available_stock, 3)
+        self.assertEqual(self.update_status("cancelled").status_code, 400)
+        self.assertEqual(
+            self.update_status("cancelled", confirm_cancellation="on").status_code, 400
+        )
+        response = self.update_status(
+            "cancelled",
+            confirm_cancellation="on",
+            cancellation_reason="Customer changed their mind",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.order.refresh_from_db()
+        self.product.default_variant.refresh_from_db()
+        self.assertEqual(self.order.status, "cancelled")
+        self.assertEqual(self.product.default_variant.available_stock, 5)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).count(), 1)
+        event = AuditEvent.objects.get(action="status_change")
+        self.assertEqual(event.details["reason"], "Customer changed their mind")
+        self.assertTrue(event.details["cancellation_confirmed"])
+        self.assertTrue(event.details["inventory_restored"])
+        self.assertContains(self.client.get(self.detail), "Customer changed their mind")
+        self.assertEqual(
+            self.update_status(
+                "cancelled",
+                confirm_cancellation="on",
+                cancellation_reason="Customer changed their mind",
+            ).status_code,
+            400,
+        )
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).count(), 1)
 
     def test_csrf_method_guards_and_unknown_orders(self):
         csrf_client = Client(enforce_csrf_checks=True)
@@ -280,7 +442,7 @@ class AdminOrdersTests(TestCase):
             "checkout.admin_views.record", side_effect=RuntimeError("Synthetic audit failure")
         ):
             with self.assertRaises(RuntimeError):
-                self.update_status("processing")
+                self.update_status("confirmed")
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, "placed")
         self.order.contact["first_name"] = '<script>alert("customer")</script>'
@@ -309,6 +471,22 @@ class AdminOrdersTests(TestCase):
         self.assertContains(detail, "Customer &amp; contact")
         self.assertContains(detail, "Order information")
         self.assertNotContains(detail, 'id="orders-drawer"')
+
+    def test_order_filter_panel_is_collapsible_across_workspace_pages(self):
+        for section in ("all", "fulfillment", "delivery", "reports"):
+            url = self.url if section == "all" else reverse("admin:order-workspace", args=[section])
+            response = self.client.get(url)
+            self.assertContains(
+                response,
+                '<details class="orders-filter-disclosure" data-order-filter-disclosure>',
+            )
+            self.assertContains(response, '<summary class="orders-filter-heading">')
+            self.assertContains(response, "Show filters")
+            self.assertContains(response, 'class="orders-filter-icon"')
+            self.assertNotContains(
+                response,
+                '<details class="orders-filter-disclosure" data-order-filter-disclosure open>',
+            )
 
     def test_specific_date_and_paid_payment_queue(self):
         from zoneinfo import ZoneInfo
@@ -453,6 +631,17 @@ class AdminOrdersTests(TestCase):
         self.assertEqual(
             self.client.get(url).context["label_form"].initial["return_address"],
             "Synthetic warehouse, Lahore",
+        )
+
+    def test_new_delivery_labels_use_the_current_store_address_when_override_is_blank(self):
+        DeliveryPolicy.objects.filter(pk=1).update(return_address="")
+        storefront = StorefrontSettings.objects.get(pk=1)
+        storefront.store_address = "Current store address"
+        storefront.save()
+
+        response = self.client.get(reverse("admin:order-label", args=[self.order.public_id]))
+        self.assertEqual(
+            response.context["label_form"].initial["return_address"], "Current store address"
         )
 
     def test_label_validation_permissions_and_audit_failure_preserve_saved_details(self):
@@ -786,7 +975,7 @@ class AdminOrderConcurrencyTests(TransactionTestCase):
                 client = Client()
                 client.force_login(owner)
                 return client.post(
-                    url, {"expected_status": "placed", "status": "processing"}
+                    url, {"expected_status": "placed", "status": "confirmed"}
                 ).status_code
             finally:
                 close_old_connections()

@@ -2,7 +2,6 @@
 <aside id="nav-sidebar" class="retail-sidebar" aria-label="{% translate 'Administration sidebar' %}">
   <button class="retail-menu-close" type="button">{% translate "Close menu" %}</button>
   <a class="retail-brand" href="{% url 'admin:index' %}" aria-label="{% translate 'Retail administration' %}"><span class="retail-brand-wordmark" aria-hidden="true">retail<span class="retail-brand-dot">.</span></span><span class="retail-brand-subtitle" aria-hidden="true">RETAIL WORKSPACE</span></a>
-  <div class="retail-sidebar-role"><small>{% translate "YOUR ROLE" %}</small><strong>{% if user.is_superuser %}{% translate "Super Admin" %}{% else %}{{ worker_role.role|default:_("Worker") }}{% endif %}</strong></div>
   <nav class="retail-navigation" aria-label="{% translate 'Store navigation' %}">
     <a href="{% url 'admin:index' %}"{% if request.resolver_match.url_name == 'index' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>{% translate "Dashboard" %}</a>
     {% if can_view_categories or can_view_parents or can_view_products or can_view_brands %}
@@ -47,28 +46,15 @@
       </div>
     </details>
     {% endif %}
-    <details class="retail-nav-group" data-nav-group="settings"{% if is_settings_workspace %} open data-nav-current{% endif %}>
-      <summary>{% translate "Settings" %}</summary>
-      <div class="retail-nav-items">
-    <a href="{% url 'admin:settings' %}"{% if request.resolver_match.url_name == 'settings' or request.resolver_match.url_name == 'password_change' or request.resolver_match.url_name == 'password_change_done' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor"/><circle cx="15" cy="17" r="3" fill="currentColor"/></svg>{% translate "Settings overview" %}</a>
-    {% if can_view_order_settings %}<a href="{% url 'admin:order-settings' %}"{% if request.resolver_match.url_name == 'order-settings' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 3h14v18H5zM8 7h8m-8 5h8m-8 5h5"/></svg>{% translate "Order settings" %}</a>{% endif %}
-    {% if can_view_banners %}
-    <a href="{% url 'admin:catalog_banner_changelist' %}"{% if is_banner_workspace %} aria-current="page"{% endif %}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4"/></svg>
-      {% translate "Banners" %}
-    </a>
-    {% endif %}
-    {% if can_view_homepage_news %}
-    <a href="{% url 'admin:catalog_homepagenews_changelist' %}"{% if is_news_workspace %} aria-current="page"{% endif %}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
-      {% translate "Announcements" %}
-    </a>
-    {% endif %}
-      </div>
-    </details>
   </nav>
-  <details class="retail-sidebar-account">
-    <summary class="retail-sidebar-profile"><span class="retail-avatar" aria-hidden="true">{{ user.get_username|first|upper }}</span><span><strong>{% firstof user.get_short_name user.get_username %}</strong><small>{% if user.is_superuser %}Super Admin{% else %}{{ worker_role.role|default:"Worker" }}{% endif %}</small></span><span class="retail-account-chevron" aria-hidden="true">⌃</span></summary>
-    <form id="logout-form" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">{% translate "Sign out" %}</button></form>
-  </details>
+  <div class="retail-navigation-bottom">
+    <a class="retail-sidebar-settings" href="{% url 'admin:settings' %}"{% if is_settings_workspace %} aria-current="{% if request.resolver_match.url_name == 'settings' %}page{% else %}location{% endif %}"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor"/><circle cx="15" cy="17" r="3" fill="currentColor"/></svg>
+      {% translate "Settings Overview" %}
+    </a>
+    <details class="retail-sidebar-account">
+      <summary class="retail-sidebar-profile"><span class="retail-avatar" aria-hidden="true">{{ user.get_username|first|upper }}</span><span><strong>{% firstof user.get_short_name user.get_username %}</strong><small>{% if user.is_superuser %}{% translate "Super Admin" %}{% else %}{{ worker_role.role|default:_("Worker") }}{% endif %}</small></span><span class="retail-account-chevron" aria-hidden="true">⌃</span></summary>
+      <form id="logout-form" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">{% translate "Sign out" %}</button></form>
+    </details>
+  </div>
 </aside>

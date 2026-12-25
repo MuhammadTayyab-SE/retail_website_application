@@ -15,6 +15,12 @@
     <div><h2>Order settings</h2><p>Configure checkout, delivery, pickup, and payment rules.</p><a href="{% url 'admin:order-settings' %}">Open order settings</a></div>
   </section>
   {% endif %}
+  {% if can_view_storefront_settings %}
+  <section class="retail-card settings-card">
+    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8m-8 4h8m-8 4h5"/></svg></span>
+    <div><h2>Storefront details &amp; policies</h2><p>View customer-facing contact information, social links, and policy pages.</p><a href="{% url 'admin:catalog_storefrontsettings_change' 1 %}">{% if can_change_storefront_settings %}Manage{% else %}View{% endif %} storefront details</a></div>
+  </section>
+  {% endif %}
   {% if can_view_banners %}
   <section class="retail-card settings-card">
     <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4"/></svg></span>
@@ -25,6 +31,19 @@
   <section class="retail-card settings-card">
     <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
     <div><h2>Announcements</h2><p>Write, publish, and order the messages customers see on your homepage.</p><a href="{% url 'admin:catalog_homepagenews_changelist' %}">Manage announcements</a></div>
+  </section>
+  {% endif %}
+  {% if can_view_deals or can_view_deal_settings %}
+  <section class="retail-card settings-card">
+    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12v8H4v-8m16-4H4v4h16V8zM12 20V8m0 0H8.5A2.5 2.5 0 1 1 12 4.5V8zm0 0h3.5A2.5 2.5 0 1 0 12 4.5V8z"/></svg></span>
+    <div>
+      <h2>Deal of the Week</h2>
+      <p>Choose a promotional banner and featured deal for the homepage, or edit your bundle offers.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 20px">
+        {% if can_view_deal_settings %}<a href="{% url 'admin:deal-settings' %}">Homepage display &amp; banner</a>{% endif %}
+        {% if can_view_deals %}<a href="{% url 'admin:catalog_deal_changelist' %}">Manage bundle deals</a>{% endif %}
+      </div>
+    </div>
   </section>
   {% endif %}
 </div>

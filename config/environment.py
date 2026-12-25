@@ -67,5 +67,11 @@ def configuration(env: Mapping[str, str]) -> dict:
         "SECRET_KEY": secret,
         "DEBUG": debug == "true",
         "ALLOWED_HOSTS": hosts,
+        # Quick Tunnel terminates HTTPS before forwarding to the local HTTP server.
+        "CSRF_TRUSTED_ORIGINS": [
+            f"https://{host}"
+            for host in hosts
+            if debug == "true" and host.endswith(".trycloudflare.com")
+        ],
         "DATABASES": {"default": database},
     }

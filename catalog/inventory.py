@@ -95,6 +95,7 @@ def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor
         or (kind == StockMovement.Kind.ADJUSTMENT and amount == 0)
         or (kind == StockMovement.Kind.SET and (unit != WeightUnit.G or amount < 0))
         or (kind == StockMovement.Kind.ORDER and amount >= 0)
+        or (kind == StockMovement.Kind.RESTOCK and amount <= 0)
     ):
         raise ValidationError("Enter a valid quantity for this stock movement.")
     identity = {

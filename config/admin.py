@@ -78,9 +78,21 @@ class RetailAdminSite(AdminSite):
         )
         context["is_banner_workspace"] = route.startswith("catalog_banner_")
         context["is_news_workspace"] = route.startswith("catalog_homepagenews_")
+        context["is_deal_workspace"] = route.startswith("catalog_deal") or route == "deal-settings"
+        context["can_view_storefront_settings"] = request.user.has_perm(
+            "catalog.view_storefrontsettings"
+        ) or request.user.has_perm("catalog.change_storefrontsettings")
+        context["can_change_storefront_settings"] = request.user.has_perm(
+            "catalog.change_storefrontsettings"
+        )
+        context["is_storefront_settings_workspace"] = route.startswith(
+            "catalog_storefrontsettings_"
+        )
         context["is_settings_workspace"] = (
             context["is_banner_workspace"]
             or context["is_news_workspace"]
+            or context["is_deal_workspace"]
+            or context["is_storefront_settings_workspace"]
             or route in {"settings", "order-settings", "password_change", "password_change_done"}
         )
         context["is_catalog_navigation"] = (
@@ -106,6 +118,12 @@ class RetailAdminSite(AdminSite):
             "catalog_homepagenews_add": "Settings / Announcements / Add announcement",
             "catalog_homepagenews_change": "Settings / Announcements / Details",
             "catalog_homepagenews_delete": "Settings / Announcements / Remove announcement",
+            "catalog_storefrontsettings_changelist": "Settings / Storefront details & policies",
+            "catalog_storefrontsettings_change": "Settings / Storefront details & policies",
+            "catalog_deal_changelist": "Deals",
+            "catalog_deal_add": "Deals / Add deal",
+            "catalog_deal_change": "Deals / Details",
+            "deal-settings": "Settings / Deal of the Week",
             "catalog_parent_categories": "Parent Categories",
             "settings": "Settings",
             "orders": "All orders",
@@ -177,6 +195,12 @@ class RetailAdminSite(AdminSite):
         context["can_view_homepage_news"] = request.user.has_perm(
             "catalog.view_homepagenews"
         ) or request.user.has_perm("catalog.change_homepagenews")
+        context["can_view_deals"] = request.user.has_perm(
+            "catalog.view_deal"
+        ) or request.user.has_perm("catalog.change_deal")
+        context["can_view_deal_settings"] = request.user.has_perm(
+            "catalog.view_dealsettings"
+        ) or request.user.has_perm("catalog.change_dealsettings")
         context["can_view_orders"] = request.user.has_perm(
             "checkout.view_order"
         ) or request.user.has_perm("checkout.change_order")
@@ -216,8 +240,8 @@ class RetailAdminSite(AdminSite):
 
     def get_urls(self):
         from catalog import stock_admin
+        from catalog.deal_admin import deal_settings
         from checkout import admin_views
-
         return [
             path("dashboard/data/", self.admin_view(dashboard_data), name="dashboard-data"),
             path(
@@ -288,6 +312,11 @@ class RetailAdminSite(AdminSite):
                 "settings/orders/",
                 self.admin_view(admin_views.order_settings),
                 name="order-settings",
+            ),
+            path(
+                "settings/deals/",
+                deal_settings,
+                name="deal-settings",
             ),
             path("settings/", self.admin_view(self.settings_view), name="settings"),
         ] + super().get_urls()

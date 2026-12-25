@@ -29,6 +29,12 @@ class EnvironmentTests(TestCase):
         self.assertFalse(result["DEBUG"])
         self.assertEqual(result["DATABASES"]["default"]["ENGINE"], "django.db.backends.postgresql")
 
+    def test_only_explicit_development_tunnel_origins_are_trusted(self):
+        env = self.env | {"DJANGO_ALLOWED_HOSTS": "localhost,example.trycloudflare.com"}
+        self.assertEqual(configuration(env)["CSRF_TRUSTED_ORIGINS"], [])
+        dev = configuration(env | {"DJANGO_DEBUG": "true"})
+        self.assertEqual(dev["CSRF_TRUSTED_ORIGINS"], ["https://example.trycloudflare.com"])
+
     def test_secret_and_password_preserve_significant_whitespace(self):
         secret = "  " + self.env["DJANGO_SECRET_KEY"] + " \t"
         password = "  synthetic-password \t"

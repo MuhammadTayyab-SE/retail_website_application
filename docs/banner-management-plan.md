@@ -41,11 +41,9 @@ an additional image promotion slot.
 ### Adjacent storefront content
 
 - The homepage marquee is captured text about USD subscriptions and has inert
-  links. It is not an image slot today. The footer shared by home, product and
-  checkout, and the separate Shop footer, display an app-download discount
-  placeholder. The images are app-store badges. Footer brand logos are
-  decorative. The implementation clears the demo promotion in both existing
-  locations and preserves their containers.
+  links. It is not an image slot today. Customer pages use one shared footer;
+  its old app-download placeholder, brand strip, payment logos and Quick Links
+  have been removed.
 - Weekly Discount in the header is a text navigation link to Deal of the Week.
   The weekly countdown and captured product cards are separate from its two
   image placements. Preserve the anchor. The broken demo card checkout flow and

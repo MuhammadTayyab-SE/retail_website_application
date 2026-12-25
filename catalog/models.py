@@ -2,7 +2,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import (
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+    URLValidator,
+)
 from django.db import connection, models, router, transaction
 from django.db.models.functions import Coalesce, Lower, Round, Trim
 from django.db.models.lookups import Exact
@@ -12,9 +17,10 @@ from django.utils import timezone
 
 from access.models import AttributedModel
 from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
+from catalog.pricing import rounded_money, weight_line_amount
 from catalog.shop_targeting import MAX_TARGET_IDS, TARGET_ID_FIELDS
 from catalog.skus import generated_sku, sku_write, validate_sku
-from catalog.weights import MAX_WEIGHT_GRAMS, WeightUnit, validate_purchase_weight
+from catalog.weights import MAX_WEIGHT_GRAMS, WeightUnit, validate_purchase_weight, weight_in_grams
 
 
 def category_photo_path(instance, filename):
@@ -189,6 +195,412 @@ class HomepageNews(models.Model):
 
     def __str__(self):
         return self.text
+
+
+def deal_image_path(instance, filename):
+    extension = filename.rsplit(".", 1)[-1].lower()
+    return f"deals/{uuid4().hex}.{extension}"
+
+
+class DealSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    enabled = models.BooleanField(default=True)
+    section_heading = models.CharField(max_length=100, default="Deal Of The Week")
+    navigation_label = models.CharField(max_length=100, default="Weekly Discount!")
+    see_more_label = models.CharField(max_length=100, default="See More")
+    vertical_banner = models.ImageField(upload_to=deal_image_path, blank=True)
+    banner_destination = models.CharField(max_length=500, blank=True)
+    featured_deal = models.ForeignKey(
+        "Deal", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    maximum_displayed_deals = models.PositiveSmallIntegerField(default=8)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="deal_settings_singleton"),
+            models.CheckConstraint(
+                condition=models.Q(maximum_displayed_deals__gte=1),
+                name="deal_settings_maximum_positive",
+            ),
+        ]
+
+    @classmethod
+    def get_settings(cls):
+        settings, _ = cls.objects.get_or_create(pk=1)
+        return settings
+
+    @classmethod
+    def is_enabled(cls):
+        return (
+            cls.objects.filter(pk=1, enabled=True).exists() or not cls.objects.filter(pk=1).exists()
+        )
+
+
+class StorefrontSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    store_slogan = models.CharField(
+        max_length=160, blank=True, default="Made for your everyday essentials."
+    )
+    store_address = models.TextField(blank=True, default="")
+    google_maps_url = models.URLField(
+        verbose_name="Google Maps URL",
+        max_length=2048,
+        blank=True,
+        default="",
+        validators=[
+            URLValidator(schemes=["https"]),
+            RegexValidator(
+                r"\Ahttps://(?:(?:www\.)?google\.com/maps(?=[/?#]|$)|"
+                r"(?:maps\.google\.com|maps\.app\.goo\.gl)(?=[/?#]|$)|"
+                r"goo\.gl/maps(?=[/?#]|$))",
+                "Enter an HTTPS Google Maps link.",
+                code="invalid_google_maps_url",
+            ),
+        ],
+        help_text="Paste the share link for your store. The footer address will open this link.",
+    )
+    store_phone = models.CharField(max_length=40, blank=True, default="")
+    facebook_url = models.URLField(
+        blank=True, default="", validators=[URLValidator(schemes=["http", "https"])]
+    )
+    instagram_url = models.URLField(
+        blank=True, default="", validators=[URLValidator(schemes=["http", "https"])]
+    )
+    x_url = models.URLField(
+        blank=True, default="", validators=[URLValidator(schemes=["http", "https"])]
+    )
+    pinterest_url = models.URLField(
+        blank=True, default="", validators=[URLValidator(schemes=["http", "https"])]
+    )
+    tiktok_url = models.URLField(
+        blank=True, default="", validators=[URLValidator(schemes=["http", "https"])]
+    )
+    returns_and_exchanges = models.TextField(blank=True, default="")
+    payment_terms = models.TextField(blank=True, default="")
+    delivery_terms = models.TextField(blank=True, default="")
+    payment_and_pricing = models.TextField(blank=True, default="")
+    terms_of_use = models.TextField(blank=True, default="")
+    privacy_policy = models.TextField(blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "storefront settings"
+        verbose_name_plural = "storefront settings"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="storefront_settings_singleton")
+        ]
+
+    def __str__(self):
+        return "Storefront details and policies"
+
+    @classmethod
+    def get_settings(cls):
+        return cls.objects.filter(pk=1).first() or cls(pk=1)
+
+    @property
+    def phone_uri(self):
+        digits = "".join(character for character in self.store_phone if character.isdigit())
+        return f"+{digits}" if self.store_phone.strip().startswith("+") else digits
+
+
+class Deal(AttributedModel):
+    class DiscountType(models.TextChoices):
+        FIXED = "fixed", "Fixed bundle price"
+        PERCENT = "percent", "Percentage discount"
+        AMOUNT = "amount", "Fixed discount amount"
+
+    name = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=220, unique=True)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    show_on_homepage = models.BooleanField(default=True)
+    display_order = models.PositiveIntegerField(default=0)
+    discount_type = models.CharField(
+        max_length=7, choices=DiscountType.choices, default=DiscountType.FIXED
+    )
+    fixed_price = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    percentage_discount = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
+    fixed_discount_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    allow_additional_discounts = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["display_order", "name", "pk"]
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(name=""), name="deal_name_not_empty"),
+            models.CheckConstraint(condition=~models.Q(slug=""), name="deal_slug_not_empty"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def original_total(self):
+        total = Decimal("0.00")
+        for item in self.items.all():
+            if item.variant_id:
+                total += item.original_line_total
+        return rounded_money(total)
+
+    @property
+    def selling_price(self):
+        original = self.original_total
+        return original if self.price_error(original) else self.price_for(original)
+
+    def price_for(self, original):
+        if self.discount_type == self.DiscountType.PERCENT and self.percentage_discount is not None:
+            price = original * (Decimal("100") - self.percentage_discount) / Decimal("100")
+        elif (
+            self.discount_type == self.DiscountType.AMOUNT
+            and self.fixed_discount_amount is not None
+        ):
+            price = original - self.fixed_discount_amount
+        elif self.discount_type == self.DiscountType.FIXED and self.fixed_price is not None:
+            price = self.fixed_price
+        else:
+            price = original
+        return rounded_money(max(Decimal("0"), price))
+
+    @property
+    def available_bundle_quantity(self):
+        items = list(self.items.all())
+        if len(items) < 2 or self.price_error(self.original_total):
+            return 0
+        available = []
+        for item in items:
+            try:
+                item.clean()
+            except ValidationError:
+                return 0
+            if not item.variant.is_active or not item.variant.product.is_active:
+                return 0
+            stock = item.variant.available_stock
+            required = item.required_stock_quantity
+            if required <= 0:
+                return 0
+            available.append(int(stock // required))
+        return max(0, min(available))
+
+    @property
+    def inventory_components(self):
+        components = []
+        for item in self.items.select_related(
+            "variant__product", "variant__inventory_balance"
+        ).all():
+            variant = item.variant
+            if variant.product.inventory_type == Product.InventoryType.WEIGHT:
+                available = variant.available_stock / Decimal("1000")
+                required = item.canonical_quantity
+                unit = WeightUnit.KG
+            else:
+                available = variant.available_stock
+                required = item.canonical_quantity
+                unit = (
+                    WeightUnit.KG
+                    if variant.inventory_unit == ProductVariant.Unit.KG
+                    else ProductVariant.Unit.EACH
+                )
+            supports = (
+                int(variant.available_stock // item.required_stock_quantity)
+                if item.required_stock_quantity > 0
+                else 0
+            )
+            components.append(
+                {
+                    "name": variant.product.name,
+                    "sku": variant.sku,
+                    "available": available,
+                    "required": required,
+                    "unit": unit,
+                    "bundles": supports,
+                }
+            )
+        return components
+
+    def clean(self):
+        super().clean()
+        self.name = self.name.strip()
+        self.slug = self.slug.strip().lower()
+        if not self.name:
+            raise ValidationError({"name": "Enter a deal name."})
+        if not self.slug:
+            raise ValidationError({"slug": "Enter a unique slug."})
+        if self.discount_type == self.DiscountType.FIXED and self.fixed_price is None:
+            raise ValidationError({"fixed_price": "Enter a fixed bundle price."})
+        if self.discount_type == self.DiscountType.PERCENT and self.percentage_discount is None:
+            raise ValidationError({"percentage_discount": "Enter a percentage discount."})
+        if self.discount_type == self.DiscountType.AMOUNT and self.fixed_discount_amount is None:
+            raise ValidationError({"fixed_discount_amount": "Enter a fixed discount amount."})
+
+    @classmethod
+    def storefront(cls):
+        return cls.objects.filter(is_active=True).prefetch_related(
+            "items__variant__product",
+            "items__variant__inventory_balance",
+            "items__variant__weight_purchase_rule",
+            "photos",
+        )
+
+    def price_error(self, original):
+        limits = {
+            "fixed": (self.fixed_price, original),
+            "amount": (self.fixed_discount_amount, original),
+            "percent": (self.percentage_discount, 100),
+        }
+        value, maximum = limits.get(self.discount_type, (None, 0))
+        if original > Decimal("9999999999.99"):
+            return "The original bundle price exceeds the order item limit."
+        if value is None or not 0 <= value <= maximum:
+            return f"Enter a price or discount between 0 and {maximum}."
+
+    @property
+    def primary_photo(self):
+        photos = list(self.photos.all())
+        return next((p for p in photos if p.is_primary), photos[0] if photos else None)
+
+    @property
+    def contents(self):
+        return " | ".join(
+            f"{item.quantity:f} {item.unit} {item.variant.product.name} "
+            f"({item.variant.label}, {item.variant.sku})"
+            for item in self.items.all()
+        )
+
+    @property
+    def discount_percentage(self):
+        original = self.original_total
+        savings = original - self.price_for(original) if not self.price_error(original) else 0
+        if original and savings:
+            return format(rounded_money(savings * 100 / original), "f").rstrip("0").rstrip(".")
+
+    @property
+    def savings(self):
+        return self.original_total - self.selling_price
+
+
+class DealItem(models.Model):
+    class Unit(models.TextChoices):
+        KG = "kg", "kg"
+        G = "g", "g"
+        EACH = "each", "Each"
+
+    deal = models.ForeignKey(Deal, on_delete=models.CASCADE, related_name="items")
+    variant = models.ForeignKey(
+        "ProductVariant", on_delete=models.PROTECT, related_name="deal_items"
+    )
+    quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("1"),
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    unit = models.CharField(max_length=4, choices=Unit.choices, default=Unit.EACH)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["deal", "variant"], name="deal_variant_unique"),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=Decimal("0.01")),
+                name="deal_item_quantity_positive",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.quantity is None or self.quantity <= 0:
+            raise ValidationError({"quantity": "Enter a positive quantity."})
+        if self.variant_id:
+            if self.variant.inventory_unit == ProductVariant.Unit.EACH:
+                if self.unit != self.Unit.EACH:
+                    raise ValidationError({"unit": "Each SKUs must use the Each unit."})
+                if self.quantity != self.quantity.to_integral_value():
+                    raise ValidationError({"quantity": "Each SKUs require whole quantities."})
+            else:
+                if self.unit not in (self.Unit.KG, self.Unit.G):
+                    raise ValidationError({"unit": "Weight SKUs must use kilograms or grams."})
+                grams = weight_in_grams(self.quantity, self.unit)
+                rule = getattr(self.variant, "weight_purchase_rule", None)
+                if (
+                    self.variant.product.inventory_type == Product.InventoryType.WEIGHT
+                    and rule is None
+                ):
+                    raise ValidationError("Configure the SKU weight rule first.")
+                if rule is None and grams % 10:
+                    raise ValidationError("This SKU uses 0.01 kg increments.")
+                if rule is not None:
+                    validate_purchase_weight(
+                        grams,
+                        minimum=rule.minimum_grams,
+                        increment=rule.increment_grams,
+                    )
+
+    @property
+    def canonical_quantity(self):
+        if self.unit == self.Unit.G:
+            return (self.quantity / Decimal("1000")).quantize(Decimal("0.001"))
+        return self.quantity
+
+    @property
+    def required_stock_quantity(self):
+        if self.variant.product.inventory_type == Product.InventoryType.WEIGHT:
+            return Decimal(self.canonical_grams)
+        return self.canonical_quantity
+
+    @property
+    def canonical_grams(self):
+        if self.unit == self.Unit.G:
+            return weight_in_grams(self.quantity, WeightUnit.G)
+        if self.unit == self.Unit.KG:
+            return weight_in_grams(self.quantity, WeightUnit.KG)
+        return None
+
+    @property
+    def original_line_total(self):
+        if self.variant.inventory_unit == ProductVariant.Unit.KG:
+            rule = getattr(self.variant, "weight_purchase_rule", None)
+            pricing_unit = rule.pricing_unit if rule is not None else WeightUnit.KG
+            return rounded_money(
+                weight_line_amount(
+                    self.variant.regular_price,
+                    self.canonical_grams,
+                    pricing_unit,
+                )
+            )
+        return rounded_money(self.variant.regular_price * self.quantity)
+
+
+class DealPhoto(models.Model):
+    deal = models.ForeignKey(Deal, on_delete=models.CASCADE, related_name="photos")
+    image = models.ImageField(upload_to=deal_image_path)
+    alt_text = models.CharField(max_length=220, blank=True)
+    position = models.PositiveIntegerField(default=0)
+    is_primary = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["position", "pk"]
+
+    @property
+    def primary_variant(self):
+        return self
 
 
 class Banner(AttributedModel):
@@ -1086,6 +1498,7 @@ class StockMovement(models.Model):
         ADJUSTMENT = "adjustment", "Adjustment"
         SET = "set", "Set stock"
         ORDER = "order", "Order deduction"
+        RESTOCK = "restock", "Order restock"
 
     variant_key = models.PositiveBigIntegerField()
     product_key = models.PositiveBigIntegerField()
@@ -1123,6 +1536,7 @@ class StockMovement(models.Model):
                     | (models.Q(kind="adjustment", actor_id__isnull=False) & ~models.Q(amount=0))
                     | models.Q(kind="set", actor_id__isnull=False, inventory_unit=WeightUnit.G)
                     | models.Q(kind="order", amount__lt=0)
+                    | models.Q(kind="restock", amount__gt=0)
                 ),
                 name="stock_movement_kind_sign",
             ),

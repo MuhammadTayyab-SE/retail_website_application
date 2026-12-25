@@ -1,0 +1,73 @@
+{% load static l10n storefront %}
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ deal.name }}</title>
+  {% include 'catalog/home02/snapshot/styles.html' %}
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=104">
+  <link rel="stylesheet" href="{% static 'catalog/deals.css' %}?v=2">
+  {% include 'catalog/home02/snapshot/vendor.html' %}
+  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=66"></script>
+</head>
+{% include 'catalog/home02/snapshot/header.html' %}
+<main class="deal-detail-page" id="content">
+  <article class="deal-detail-card">
+    <div class="deal-detail-gallery">
+      {% if deal.primary_photo %}
+        <img class="deal-main-photo" src="{% url 'deal-photo' deal.primary_photo.pk %}" alt="{{ deal.primary_photo.alt_text|default:deal.name }}">
+      {% endif %}
+      <div class="deal-thumbnails">
+      {% for photo in deal.photos.all|dictsortreversed:"is_primary" %}
+        {% if deal.photos.count > 1 %}
+        <button type="button" data-live-catalogue aria-label="Show photo {{ forloop.counter }}" aria-pressed="{{ forloop.first|yesno:'true,false' }}">
+          <img src="{% url 'deal-photo' photo.pk %}" alt="{{ photo.alt_text|default:deal.name }}">
+        </button>
+        {% endif %}
+      {% empty %}
+        <p>No photo available</p>
+      {% endfor %}
+      </div>
+    </div>
+    <div class="deal-detail-copy">
+      <p class="deal-detail-eyebrow">Bundle deal</p>
+      <h1>{{ deal.name }}</h1>
+      {% if deal.description %}<p>{{ deal.description }}</p>{% endif %}
+      <div class="homepage-deal-prices"><del>PKR {{ deal.original_total|floatformat:2 }}</del><strong>PKR {{ deal.selling_price|floatformat:2 }}</strong></div>
+      <h2>Included items</h2>
+      <ul>
+      {% for item in deal.items.all %}
+        <li>{{ item.quantity|floatformat:-2 }} {{ item.unit }} × {{ item.variant.product.name }} ({{ item.variant.label }} &middot; {{ item.variant.sku }})</li>
+      {% endfor %}
+      </ul>
+      <p>Save PKR {{ deal.savings|floatformat:2 }} per bundle</p>
+      {% if deal.available_bundle_quantity %}
+      <p>{{ deal.available_bundle_quantity }} bundles in stock</p>
+      <label>Bundles <input data-bundle-count required type="number" min="1" step="1" max="{{ deal.available_bundle_quantity }}" value="1"></label>
+      <p>Total <output data-bundle-total>PKR {{ deal.selling_price|floatformat:2 }}</output></p>
+      {% endif %}
+      <button type="button" {% if not deal.available_bundle_quantity %}disabled{% endif %}
+        class="homepage-deal-add rtsb-add-to-cart-btn"
+        data-components="{{ deal.contents }}" data-cart-id="deal-{{ deal.pk }}"
+        data-cart-unit="each"
+        data-cart-stock="{{ deal.available_bundle_quantity }}"
+        data-cart-price="{{ deal.original_total|unlocalize }}"
+        data-cart-sale-price="{{ deal.selling_price|unlocalize }}"
+        data-cart-description="{{ deal.description }}"
+        aria-label="Add {{ deal.name }} bundle to cart">{% if deal.available_bundle_quantity %}Add bundle to cart{% else %}Out of stock{% endif %}</button>
+    </div>
+  </article>
+</main>
+{% storefront_footer %}
+</div>
+{% include 'catalog/home02/snapshot/overlays.html' %}
+<dialog id="snapshot-dialog" aria-labelledby="snapshot-dialog-title">
+  <button class="snapshot-dialog-close" aria-label="Close">&times;</button>
+  <h2 id="snapshot-dialog-title"></h2><p id="snapshot-dialog-message"></p>
+
+</dialog>
+<div id="snapshot-status" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

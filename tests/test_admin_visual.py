@@ -453,7 +453,10 @@ class AdminVisualIntegrationTests(TestCase):
         header = html.split('<header id="header">')[1].split("</header>")[0]
         self.assertNotIn("Sign out", header)
         self.assertNotIn("Change password", header)
-        self.assertContains(response, '<details class="retail-sidebar-account">')
+        sidebar = html.split('<aside id="nav-sidebar"', 1)[1].split("</aside>", 1)[0]
+        navigation, profile = sidebar.split('<details class="retail-sidebar-account">', 1)
+        self.assertNotIn("Super Admin", navigation)
+        self.assertIn("<small>Super Admin</small>", profile)
         self.assertContains(response, 'action="/admin/logout/"', count=1)
         self.assertNotContains(response, 'href="/admin/password_change/"')
         settings = self.client.get(reverse("admin:settings"))
@@ -487,10 +490,13 @@ class AdminVisualIntegrationTests(TestCase):
             sidebar.index('href="/admin/catalog/view/"'),
             sidebar.index('href="/admin/settings/"'),
         )
-        self.assertLess(
-            sidebar.index('href="/admin/settings/"'),
-            sidebar.index('<details class="retail-sidebar-account">'),
-        )
+        self.assertNotIn('data-nav-group="settings"', sidebar)
+        self.assertNotIn('href="/admin/settings/"', sidebar.split("</nav>", 1)[0])
+        bottom = sidebar.split('class="retail-navigation-bottom"', 1)[1]
+        settings, _ = bottom.split('<details class="retail-sidebar-account">', 1)
+        self.assertEqual(settings.count("<a "), 1)
+        self.assertIn("Settings Overview", settings)
+        self.assertIn('href="/admin/settings/"', settings)
 
     def test_category_overview_metrics_use_categories_only(self):
         Category.objects.create(name="Independent")

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import uuid
@@ -361,6 +362,33 @@ class CheckoutTests(TestCase):
         items[-1]["quantity"] = 6
         self.assertEqual(self.quote(items).status_code, 400)
 
+    def test_replays_order_with_legacy_variant_fingerprint(self):
+        customer = AnonymousUser()
+        owner = uuid.uuid4()
+        submitted = details()
+        lines = priced_items(self.items)
+        accepted = quote_snapshot(lines, policy_totals(lines, self.policy, "Lahore"))
+        order = place_order(self.items, submitted, customer, owner, accepted)
+        legacy_payload = {
+            "items": [
+                [
+                    self.product.pk,
+                    self.product.default_variant.pk,
+                    str(self.items[0]["quantity"]),
+                    False,
+                ]
+            ],
+            "details": {key: value for key, value in submitted.items() if key != "idempotency_key"},
+        }
+        order.request_fingerprint = hashlib.sha256(
+            json.dumps(legacy_payload, sort_keys=True).encode()
+        ).hexdigest()
+        order.save(update_fields=["request_fingerprint"])
+
+        replay = place_order(self.items, submitted, customer, owner, accepted)
+        self.assertEqual(replay.pk, order.pk)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.ORDER).count(), 1)
+
     def test_variant_lines_deduct_once_per_variant_and_bulk_insert_order_lines(self):
         variant = ProductVariant.objects.create(
             product=self.product,
@@ -436,7 +464,8 @@ class CheckoutTests(TestCase):
         self.assertEqual(free["total"], "5000.00")
         response = self.place(self.payload())
         order = Order.objects.get()
-        self.assertEqual(order.status, "delivery_review")
+        self.assertEqual(order.status, "placed")
+        self.assertTrue(order.needs_distance_review)
         self.assertEqual(order.policy_snapshot["delivery_radius_km"], "10.00")
         self.assertContains(
             self.client.get(response.json()["confirmation_url"]), "pending delivery-distance review"
@@ -530,6 +559,16 @@ class CheckoutTests(TestCase):
         self.assertEqual(len(data["items"]), 1)
         self.assertFalse(data["can_place_order"])
         self.assertEqual(data["error"], "Delivery is not available in this city.")
+
+    def test_pickup_only_store_disallows_delivery(self):
+        self.policy.delivery_enabled = False
+        self.policy.pickup_enabled = True
+        self.policy.save()
+        form = self.client.get(reverse("checkout")).context["form"]
+        self.assertEqual(list(form.fields["delivery_method"].choices), [("pickup", "Store Pickup")])
+        self.assertEqual(form["delivery_method"].value(), "pickup")
+        self.assertFalse(self.quote(method="delivery").json().get("can_place_order", False))
+        self.assertTrue(self.quote(method="pickup").json()["can_place_order"])
 
     def test_pickup_is_free_without_minimum_or_delivery_address(self):
         self.policy.pickup_enabled = True

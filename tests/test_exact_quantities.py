@@ -12,7 +12,7 @@ from checkout.services import CheckoutError, cart_quantities, rounded_money
 class ExactQuantityTests(SimpleTestCase):
     def test_serialized_quantities_are_bounded_and_exact(self):
         key = "live-11:4"
-        amounts, fractional = cart_quantities(
+        amounts, fractional, deals = cart_quantities(
             [
                 {"id": key, "quantity": "0.1"},
                 {"id": key, "quantity": "0.23"},
@@ -21,6 +21,7 @@ class ExactQuantityTests(SimpleTestCase):
         )
         self.assertEqual(amounts[(11, 4)], Decimal("1.53"))
         self.assertEqual(fractional, {(11, 4)})
+        self.assertFalse(deals)
         for invalid in ["0.005", "1e309", "NaN", "Infinity", True, "2147483647.1"]:
             with self.subTest(invalid=invalid), self.assertRaises(CheckoutError):
                 cart_quantities([{"id": key, "quantity": invalid}])
@@ -36,7 +37,7 @@ class ExactQuantityTests(SimpleTestCase):
 
 class HistoricalOrderQuantityMigrationTests(TransactionTestCase):
     before = [("checkout", "0003_delivery_label_settings")]
-    after = [("checkout", "0004_exact_order_quantities")]
+    after = [("checkout", "0006_orderitem_deal_snapshot")]
 
     def tearDown(self):
         executor = MigrationExecutor(connection)
@@ -64,6 +65,7 @@ class HistoricalOrderQuantityMigrationTests(TransactionTestCase):
         )
         MigrationExecutor(connection).migrate(self.after)
         line = OrderItem.objects.get(pk=old.pk)
+        self.assertEqual(line.deal_snapshot, {})
         self.assertEqual(
             (line.quantity, line.quantity_label, line.inventory_unit), (Decimal("3"), "3", "")
         )

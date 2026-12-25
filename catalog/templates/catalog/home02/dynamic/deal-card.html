@@ -1,0 +1,22 @@
+<article class="homepage-deal-card" data-deal-id="{{ deal.pk }}">
+  {% with photo=deal.primary_photo %}
+  {% if photo %}
+    <a class="homepage-deal-image" href="{% url 'deal-detail' deal.slug %}" data-live-catalogue>
+      <img src="{% url 'deal-photo' photo.pk %}" alt="{{ photo.alt_text|default:deal.name }}" loading="lazy">
+    </a>
+  {% else %}
+    <a class="homepage-deal-image homepage-deal-image-placeholder" href="{% url 'deal-detail' deal.slug %}" data-live-catalogue aria-label="{{ deal.name }}">No photo available</a>
+  {% endif %}
+  {% endwith %}
+  <div class="homepage-deal-content">
+    <h3><a href="{% url 'deal-detail' deal.slug %}" data-live-catalogue>{{ deal.name }}</a></h3>
+    {% if deal.description %}<p>{{ deal.description|truncatewords:18 }}</p>{% endif %}
+    <p class="homepage-deal-items">{{ deal.items.count }} item{{ deal.items.count|pluralize }}</p>
+    <div class="homepage-deal-prices">
+      <del>PKR {{ deal.original_total|floatformat:2 }}</del>
+      <strong>PKR {{ deal.selling_price|floatformat:2 }}</strong>
+    </div>
+    <p>Save PKR {{ deal.savings|floatformat:2 }}{% if deal.available_bundle_quantity %} &middot; In stock{% endif %}</p>
+    {% include 'catalog/home02/dynamic/deal-cart-button.html' %}
+  </div>
+</article>
