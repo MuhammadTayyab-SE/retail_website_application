@@ -117,7 +117,14 @@ set sibling position (lower first) and toggle Active. Names are unique across th
 ignoring case and surrounding whitespace. Cycles and negative positions are rejected.
 Delete actions require confirmation. Deleting a parent also deletes its subcategories and their photos; deactivate entries when you want to retain them. An inactive parent hides all descendants
 from `http://127.0.0.1:8000/categories/`, without changing their own active flags.
-The public page includes an empty state; products and storefront styling are later tickets.
+The public page includes an empty state; product management and broader storefront
+styling remain future work.
+
+Under Settings > Storefront details & policies, administrators with the catalog
+storefront-settings permission can update the customer-facing store address, phone
+number, social links, and six policy pages. Policy content is plain text and is
+escaped when displayed. Blank policies remain unpublished; the shared customer
+footer uses the configured contact details and links to each policy page.
 
 The expanded MVP-003 implementation is in the isolated `retail-mvp-003` checkout on
 `feature/mvp-003-roles-audit`. See [roles and audit notes](docs/tickets/MVP-003-roles-audit.md)

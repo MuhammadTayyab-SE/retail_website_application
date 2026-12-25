@@ -5,9 +5,11 @@
 User authorized the Shop page reached from the supplied Home 02 inspiration.
 Reference: `zilly-offline/pages/shop/index.html`. Preserve that page's actual
 header-style-2/topbar, breadcrumb, Elementor column/widget structure, product-card
-classes and footer-style-1. Its styles and required local assets are retained under
+classes. Its styles and required local assets are retained under
 the existing `catalog/home02/reference/` static asset directory. No WordPress/PHP,
 tracking or original remote AJAX scripts run in the Django application.
+The Shop page uses the same admin-configurable customer footer as the other
+storefront pages.
 
 The homepage remains Home 02. Its Shop navigation and Shop Now banners open
 `/shop/`. Existing homepage category navigation remains on the homepage, as
@@ -17,8 +19,8 @@ previously requested. Captured header/footer links use local routes where suppor
 
 - `catalog/shop_views.py`: read-only filtering, root-category counts, sort and pagination.
 - `catalog/shop_forms.py`: validated input and combined filter choices.
-- `catalog/templates/catalog/shop/`: captured styles/header/footer/outer layout,
-  reusable filter panel, toolbar/catalogue and database product card partials.
+- `catalog/templates/catalog/shop/`: captured styles/header/outer layout, a shared
+  footer wrapper, reusable filter panel, toolbar/catalogue and product card partials.
 - `catalog/static/catalog/shop/shop.css`: local controls, mobile filter panel and list mode.
 - `catalog/static/catalog/shop/shop.js`: sort/page-size submission and mobile filter toggle.
 - `Product.objects.with_selling_price()`: PostgreSQL rounded sale-price annotation,

@@ -1,41 +1,4 @@
 /* Use the captured Shop layout; adapt its controls to real Django filters. */
-.woocommerce-shop :is(#header-2 #header-middlebar, #meanmenu .mean-bar) {
-  background-color: var(--wp--preset--color--zilly-primary, #1b8057);
-}
-
-.woocommerce-shop #header-middlebar #cat-button {
-  background-color: #f7f7f7;
-}
-
-.woocommerce-shop :is(#header-middlebar, #meanmenu .mean-bar)
-  :is(.storefront-header-cart, .storefront-header-account) {
-  color: #fff;
-}
-
-.woocommerce-shop :is(#header-middlebar, #meanmenu .mean-bar)
-  :is(.storefront-header-cart, .storefront-header-account):focus-visible {
-  outline-color: #ffd647;
-}
-
-.woocommerce-shop #meanmenu .mean-bar .sidebarBtn .bar {
-  background-color: #fff;
-}
-
-.menu-product-category:focus-within .cat-menu-close {
-  opacity: 1;
-  visibility: visible;
-  transform: scaleY(1);
-}
-.menu-product-category .rt-cat-item {
-  max-block-size: min(28rem, 60vh);
-  overflow-y: auto;
-}
-.menu-product-category .cat-label {
-  max-inline-size: 10rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .rtsb-builder-content.content-invisible { opacity: 1 !important; visibility: visible !important; }
 .shop-filter-form { display: block; }
 .shop-filter-form .widget-title { font-size: 18px; margin: 0 0 18px; }

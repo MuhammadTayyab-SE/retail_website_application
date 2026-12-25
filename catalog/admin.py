@@ -10,10 +10,17 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
-from catalog import banner_admin, brand_admin, product_admin  # noqa: F401
+from catalog import banner_admin, brand_admin, deal_admin, product_admin  # noqa: F401
 from catalog.admin_widgets import PlainRelatedChoicesMixin
 from catalog.forms import CategoryForm, WeightDiscountTierForm
-from catalog.models import Category, HomepageNews, HomepageNewsSettings, Product, WeightDiscountTier
+from catalog.models import (
+    Category,
+    HomepageNews,
+    HomepageNewsSettings,
+    Product,
+    StorefrontSettings,
+    WeightDiscountTier,
+)
 from config.admin import site
 
 
@@ -25,6 +32,10 @@ class WeightDiscountTierAdmin(admin.ModelAdmin):
     list_filter = ("basis", "is_active")
     search_fields = ("name", "rule__variant__sku", "rule__variant__product__name")
     list_select_related = ("rule", "rule__variant", "rule__variant__product")
+
+    def has_module_permission(self, request):
+        # Keep tier management out of admin navigation until it is ready.
+        return False
 
 
 @admin.register(HomepageNews, site=site)
@@ -418,6 +429,7 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
             return HttpResponseRedirect(reverse("admin:catalog_parent_categories"))
         return super().response_post_save_change(request, obj)
 
+
     list_filter = ["is_active", "parent"]
     search_fields = ["name", "=id"]
     list_editable = ["position"]
@@ -475,3 +487,65 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
         if getattr(request, "deleting_parent_category", False):
             return HttpResponseRedirect(reverse("admin:catalog_parent_categories"))
         return super().response_delete(request, obj_display, obj_id)
+
+
+@admin.register(StorefrontSettings, site=site)
+class StorefrontSettingsAdmin(admin.ModelAdmin):
+    actions = None
+    fieldsets = (
+        ("Store contact details", {"fields": ("store_address", "store_phone")}),
+        (
+            "Social media",
+            {
+                "fields": (
+                    "facebook_url",
+                    "instagram_url",
+                    "x_url",
+                    "pinterest_url",
+                    "tiktok_url",
+                )
+            },
+        ),
+        (
+            "Customer policies",
+            {
+                "fields": (
+                    "returns_and_exchanges",
+                    "payment_terms",
+                    "delivery_terms",
+                    "payment_and_pricing",
+                    "terms_of_use",
+                    "privacy_policy",
+                ),
+                "description": (
+                    "Enter plain text and use line breaks for paragraphs. HTML markup is shown "
+                    "as text on customer-facing pages."
+                ),
+            },
+        ),
+    )
+    list_display = ("__str__",)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name in {
+            "store_address",
+            "returns_and_exchanges",
+            "payment_terms",
+            "delivery_terms",
+            "payment_and_pricing",
+            "terms_of_use",
+            "privacy_policy",
+        }:
+            kwargs["widget"] = forms.Textarea(attrs={"rows": 8})
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(pk=1)
+
+    def has_add_permission(self, request):
+        return not StorefrontSettings.objects.filter(pk=1).exists() and super().has_add_permission(
+            request
+        )
+
+    def has_delete_permission(self, request, obj=None):
+        return False

@@ -49,7 +49,7 @@ def checkout_page(request):
         policy=policy,
         initial={
             "idempotency_key": attempt,
-            "delivery_method": "delivery",
+            "delivery_method": "pickup" if policy and not policy.delivery_enabled else "delivery",
             "payment_method": "cod",
             "email": request.user.email if request.user.is_authenticated else "",
         },
@@ -59,7 +59,12 @@ def checkout_page(request):
         "catalog/checkout/page.html",
         {
             "form": form,
-            "checkout_enabled": bool(policy and policy.enabled and policy.cash_on_delivery),
+            "checkout_enabled": bool(
+                policy
+                and policy.enabled
+                and policy.cash_on_delivery
+                and (policy.delivery_enabled or policy.pickup_enabled)
+            ),
             "delivery_radius_km": policy.delivery_radius_km if policy else None,
             "standard_fee": policy.delivery_fee if policy else None,
             "pickup_fee": policy.pickup_fee if policy else None,
@@ -87,7 +92,12 @@ def checkout_quote(request):
         {
             "items": [
                 {
-                    "id": f"live-{line['product'].pk}:{line['variant'].pk}",
+                    "id": (
+                        f"deal-{line['deal'].pk}"
+                        if line.get("deal")
+                        else f"live-{line['product'].pk}:{line['variant'].pk}"
+                    ),
+                    "components": line["deal"].contents if line.get("deal") else "",
                     "stock": quantity_text(line["stock"]),
                     "quantity": quantity_text(line["quantity"]),
                     "unit": line["inventory_unit"],

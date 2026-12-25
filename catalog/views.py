@@ -1,6 +1,6 @@
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Q, prefetch_related_objects
+from django.db.models import Case, Count, Exists, F, Q, When, prefetch_related_objects
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -9,15 +9,55 @@ from django.views.decorators.http import require_safe
 from catalog.banner_placements import CATEGORY_RAIL
 from catalog.banners import resolve_banners
 from catalog.inventory import VARIANTS_WITH_STOCK
-from catalog.models import Category, HomepageNews, HomepageNewsSettings, Product, ProductPhoto
+from catalog.models import (
+    Category,
+    Deal,
+    DealPhoto,
+    DealSettings,
+    HomepageNews,
+    HomepageNewsSettings,
+    Product,
+    ProductPhoto,
+    StorefrontSettings,
+)
+from catalog.storefront_pages import POLICY_PAGES_BY_SLUG
 from config.admin import site
 
 HOMEPAGE_CAROUSEL_SIZE = 24
 
 
+def deal_navigation(request):
+    from django.utils.functional import SimpleLazyObject
+
+    def label():
+        if not Deal.objects.filter(is_active=True, show_on_homepage=True).exists():
+            return ""
+        settings = DealSettings.objects.filter(pk=1).first() or DealSettings()
+        return settings.navigation_label if settings.enabled else ""
+
+    return {"deal_navigation_label": SimpleLazyObject(label)}
+
+
 @require_safe
 def home02(request):
     """Keep the captured layout while supplying the live homepage collections."""
+    deal_settings = None
+    deals = []
+    if Deal.objects.filter(is_active=True, show_on_homepage=True).exists():
+        deal_settings = DealSettings.objects.filter(pk=1).first() or DealSettings()
+    if deal_settings and deal_settings.enabled:
+        eligible = (
+            Deal.storefront()
+            .filter(show_on_homepage=True)
+            .order_by(
+                Case(When(pk=deal_settings.featured_deal_id, then=0), default=1),
+                "display_order",
+                "name",
+                "pk",
+            )
+        )
+        deals = list(eligible[: deal_settings.maximum_displayed_deals])
+    featured_deal = deals[0] if deals else None
     categories = storefront_categories()
     category_ids = {entry["category"].pk for entry in categories}
     top_categories = [entry for entry in categories if entry["category"].parent_id is None]
@@ -75,7 +115,7 @@ def home02(request):
     trending = list(products.order_by(F("created_at").desc(nulls_last=True), "-pk")[:6])
     sale_products = list(products.with_selling_price().filter(display_on_sale=True)[:7])
     # Sales history is not recorded yet; use a stable live-catalog fallback.
-    best_selling_products = list(products.order_by("name", "pk")[:5])
+    best_selling_products = featured[:5] if page.number == 1 else list(products[:5])
     banners = {
         key.replace(".", "_"): cards
         for key, cards in resolve_banners(categories, known_products=any(counts.values())).items()
@@ -99,6 +139,10 @@ def home02(request):
     ]:
         product.homepage_category = root_categories[product.category_id]
     context = {
+        "deal_settings": deal_settings,
+        "deal_navigation_label": deal_settings.navigation_label if deals else "",
+        "homepage_deals": deals,
+        "featured_deal": featured_deal,
         "homepage_categories": top_categories,
         "homepage_top_categories": top_category_cards,
         "homepage_departments": [
@@ -118,11 +162,9 @@ def home02(request):
         "homepage_sale_products": sale_products,
         "best_selling_products": best_selling_products,
         "banners": banners,
-        "homepage_news": (
-            HomepageNews.objects.filter(is_active=True).values_list("text", flat=True)
-            if HomepageNewsSettings.is_enabled()
-            else ()
-        ),
+        "homepage_news": HomepageNews.objects.filter(
+            ~Exists(HomepageNewsSettings.objects.filter(pk=1, enabled=False)), is_active=True
+        ).values_list("text", flat=True),
         "homepage_top_rated_products": top_rated_products,
         "page_obj": page,
         "query": query,
@@ -131,6 +173,62 @@ def home02(request):
         "invalid_category": bool(selected and not selected_category),
     }
     return render(request, "catalog/home02/home.html", context)
+
+
+@require_safe
+def deals(request):
+    return redirect(reverse("shop") + "?deals=1")
+
+
+@require_safe
+def deal_detail(request, slug):
+    settings = DealSettings.objects.filter(pk=1).first() or DealSettings()
+    if not settings.enabled:
+        raise Http404
+    deal = get_object_or_404(Deal.storefront(), slug=slug)
+    return render(
+        request,
+        "catalog/deal_detail.html",
+        {
+            "deal_settings": settings,
+            "deal": deal,
+            "homepage_categories": [
+                entry for entry in storefront_categories() if entry["category"].parent_id is None
+            ],
+        },
+    )
+
+
+@require_safe
+def public_deal_photo(request, pk):
+    photo = get_object_or_404(DealPhoto, pk=pk)
+    if not DealSettings.is_enabled() or not photo.deal.is_active:
+        raise Http404
+    return deal_image_response(photo.image)
+
+
+@require_safe
+def deal_banner(request):
+    settings = get_object_or_404(DealSettings, pk=1, enabled=True)
+    if not settings.vertical_banner:
+        raise Http404
+    return deal_image_response(settings.vertical_banner)
+
+
+def deal_image_response(image):
+    try:
+        extension = image.name.rsplit(".", 1)[-1].lower()
+        content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(
+            extension
+        )
+        if not content_type:
+            raise Http404
+        response = FileResponse(image.open("rb"), content_type=content_type)
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @require_safe
@@ -301,6 +399,23 @@ def product_list(request):
         Product.objects.visible().select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
     )
     return render(request, "catalog/products.html", {"products": products})
+
+
+@require_safe
+def legal_page(request, slug):
+    page = POLICY_PAGES_BY_SLUG.get(slug)
+    if page is None:
+        raise Http404
+    storefront = StorefrontSettings.get_settings()
+    return render(
+        request,
+        "catalog/storefront/policy_page.html",
+        {
+            "policy_title": page["title"],
+            "policy_content": getattr(storefront, page["field"]),
+            "storefront": storefront,
+        },
+    )
 
 
 @require_safe

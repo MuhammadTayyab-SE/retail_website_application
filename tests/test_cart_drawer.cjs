@@ -54,6 +54,7 @@ function setup(storage) {
     })[selector],
     querySelectorAll: selector => selector === '.rtsb-cart-float-inner, .storefront-header-cart' ? [floating, headerCart] : counters,
     createElement: element,
+    createTextNode: textContent => ({ textContent, children: [] }),
     addEventListener(type, callback) { this.listeners[type] = callback; },
   };
   const source = fs.readFileSync(path.join(__dirname, '../catalog/static/catalog/home02/snapshot.js'), 'utf8');
@@ -400,4 +401,33 @@ test('outdated session basket is cleared with a recovery message', () => {
   assert.equal(ui.empty.hidden, false);
   assert.equal(storage.getItem('retail-preview-basket-v1'), undefined);
   assert.match(ui.notices[0], /Add your items again from Shop/);
+});
+
+test('bundle controls persist whole packs and never add separate component lines', () => {
+  const storage = tabStorage();
+  const ui = setup(storage);
+  const product = { name: 'Rice pack', dataset: { id: 'deal-1' } };
+  const control = {
+    dataset: { cartId: 'deal-1', components: '500 g Rice | 2 each Apples',
+      cartPrice: '210.00', cartSalePrice: '150.00', cartStock: '2' },
+    closest: selector => selector.includes('deal-card') ? {
+      querySelector: key => key.includes('h3') ? { textContent: product.name } : null
+    } : null,
+  };
+  ui.addCard(product, control);
+  ui.floating.click();
+  const change = action => ui.items.listeners.click({
+    target: ui.items.children[0].querySelector('[data-cart-action="' + action + '"]')
+  });
+  change('increase');
+  ui.addCard(product, control);
+  assert.equal(ui.amounts[0].textContent, 'PKR 300.00');
+  const saved = JSON.parse(storage.getItem('retail-preview-basket-v2'));
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0][0], 'deal-1');
+  assert.equal(saved[0][1].components, control.dataset.components);
+  change('decrease');
+  assert.equal(ui.amounts[0].textContent, 'PKR 150.00');
+  change('remove');
+  assert.equal(setup(storage).counters[0].textContent, 0);
 });

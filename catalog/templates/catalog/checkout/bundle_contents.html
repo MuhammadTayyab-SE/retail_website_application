@@ -1,0 +1,6 @@
+{% if item.deal_snapshot.components %}
+<details><summary>Included items for {{ item.quantity_label }} bundle{{ item.quantity|pluralize }}</summary>
+<ul>{% for part in item.deal_snapshot.components %}
+<li>{{ part.total_quantity|default:part.quantity }} {{ part.unit }} &times; {{ part.name }} ({{ part.label }} &middot; {{ part.sku }})</li>
+{% endfor %}</ul></details>
+{% endif %}

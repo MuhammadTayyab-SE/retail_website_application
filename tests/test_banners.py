@@ -174,6 +174,9 @@ class BannerAdminTests(TestCase):
         category = Category.objects.create(name="Pantry")
         placement = self.client.get(reverse("admin:catalog_banner_placements"))
         self.assertContains(placement, "Pantry")
+        for page in (placement, self.client.get(reverse("admin:catalog_banner_add"))):
+            self.assertNotContains(page, "Deal of the Week left")
+            self.assertNotContains(page, "Deal of the Week right")
         add = reverse("admin:catalog_banner_add")
         prefilled = self.client.get(
             add, {"placement": CATEGORY_RAIL, "placement_category": category.pk}
@@ -448,7 +451,8 @@ class BannerResolutionTests(TestCase):
             )
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, f'href="/shop/?product={self.product.pk}"', count=11)
+        # Both weekly slots hide without deals.
+        self.assertContains(response, f'href="/shop/?product={self.product.pk}"', count=9)
         self.assertContains(response, 'media="(max-width: 767px)"')
         self.assertNotContains(response, "15% discount on your first purchase")
         self.assertNotContains(response, "banner_box10.jpg")
@@ -461,6 +465,8 @@ class BannerResolutionTests(TestCase):
 
     @override_settings(ALLOWED_HOSTS=["testserver"])
     def test_promotional_row_appears_between_weekly_deals_and_on_sale(self):
+        from catalog.models import Deal
+        Deal.objects.create(name="Weekly pack", slug="weekly-pack", fixed_price=1)
         response = self.client.get(reverse("home"))
         self.assertNotContains(response, 'data-id="15681d7"')
 

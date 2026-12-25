@@ -90,6 +90,13 @@
       icon.setAttribute('aria-hidden', 'true');
       remove.append(icon);
       details.append(name, prices, controls);
+      if (item.components) {
+        const contents = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'Included per bundle';
+        contents.append(summary, document.createTextNode(item.components));
+        details.append(contents);
+      }
       row.append(photo, details, remove);
       host.append(row);
     });
@@ -128,7 +135,7 @@
     const items = cartRecords().map(([id, item]) => {
       const cents = item.salePrice ?? item.price;
       const unit = Number.isSafeInteger(cents) ? cents / 100 : null;
-      return { id, stock: knownStock.get(id) ?? item.stock, name: item.name, image: item.image,
+      return { id, components: item.components, stock: knownStock.get(id) ?? item.stock, name: item.name, image: item.image,
         quantity: item.quantity, unit: item.unit, unit_price: unit,
         regular_price: Number.isSafeInteger(item.price) ? item.price / 100 : null,
         line_cents: quantities.lineCents(cents, item.quantity, item.unit) };
@@ -186,7 +193,12 @@
       renderSummary(data);
       lastQuotedCart = JSON.stringify(items);
       quoteToken = data.quote_token;
-      error(data.error || '');
+      const saved = new Map(cartRecords());
+      const changed = data.items.some(item => item.components && (
+        saved.get(item.id)?.components !== item.components ||
+        saved.get(item.id)?.salePrice !== Math.round(Number(item.unit_price) * 100) ||
+        saved.get(item.id)?.price !== Math.round(Number(item.regular_price) * 100)));
+      error(data.error || (changed ? 'Bundle contents or prices changed. Review the updated order before submitting.' : ''));
       submit.disabled = form.dataset.enabled !== 'true' || data.can_place_order !== true;
     } catch (failure) { if (version === quoteVersion) { error(failure.message); document.querySelector('#checkout-total-note').textContent = 'Cart prices are shown for reference. Your order must be verified before submission.'; } }
     finally { if (version === quoteVersion) quoting = false; }

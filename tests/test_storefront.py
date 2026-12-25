@@ -1,12 +1,13 @@
 import tempfile
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from catalog.models import Category, ProductVariant
+from catalog.models import Category, ProductVariant, StorefrontSettings
 from catalog.views import public_category_photo
 from tests.catalog_fixtures import create_photo, create_product, create_products, new_product
 from tests.test_products import photo_file
@@ -144,7 +145,7 @@ class StorefrontTests(TestCase):
         # Category hierarchy, visibility hierarchy, page count, products, photos.
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("home"), {"q": "Item", "category": self.parent.pk})
-        self.assertLessEqual(len(queries), 12)
+        self.assertLessEqual(len(queries), 13)
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertNotContains(response, 'aria-label="Product pages"')
         self.assertNotContains(response, 'class="homepage-featured-category"')
@@ -203,6 +204,124 @@ class StorefrontTests(TestCase):
         )
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("home"))
-        self.assertLessEqual(len(queries), 12)
+        self.assertLessEqual(len(queries), 13)
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertEqual(len(response.context["homepage_sale_products"]), 7)
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class StorefrontSettingsTests(TestCase):
+    def setUp(self):
+        self.storefront = StorefrontSettings.objects.get(pk=1)
+
+    @staticmethod
+    def footer_from(response):
+        html = response.content.decode()
+        footer_content = html.index('id="footer-3"')
+        start = html.rfind("<footer", 0, footer_content)
+        end = html.index("</footer>", footer_content) + len("</footer>")
+        return html[start:end]
+
+    def test_footer_is_shared_dynamic_and_excludes_removed_items(self):
+        self.storefront.store_address = "17 Example Road\nLahore"
+        self.storefront.store_phone = "+92 (300) 123-4567"
+        self.storefront.facebook_url = "https://social.example/facebook"
+        self.storefront.save()
+        product = create_product(
+            name="Footer product",
+            category=Category.objects.create(name="Footer category"),
+        )
+
+        footers = []
+        for url in (
+            reverse("home"),
+            reverse("shop"),
+            reverse("category-list"),
+            reverse("product-list"),
+            reverse("product-detail", args=[product.pk]),
+            reverse("checkout"),
+            reverse("legal-page", args=["privacy-policy"]),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                footer = self.footer_from(response)
+                self.assertIn("17 Example Road", footer)
+                self.assertIn('href="tel:+923001234567"', footer)
+                self.assertIn(self.storefront.facebook_url, footer)
+                self.assertNotIn("<form", footer)
+                self.assertNotIn("<a href=", footer)
+                self.assertIn('<a data-live-shop rel="privacy-policy"', footer)
+                for obsolete_url in ("/cart/", "/my-orders/", "/my-account/"):
+                    self.assertNotIn(f'href="{obsolete_url}"', footer)
+                self.assertIn(f'href="{reverse("checkout")}"', footer)
+                self.assertNotIn("Compare", footer)
+                self.assertNotIn("Wishlist", footer)
+                self.assertNotIn("Quick Links", footer)
+                self.assertNotIn("payment-logo", footer)
+                self.assertIn("shera-store-logo", footer)
+                self.assertIn('src="/static/catalog/shera-store-logo.png"', footer)
+                self.assertNotIn("brand_01.png", footer)
+                self.assertIn("storefront-footer-green", footer)
+                footers.append(footer)
+        self.assertTrue(all(footer == footers[0] for footer in footers[1:]))
+
+    def test_all_policy_pages_render_admin_content_as_escaped_plain_text(self):
+        policy_fields = {
+            "returns_and_exchanges": ("returns-and-exchanges", "Returns & Exchanges"),
+            "payment_terms": ("payment-terms", "Payment Terms"),
+            "delivery_terms": ("delivery-terms", "Delivery Terms"),
+            "payment_and_pricing": ("payment-and-pricing", "Payment & Pricing"),
+            "terms_of_use": ("terms-of-use", "Terms of Use"),
+            "privacy_policy": ("privacy-policy", "Privacy Policy"),
+        }
+        for field, (slug, title) in policy_fields.items():
+            with self.subTest(slug=slug):
+                setattr(
+                    self.storefront,
+                    field,
+                    "<script>alert(1)</script>\nPublished policy text",
+                )
+                self.storefront.save()
+                response = self.client.get(reverse("legal-page", args=[slug]))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, title.replace("&", "&amp;"))
+                self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
+                self.assertContains(response, "Published policy text")
+                self.assertNotContains(response, "<script>alert(1)</script>")
+        self.assertEqual(self.client.get(reverse("legal-page", args=["unknown"])).status_code, 404)
+
+    def test_admin_can_update_storefront_details_and_policies(self):
+        owner = get_user_model().objects.create_superuser(
+            "storefront-owner", password="Synthetic-Storefront-1!"
+        )
+        self.client.force_login(owner)
+        settings_url = reverse("admin:catalog_storefrontsettings_change", args=[1])
+        self.assertContains(
+            self.client.get(reverse("admin:settings")), "Storefront details &amp; policies"
+        )
+        self.assertEqual(self.client.get(settings_url).status_code, 200)
+
+        response = self.client.post(
+            settings_url,
+            {
+                "store_address": "Updated store address",
+                "store_phone": "+92 300 555 0101",
+                "facebook_url": "",
+                "instagram_url": "",
+                "x_url": "",
+                "pinterest_url": "",
+                "tiktok_url": "",
+                "returns_and_exchanges": "Updated returns policy",
+                "payment_terms": "",
+                "delivery_terms": "",
+                "payment_and_pricing": "",
+                "terms_of_use": "",
+                "privacy_policy": "",
+                "_save": "Save",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.storefront.refresh_from_db()
+        self.assertEqual(self.storefront.store_address, "Updated store address")
+        self.assertEqual(self.storefront.returns_and_exchanges, "Updated returns policy")

@@ -25,23 +25,18 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from access.audit import record
 from access.models import AuditEvent
+from catalog.models import StorefrontSettings
+from checkout.fulfilment import ORDER_STATUSES, STATUS_PATHS
 from checkout.labels import ADDRESS_FIELDS, LabelForm, label_pdf, label_preview
 from checkout.models import DeliveryPolicy, Order, order_quantity_summary
 from checkout.receipts import receipt_details, receipt_pdf
+from checkout.services import (
+    CheckoutError,
+    restore_cancelled_order_inventory,
+    restore_returned_order_inventory,
+)
 from config.admin import site
 
-ORDER_STATUSES = {
-    "placed": "New",
-    "delivery_review": "Distance review",
-    "processing": "Processing",
-    "shipped": "Shipped",
-    "ready_for_pickup": "Ready for pickup",
-    "delivered": "Delivered",
-    "collected": "Collected",
-    "complete": "Complete",
-    "cancelled": "Cancelled",
-    "failed": "Delivery failed",
-}
 ORDER_SECTIONS = {
     "overview": ("Orders overview", "Everything happening across your store, at a glance."),
     "all": ("All orders", "Search, filter and manage every customer order in one place."),
@@ -51,17 +46,29 @@ ORDER_SECTIONS = {
     "attention": ("Needs attention", "Review addresses and orders needing follow-up."),
     "reports": ("Order reports", "Order volume, fulfillment and recorded payments."),
 }
+DISTANCE_REVIEW = Q(status="delivery_review") | Q(
+    status="placed",
+    delivery_method="delivery",
+    policy_snapshot__distance_verification="manual",
+    policy_snapshot__delivery_radius_km__isnull=False,
+) & ~Q(policy_snapshot__delivery_radius_km=None)
 QUEUE_FILTERS = {
-    "fulfillment": Q(status__in=["placed", "processing", "ready_for_pickup"]),
-    "delivery": Q(
-        status__in=["ready_for_pickup", "shipped", "delivered", "collected", "complete", "failed"]
+    "fulfillment": Q(
+        status__in=["placed", "confirmed", "processing", "ready_for_dispatch", "ready_for_pickup"]
     ),
-    "payments": Q(payment_status="unpaid") & ~Q(status="cancelled"),
-    "attention": Q(status__in=["delivery_review", "failed", "cancelled"]),
-}
-STATUS_PATHS = {
-    "delivery": ["placed", "processing", "shipped", "delivered", "complete"],
-    "pickup": ["placed", "processing", "ready_for_pickup", "collected", "complete"],
+    "delivery": Q(
+        status__in=[
+            "ready_for_pickup",
+            "shipped",
+            "delivered",
+            "returned",
+            "collected",
+            "complete",
+            "failed",
+        ]
+    ),
+    "payments": Q(payment_status="unpaid") & ~Q(status__in=["cancelled", "returned"]),
+    "attention": DISTANCE_REVIEW | Q(status__in=["failed", "cancelled", "rejected"]),
 }
 STORE_TIMEZONE = ZoneInfo("Asia/Karachi")
 
@@ -115,6 +122,24 @@ class OrderStatusForm(forms.Form):
     distance_verified = forms.BooleanField(
         required=False, label="I verified this address is within the allowed driving distance."
     )
+    confirm_cancellation = forms.BooleanField(
+        required=False,
+        label="I confirm that I want to cancel this order.",
+        widget=forms.CheckboxInput(attrs={"role": "switch"}),
+    )
+
+    goods_received = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="I confirm the store received all goods from this order.",
+        widget=forms.CheckboxInput(attrs={"role": "switch"}),
+    )
+    cancellation_reason = forms.CharField(
+        required=False,
+        label="Reason for cancellation",
+        max_length=500,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
 
     def __init__(self, *args, order, **kwargs):
         super().__init__(*args, **kwargs)
@@ -123,11 +148,68 @@ class OrderStatusForm(forms.Form):
         next_status = (
             path[path.index(current) + 1 : path.index(current) + 2] if current in path else []
         )
+        self.recommended_status = ORDER_STATUSES[next_status[0]] if next_status else ""
+        can_cancel = order.status in {
+            "placed",
+            "delivery_review",
+            "confirmed",
+            "processing",
+            "ready_for_dispatch",
+            "ready_for_pickup",
+        }
+        if (
+            order.delivery_method == "delivery"
+            and order.status in {"shipped", "failed"}
+            and order.payment_status == "unpaid"
+        ):
+            can_cancel = True
+        if can_cancel:
+            next_status.append("cancelled")
+        if order.delivery_method == "delivery" and order.status == "shipped":
+            next_status.append("returned")
+        requires_goods_received = order.delivery_method == "delivery" and (
+            (order.status == "shipped" and "returned" in next_status)
+            or (order.status in {"shipped", "failed"} and "cancelled" in next_status)
+        )
+        if not requires_goods_received:
+            del self.fields["goods_received"]
+        if "cancelled" not in next_status:
+            del self.fields["confirm_cancellation"]
+            del self.fields["cancellation_reason"]
         self.fields["status"].choices = [(value, ORDER_STATUSES[value]) for value in next_status]
         self.fields["expected_status"].initial = order.status
-        self.fields["distance_verified"].required = order.status == "delivery_review"
-        if order.status != "delivery_review":
+        if not order.needs_distance_review:
             del self.fields["distance_verified"]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        next_status = cleaned_data.get("status")
+        if next_status == "cancelled":
+            if not cleaned_data.get("confirm_cancellation"):
+                self.add_error(
+                    "confirm_cancellation", "Confirm that you want to cancel this order."
+                )
+            if not cleaned_data.get("cancellation_reason", "").strip():
+                self.add_error("cancellation_reason", "Enter the reason for cancellation.")
+        if (
+            "goods_received" in self.fields
+            and next_status in {"cancelled", "returned"}
+            and not cleaned_data.get("goods_received")
+        ):
+            self.add_error(
+                "goods_received",
+                "Confirm the store received all goods before restocking this order.",
+            )
+        if (
+            self.fields.get("distance_verified")
+            and next_status != "cancelled"
+            and not cleaned_data.get("distance_verified")
+        ):
+            self.add_error(
+                "distance_verified",
+                "Verify the delivery address before accepting this order.",
+            )
+        return cleaned_data
 
 
 class CashCollectionForm(forms.Form):
@@ -160,6 +242,7 @@ class OrderSettingsForm(forms.ModelForm):
             "delivery_fee",
             "free_delivery_threshold",
             "tax_rate",
+            "delivery_enabled",
             "pickup_enabled",
             "pickup_fee",
             "pickup_minimum_order",
@@ -176,6 +259,7 @@ class OrderSettingsForm(forms.ModelForm):
             "delivery_fee": "Delivery fee (PKR)",
             "free_delivery_threshold": "Free delivery from (PKR)",
             "tax_rate": "Added tax (%)",
+            "delivery_enabled": "Enable home delivery",
             "pickup_enabled": "Enable store pickup",
             "pickup_fee": "Pickup fee (PKR)",
             "pickup_minimum_order": "Minimum pickup order (PKR)",
@@ -188,7 +272,8 @@ class OrderSettingsForm(forms.ModelForm):
                 "until a routing provider is configured."
             ),
             "return_address": (
-                "Used for new delivery labels. "
+                "Optional override for new delivery labels. Leave blank to use the store address "
+                "from Settings > Storefront details & policies. "
                 "Saved labels keep their own return address for reprints."
             ),
         }
@@ -291,15 +376,18 @@ def _order_summary(orders):
         shipped=Count("pk", filter=Q(status="shipped")),
         fulfilled=Count("pk", filter=Q(status__in=["delivered", "collected", "complete"])),
         paid=Count("pk", filter=Q(payment_status="paid")),
-        unpaid=Count("pk", filter=Q(payment_status="unpaid") & ~Q(status="cancelled")),
-        review=Count("pk", filter=Q(status="delivery_review")),
+        unpaid=Count(
+            "pk",
+            filter=Q(payment_status="unpaid") & ~Q(status__in=["cancelled", "returned"]),
+        ),
+        review=Count("pk", filter=DISTANCE_REVIEW),
         failed=Count("pk", filter=Q(status="failed")),
         cancelled=Count("pk", filter=Q(status="cancelled")),
         cod=Count("pk", filter=Q(payment_method="cod")),
         amount=Sum("total", filter=~Q(status="cancelled"), default=Decimal("0.00")),
         unpaid_amount=Sum(
             "total",
-            filter=Q(payment_status="unpaid") & ~Q(status="cancelled"),
+            filter=Q(payment_status="unpaid") & ~Q(status__in=["cancelled", "returned"]),
             default=Decimal("0.00"),
         ),
         paid_amount=Sum("total", filter=Q(payment_status="paid"), default=Decimal("0.00")),
@@ -311,7 +399,7 @@ def _order_summary(orders):
 def _order_queue(orders, section, payment):
     queue = QUEUE_FILTERS.get(section, Q())
     if section == "payments" and payment == "paid":
-        queue = Q(payment_status="paid") & ~Q(status="cancelled")
+        queue = Q(payment_status="paid") & ~Q(status__in=["cancelled", "returned"])
     return orders.filter(queue)
 
 
@@ -432,7 +520,12 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
         item.image_url = reverse("public-product-photo", args=[photo.pk]) if photo else ""
     path = STATUS_PATHS.get(order.delivery_method, [])
     current = "placed" if order.status == "delivery_review" else order.status
-    position = path.index(current) if current in path else -1
+    progress_path = (
+        [*path[:-1], "returned"]
+        if order.status == "returned" and order.delivery_method == "delivery"
+        else path
+    )
+    position = progress_path.index(current) if current in progress_path else -1
     status_form = form if form is not None else OrderStatusForm(order=order)
     events = list(
         AuditEvent.objects.filter(
@@ -440,6 +533,7 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
             target_id=str(order.pk),
             action__in=[
                 "status_change",
+                "order_placed",
                 "cash_collected",
                 "internal_note",
                 "shipping_details_change",
@@ -452,7 +546,7 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
                 "Status: "
                 + ORDER_STATUSES.get(event.details.get("to"), str(event.details.get("to", "")))
             )
-            if event.action == "status_change"
+            if event.action in {"status_change", "order_placed"}
             else "Cash payment collected"
             if event.action == "cash_collected"
             else (
@@ -463,6 +557,12 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
             if event.action == "shipping_details_change"
             else "Private note added"
         )
+        if (
+            event.action == "status_change"
+            and event.details.get("to") == "cancelled"
+            and event.details.get("reason")
+        ):
+            event.summary += f" - Reason: {event.details['reason']}"
     return {
         **site.each_context(request),
         "title": order.number,
@@ -476,13 +576,13 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
         "can_collect_cash": request.user.has_perm("checkout.change_order")
         and order.payment_method == "cod"
         and order.payment_status == "unpaid"
-        and order.status != "cancelled",
+        and order.status not in {"cancelled", "returned"},
         "order_activity": events,
         "can_update_order": request.user.has_perm("checkout.change_order")
         and bool(status_form.fields["status"].choices),
         "progress": [
             {"label": ORDER_STATUSES[value], "done": index < position, "current": index == position}
-            for index, value in enumerate(path)
+            for index, value in enumerate(progress_path)
         ],
     }
 
@@ -512,7 +612,22 @@ def order_status(request, object_id):
         )
     if valid and not stale:
         previous = order.status
-        order.status = form.cleaned_data["status"]
+        next_status = form.cleaned_data["status"]
+        if next_status in {"cancelled", "returned"}:
+            try:
+                if next_status == "cancelled":
+                    restore_cancelled_order_inventory(order, actor=request.user)
+                else:
+                    restore_returned_order_inventory(order, actor=request.user)
+            except CheckoutError as error:
+                form.add_error(None, str(error))
+                return TemplateResponse(
+                    request,
+                    "retail_admin/order_detail_page.html",
+                    _detail_context(request, order, form),
+                    status=409,
+                )
+        order.status = next_status
         order.save(update_fields=["status"])
         record(
             "status_change",
@@ -521,7 +636,28 @@ def order_status(request, object_id):
             details={
                 "from": previous,
                 "to": order.status,
-                "distance_verified": bool(form.cleaned_data.get("distance_verified")),
+                **(
+                    {"distance_verified": bool(form.cleaned_data.get("distance_verified"))}
+                    if "distance_verified" in form.cleaned_data
+                    else {}
+                ),
+                **(
+                    {"goods_received": True}
+                    if next_status in {"cancelled", "returned"}
+                    and form.cleaned_data.get("goods_received")
+                    else {}
+                ),
+                **(
+                    {
+                        "cancellation_confirmed": True,
+                        "reason": form.cleaned_data["cancellation_reason"],
+                    }
+                    if next_status == "cancelled"
+                    else {}
+                ),
+                **(
+                    {"inventory_restored": True} if next_status in {"cancelled", "returned"} else {}
+                ),
             },
             request=request,
         )
@@ -549,7 +685,7 @@ def order_payment(request, object_id):
     if (
         order.payment_method != "cod"
         or order.payment_status != "unpaid"
-        or order.status == "cancelled"
+        or order.status in {"cancelled", "returned"}
     ):
         form.add_error(None, "Only an unpaid cash order can be marked collected here.")
     if valid and not form.errors:
@@ -674,9 +810,10 @@ def order_label(request, object_id):
     is_preview = request.method == "POST" and request.POST.get("action") == "preview"
     if request.method == "POST" and not can_change and not is_preview:
         raise PermissionDenied
-    default_return = (
+    return_address_override = (
         DeliveryPolicy.objects.filter(pk=1).values_list("return_address", flat=True).first() or ""
     )
+    default_return = return_address_override or StorefrontSettings.get_settings().store_address
     response_status = 200
     if is_preview:
         order = get_object_or_404(Order.objects.prefetch_related("items"), public_id=object_id)

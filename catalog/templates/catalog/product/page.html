@@ -1,4 +1,4 @@
-{% load static %}
+{% load static storefront %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ product.name }} — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=80">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=97">
   <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=11">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=64"></script>
@@ -72,7 +72,8 @@
     <ul class="products columns-4"></ul>
   </section>
 </main>
-{% include 'catalog/home02/snapshot/footer.html' %}
+{% storefront_footer %}
+</div>
 {% include 'catalog/home02/snapshot/overlays.html' %}
 {{ product_data|json_script:'product-data' }}
 <dialog id="product-lightbox" aria-label="Enlarged product image"><button type="button" id="product-lightbox-close" aria-label="Close image viewer">×</button><img id="product-lightbox-image" alt=""><div><button type="button" data-gallery-step="-1" aria-label="Previous enlarged image">‹</button><span id="product-lightbox-count"></span><button type="button" data-gallery-step="1" aria-label="Next enlarged image">›</button></div></dialog>

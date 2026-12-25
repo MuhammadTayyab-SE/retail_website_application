@@ -10,6 +10,7 @@ _configuration = configuration(os.environ)
 SECRET_KEY = _configuration["SECRET_KEY"]
 DEBUG = _configuration["DEBUG"]
 ALLOWED_HOSTS = _configuration["ALLOWED_HOSTS"]
+CSRF_TRUSTED_ORIGINS = _configuration["CSRF_TRUSTED_ORIGINS"]
 DATABASES = _configuration["DATABASES"]
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -40,6 +41,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "catalog.views.deal_navigation",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ]

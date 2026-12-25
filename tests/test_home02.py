@@ -28,13 +28,19 @@ class Home02QARegressionTests(SimpleTestCase):
                 self.assertEqual(html.count('id="homepage-cart-drawer"'), 1)
                 self.assertIn("catalog/home02/snapshot.js?v=", html)
 
+    def test_shop_and_home_share_the_same_navigation_and_search(self):
+        home = render_to_string("catalog/home02/snapshot/header.html")
+        shop = render_to_string("catalog/shop/header.html")
+        self.assertEqual(home.split('<div id="page"', 1)[1], shop.split('<div id="page"', 1)[1])
+        self.assertIn('id="dropdownMenuButton1-query"', shop)
+
     def test_storefront_headers_keep_shopping_links_and_remove_demo_destinations(self):
         for template in ("catalog/home02/snapshot/header.html", "catalog/shop/header.html"):
             with self.subTest(template=template):
                 html = render_to_string(template)
                 self.assertEqual(html.count('href="/" data-live-catalogue>Home</a>'), 2)
                 self.assertEqual(html.count('href="/shop/" data-live-shop>Shop</a>'), 2)
-                self.assertEqual(html.count('href="/#deal-of-the-week"'), 2)
+                self.assertEqual(html.count('href="/#deal-of-the-week"'), 0)
                 self.assertEqual(html.count('aria-label="Open basket"'), 2)
                 self.assertEqual(html.count('aria-label="Customer account"'), 2)
                 self.assertIn('action="/shop/"', html)

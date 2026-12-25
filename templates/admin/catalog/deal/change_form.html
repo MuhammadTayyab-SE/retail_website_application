@@ -1,0 +1,54 @@
+{% extends "admin/change_form.html" %}
+{% load static admin_urls %}
+{% block bodyclass %}{{ block.super }} retail-product-form deal-editor-page{% endblock %}
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/admin/variants.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=4">
+{% endblock %}
+{% block content_title %}
+  <div class="deal-form-heading"><div><p>Deal management</p><h1>{% if add %}Add deal{% else %}Deal details{% endif %}</h1></div></div>
+{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block field_sets %}
+<div class="deal-editor" data-deal-editor>
+  <div class="deal-editor-tabs" role="tablist" aria-label="Deal editor sections">
+    <button type="button" role="tab" data-deal-tab="basic" aria-controls="deal-panel-basic" aria-selected="true">Basic Info</button>
+    <button type="button" role="tab" data-deal-tab="items" aria-controls="deal-panel-items" aria-selected="false" tabindex="-1">Items</button>
+    <button type="button" role="tab" data-deal-tab="pricing" aria-controls="deal-panel-pricing" aria-selected="false" tabindex="-1">Pricing</button>
+    <button type="button" role="tab" data-deal-tab="photos" aria-controls="deal-panel-photos" aria-selected="false" tabindex="-1">Photos</button>
+  </div>
+  <section id="deal-panel-basic" role="tabpanel" data-deal-panel="basic" tabindex="0">
+    {% for fieldset in adminform %}{% if fieldset.name == "Basic Info" %}{% include "admin/catalog/deal/fields.html" %}{% endif %}{% endfor %}
+  </section>
+  <section id="deal-panel-items" role="tabpanel" data-deal-panel="items" tabindex="0" hidden>
+    <header class="deal-item-search">
+      <p>Select at least two distinct SKUs. Customers cannot change the individual bundle quantities.</p>
+      <label for="deal-item-search">Search products or SKUs</label>
+      <input id="deal-item-search" type="search" data-deal-item-search placeholder="Search product name or SKU">
+    </header>
+    {% for inline_admin_formset in inline_admin_formsets %}
+      {% if inline_admin_formset.formset.prefix == "items" %}{% include inline_admin_formset.opts.template %}{% endif %}
+    {% endfor %}
+  </section>
+  <section id="deal-panel-pricing" role="tabpanel" data-deal-panel="pricing" tabindex="0" hidden>
+    {% for fieldset in adminform %}{% if fieldset.name == "Pricing" %}{% include "admin/catalog/deal/fields.html" %}{% endif %}{% endfor %}
+    <aside class="deal-pricing-preview" data-deal-pricing-preview data-url="{% url 'admin:catalog_deal_pricing_preview' %}" aria-live="polite">
+      <p>Original bundle price</p><strong data-deal-original>PKR 0.00</strong>
+      <p>Final deal price</p><strong data-deal-final>PKR 0.00</strong>
+      <p>Customer savings</p><strong data-deal-savings>PKR 0.00</strong>
+      <p data-deal-preview-error class="errorlist"></p>
+    </aside>
+  </section>
+  <section id="deal-panel-photos" role="tabpanel" data-deal-panel="photos" tabindex="0" hidden>
+    {% for inline_admin_formset in inline_admin_formsets %}
+      {% if inline_admin_formset.formset.prefix == "photos" %}{% include inline_admin_formset.opts.template %}{% endif %}
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
+{% block inline_field_sets %}{% endblock %}
+{% block admin_change_form_document_ready %}
+{{ block.super }}
+<script src="{% static 'catalog/admin/deals.js' %}?v=2"></script>
+{% endblock %}

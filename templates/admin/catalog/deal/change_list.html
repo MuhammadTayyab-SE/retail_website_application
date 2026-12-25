@@ -1,0 +1,77 @@
+{% extends "admin/change_list.html" %}
+{% load admin_urls admin_list static %}
+{% block bodyclass %}{{ block.super }} retail-deal-list retail-management-list{% endblock %}
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=3">
+{% endblock %}
+{% block content_title %}
+<div class="retail-page-heading">
+  <div><span class="retail-eyebrow">YOUR RETAIL WORKSPACE</span><h1>Deals</h1><p>Build and manage your bundle offers.</p></div>
+  <div class="retail-heading-actions">
+    {% if has_add_permission %}<a class="retail-button" href="{% url opts|admin_urlname:'add' %}">+ Add deal</a>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block content %}
+<section class="deal-metric-grid" aria-label="Deal overview">
+  <article><span>Total deals</span><strong>{{ deal_metrics.total }}</strong></article>
+  <article><span>Active</span><strong>{{ deal_metrics.active }}</strong></article>
+  <article><span>Inactive</span><strong>{{ deal_metrics.inactive }}</strong></article>
+  <article><span>Homepage visible</span><strong>{{ deal_metrics.homepage }}</strong></article>
+</section>
+<div class="deal-global-state{% if deal_metrics.globally_enabled %} enabled{% else %} disabled{% endif %}" role="status">
+  <span class="deal-state-dot" aria-hidden="true"></span>
+  Deal of the Week is {% if deal_metrics.globally_enabled %}enabled{% else %}globally disabled{% endif %}.
+</div>
+{{ block.super }}
+{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block filters %}{% endblock %}
+{% block search %}
+<div class="deal-table-heading" aria-live="polite">
+  <h2>All deals <span>{{ cl.result_count }}</span></h2>
+  {% if cl.result_count != cl.full_result_count %}<span>{{ cl.result_count }} of {{ cl.full_result_count }} deals</span>{% endif %}
+</div>
+<form method="get" class="deal-filter-bar" role="search">
+  <div class="deal-filter-search"><label for="deal-search">Search deals or SKU</label><input id="deal-search" type="search" name="q" value="{{ cl.query }}" placeholder="Name, slug or SKU" autocomplete="off"></div>
+  <div><label for="deal-status-filter">Status</label><select id="deal-status-filter" name="is_active__exact"><option value="">All statuses</option><option value="1"{% if selected_status == '1' %} selected{% endif %}>Active</option><option value="0"{% if selected_status == '0' %} selected{% endif %}>Inactive</option></select></div>
+  <div><label for="deal-visibility-filter">Homepage</label><select id="deal-visibility-filter" name="show_on_homepage__exact"><option value="">All visibility</option><option value="1"{% if selected_visibility == '1' %} selected{% endif %}>Visible</option><option value="0"{% if selected_visibility == '0' %} selected{% endif %}>Hidden</option></select></div>
+  <div><label for="deal-discount-filter">Pricing method</label><select id="deal-discount-filter" name="discount_type__exact"><option value="">All pricing</option><option value="fixed"{% if selected_discount == 'fixed' %} selected{% endif %}>Fixed price</option><option value="percent"{% if selected_discount == 'percent' %} selected{% endif %}>Percentage</option><option value="amount"{% if selected_discount == 'amount' %} selected{% endif %}>Fixed discount</option></select></div>
+  <div class="deal-filter-actions"><a href="{% url opts|admin_urlname:'changelist' %}">Clear filters</a><button class="retail-button" type="submit">Apply filters</button></div>
+</form>
+{% endblock %}
+{% block result_list %}
+<div class="deal-table-wrap">
+  <table id="result_list" class="deal-table">
+    <thead><tr><th scope="col">Deal</th><th scope="col">Deal price</th><th scope="col">Available</th><th scope="col">Status</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+      {% for item in cl.result_list %}
+      <tr>
+        <th scope="row"><span class="deal-list-identity">
+          {% with photo=item.primary_photo %}
+            {% if photo %}<img class="deal-list-thumb" src="{{ photo.image.url }}" alt="">{% else %}<span class="deal-list-fallback" aria-hidden="true">{{ item.name|first|upper }}</span>{% endif %}
+          {% endwith %}
+          <span><strong>{{ item.name }}</strong><small>{{ item.slug }}</small></span>
+        </span></th>
+        <td data-label="Deal price">
+          <strong>Rs {{ item.selling_price|floatformat:"-2" }}</strong>
+          {% if item.savings %}<del>Rs {{ item.original_total|floatformat:"-2" }}</del>{% endif %}
+          <small>{{ item.get_discount_type_display }}</small>
+        </td>
+        <td data-label="Available"><strong>{{ item.available_bundle_quantity }}</strong> bundles<small>{{ item.items.count }} item{{ item.items.count|pluralize }} per bundle</small></td>
+        <td data-label="Status"><span class="deal-status-badge{% if not item.is_active %} inactive{% endif %}">{% if item.is_active %}Active{% else %}Inactive{% endif %}</span><small class="deal-visibility">{% if item.show_on_homepage %}Homepage{% else %}Hidden{% endif %}</small></td>
+        <td data-label="Updated"><time datetime="{{ item.updated_at|date:'c' }}">{{ item.updated_at|date:"M j, Y" }}</time><small>Order {{ item.display_order }}</small></td>
+        <td class="deal-actions-cell"><div class="deal-row-actions">
+          {% if has_change_permission %}<a class="deal-row-link" href="{% url opts|admin_urlname:'change' item.pk %}">Edit</a>
+          <button class="deal-row-link" type="submit" formaction="{% url 'admin:catalog_deal_toggle_active' item.pk %}" formmethod="post">{% if item.is_active %}Deactivate{% else %}Activate{% endif %}</button>{% endif %}
+          {% if has_delete_permission %}<a class="deal-row-link delete" href="{% url opts|admin_urlname:'delete' item.pk %}">Delete</a>{% endif %}
+        </div></td>
+      </tr>
+      {% empty %}<tr><td colspan="6" class="deal-empty-state"><strong>No deals found</strong><span>Try changing your filters, or add your first bundle deal.</span>{% if has_add_permission %}<a class="retail-button" href="{% url opts|admin_urlname:'add' %}">+ Add deal</a>{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block pagination %}{% pagination cl %}{% endblock %}

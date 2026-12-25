@@ -10,11 +10,16 @@ from catalog.views import (
     catalogue_redirect,
     category_list,
     category_photo,
+    deal_banner,
+    deal_detail,
+    deals,
     home02,
     homepage_category_section,
+    legal_page,
     product_list,
     product_photo,
     public_category_photo,
+    public_deal_photo,
     public_product_photo,
 )
 from checkout import views as checkout_views
@@ -36,6 +41,10 @@ urlpatterns = [
         "banners/<int:pk>/<str:device>/<str:version>/", public_banner_image, name="banner-artwork"
     ),
     path("shop/", shop, name="shop"),
+    path("deals/banner/image/", deal_banner, name="deal-banner"),
+    path("deals/", deals, name="deals"),
+    path("deals/<slug:slug>/", deal_detail, name="deal-detail"),
+    path("deals/photos/<int:pk>/", public_deal_photo, name="deal-photo"),
     path("checkout/", checkout_views.checkout_page, name="checkout"),
     path("checkout/quote/", checkout_views.checkout_quote, name="checkout-quote"),
     path("checkout/place/", checkout_views.checkout_place, name="checkout-place"),
@@ -61,4 +70,5 @@ urlpatterns = [
     path("categories/", category_list, name="category-list"),
     path("products/", product_list, name="product-list"),
     path("products/photos/<int:pk>/", public_product_photo, name="public-product-photo"),
+    path("policies/<slug:slug>/", legal_page, name="legal-page"),
 ]

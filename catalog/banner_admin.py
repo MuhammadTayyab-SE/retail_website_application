@@ -125,6 +125,10 @@ class BannerAdmin(admin.ModelAdmin):
 
         return RequestBannerForm
 
+    def get_queryset(self, request):
+        # Keep retired banner uploads intact and out of the placement editor.
+        return super().get_queryset(request).filter(placement__in=PLACEMENTS.keys())
+
     def get_urls(self):
         return [
             path(
