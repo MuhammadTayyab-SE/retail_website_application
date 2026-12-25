@@ -28,6 +28,29 @@
 #footer-3 .storefront-footer-green .footer-copyright-area {
   background-color: transparent;
 }
+#footer-3 .widget_nav_menu li > [aria-disabled="true"] {
+  color: #e0eee7;
+}
+#footer-3 .footer-newsletter {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 6px;
+}
+#footer-3 .footer-newsletter input {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 0 15px;
+  border: 0;
+  background: #f3f9f5;
+}
+#footer-3 .footer-newsletter button {
+  flex: 0 0 50px;
+  border: 0;
+  background: #ffd200;
+  color: #191d28;
+}
 .page-id-178 #products,
 .page-id-178 #deal-of-the-week,
 .page-id-178 .rtsb-products-container {

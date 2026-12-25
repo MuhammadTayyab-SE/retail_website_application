@@ -256,21 +256,26 @@ class StorefrontSettingsTests(TestCase):
                     self.assertNotIn(f'href="{obsolete_url}"', footer)
                 self.assertIn("Quick Links", footer)
                 self.assertEqual(footer.count('class="footer-item col-xl col-lg-4 col-md-6"'), 5)
-                _, support = footer.split(">Customer Care</h3>", 1)
+                _, policies = footer.split(">Privacy Policy</h3>", 1)
+                policies, newsletter = policies.split(">Sign Up Newsletter</h3>", 1)
                 for slug in ("delivery-terms", "returns-and-exchanges"):
                     self.assertEqual(footer.count(reverse("legal-page", args=[slug])), 1)
-                    self.assertIn(reverse("legal-page", args=[slug]), support)
+                    self.assertIn(reverse("legal-page", args=[slug]), policies)
                 for link in (
-                    reverse("shop"),
-                    reverse("category-list"),
-                    reverse("shop") + "?sale=sale",
-                    reverse("deals"),
+                    reverse("shop") + "?q=Smartphones",
+                    reverse("shop") + "?q=Headphones",
+                    reverse("shop") + "?q=Laptop%20%26%20Tablet",
+                    reverse("shop") + "?q=Monitors",
+                    reverse("shop") + "?q=Printers",
+                    reverse("shop") + "?q=Gadgets",
                     reverse("checkout"),
                     reverse("checkout") + "#checkout-summary-title",
                 ):
                     self.assertIn(f'href="{link}"', footer)
-                self.assertNotIn("Compare", footer)
-                self.assertNotIn("Wishlist", footer)
+                for label in ("My Orders", "Compare", "My account", "Wishlist"):
+                    self.assertIn(f'aria-disabled="true" title="{label} is unavailable"', footer)
+                self.assertIn('aria-label="Email address" disabled', newsletter)
+                self.assertIn('aria-label="Subscribe to the newsletter" disabled', newsletter)
                 self.assertNotIn("payment-logo", footer)
                 self.assertIn("shera-store-logo", footer)
                 self.assertIn('src="/static/catalog/shera-store-logo.png"', footer)

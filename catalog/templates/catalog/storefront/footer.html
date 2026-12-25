@@ -38,21 +38,24 @@
                 <h3 class="widgettitle has-animation">Quick Links</h3>
                 <div class="menu-quick-links-container">
                   <ul id="menu-quick-links" class="menu">
-                    <li><a data-live-shop href="{% url 'shop' %}">Shop</a></li>
-                    <li><a data-live-shop href="{% url 'category-list' %}">Categories</a></li>
-                    <li><a data-live-shop href="{% url 'shop' %}?sale=sale">On Sale</a></li>
-                    <li><a data-live-shop href="{% url 'deals' %}">Deals</a></li>
+                    {% for label in quick_links %}
+                    <li><a data-live-shop href="{% url 'shop' %}?q={{ label|urlencode }}">{{ label }}</a></li>
+                    {% endfor %}
                   </ul>
                 </div>
               </div>
             </div>
             <div class="footer-item col-xl col-lg-4 col-md-6">
               <div id="nav_menu-10" class="widget widget_nav_menu">
-                <h3 class="widgettitle has-animation">Orders</h3>
+                <h3 class="widgettitle has-animation">Accounts</h3>
                 <div class="menu-accoutns-container">
                   <ul id="menu-accoutns" class="menu">
+                    <li><span aria-disabled="true" title="My Orders is unavailable">My Orders</span></li>
                     <li><a data-live-shop href="{% url 'checkout' %}#checkout-summary-title">Cart</a></li>
                     <li><a data-live-shop href="{% url 'checkout' %}">Checkout</a></li>
+                    <li><span aria-disabled="true" title="Compare is unavailable">Compare</span></li>
+                    <li><span aria-disabled="true" title="My account is unavailable">My account</span></li>
+                    <li><span aria-disabled="true" title="Wishlist is unavailable">Wishlist</span></li>
                   </ul>
                 </div>
               </div>
@@ -71,12 +74,12 @@
             </div>
             <div class="footer-item col-xl col-lg-4 col-md-6">
               <div class="widget widget_nav_menu">
-                <h3 class="widgettitle has-animation">Customer Care</h3>
-                <ul class="menu">
-                  {% for page in support_pages %}
-                  <li><a data-live-shop href="{% url 'legal-page' slug=page.slug %}">{{ page.title }}</a></li>
-                  {% endfor %}
-                </ul>
+                <h3 class="widgettitle has-animation">Sign Up Newsletter</h3>
+                <p class="rtin-des" id="footer-newsletter-status">Newsletter sign-up is currently unavailable.</p>
+                <div class="footer-newsletter" aria-describedby="footer-newsletter-status">
+                  <input type="email" placeholder="Type Your E-mail" aria-label="Email address" disabled>
+                  <button type="button" aria-label="Subscribe to the newsletter" disabled><i class="icon-zilly-right-arrow" aria-hidden="true"></i></button>
+                </div>
               </div>
             </div>
           </div>
