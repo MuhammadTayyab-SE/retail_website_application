@@ -222,7 +222,7 @@ class StorefrontSettingsTests(TestCase):
         end = html.index("</footer>", footer_content) + len("</footer>")
         return html[start:end]
 
-    def test_footer_is_shared_dynamic_and_excludes_removed_items(self):
+    def test_footer_is_shared_with_dynamic_details_and_store_links(self):
         self.storefront.store_address = "17 Example Road\nLahore"
         self.storefront.store_phone = "+92 (300) 123-4567"
         self.storefront.facebook_url = "https://social.example/facebook"
@@ -254,10 +254,18 @@ class StorefrontSettingsTests(TestCase):
                 self.assertIn('<a data-live-shop rel="privacy-policy"', footer)
                 for obsolete_url in ("/cart/", "/my-orders/", "/my-account/"):
                     self.assertNotIn(f'href="{obsolete_url}"', footer)
-                self.assertIn(f'href="{reverse("checkout")}"', footer)
+                self.assertIn("Quick Links", footer)
+                for link in (
+                    reverse("shop"),
+                    reverse("category-list"),
+                    reverse("shop") + "?sale=sale",
+                    reverse("deals"),
+                    reverse("checkout"),
+                    reverse("checkout") + "#checkout-summary-title",
+                ):
+                    self.assertIn(f'href="{link}"', footer)
                 self.assertNotIn("Compare", footer)
                 self.assertNotIn("Wishlist", footer)
-                self.assertNotIn("Quick Links", footer)
                 self.assertNotIn("payment-logo", footer)
                 self.assertIn("shera-store-logo", footer)
                 self.assertIn('src="/static/catalog/shera-store-logo.png"', footer)
@@ -265,6 +273,8 @@ class StorefrontSettingsTests(TestCase):
                 self.assertIn("storefront-footer-green", footer)
                 footers.append(footer)
         self.assertTrue(all(footer == footers[0] for footer in footers[1:]))
+        self.assertContains(self.client.get(reverse("checkout")), 'id="checkout-summary-title"')
+        self.assertRedirects(self.client.get(reverse("deals")), reverse("shop") + "?deals=1")
 
     def test_all_policy_pages_render_admin_content_as_escaped_plain_text(self):
         policy_fields = {
