@@ -901,12 +901,13 @@
 :is(#rtsb-container-138192095, #homepage-sale-carousel, .homepage-category-carousel, #rtsb-container-973080080) .homepage-card-actions a,
 :is(#rtsb-container-138192095, #homepage-sale-carousel, .homepage-category-carousel, #rtsb-container-973080080) .homepage-card-cart { min-height: 40px; box-sizing: border-box; }
 @media (max-width: 1024px) {
-  .homepage-deals-grid .homepage-deal-card .homepage-featured-photo {
+  .homepage-deals-grid .homepage-featured-photo {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
     min-width: 0;
+    max-height: var(--carousel-photo-height);
     overflow: hidden;
   }
   .homepage-deals-grid .homepage-featured-price { align-self: start; }
@@ -1107,6 +1108,7 @@
 .woocommerce :is(.rtsb-products-container .price-wrapper, .homepage-deals-grid .price-wrapper, .products .shop-product .rt-price) .retail-price-line--wrap .price > ins {
   order: 0;
   color: var(--zilly-heading-color, #191d28);
+  background: transparent;
   text-decoration: none;
   font-weight: 600;
 }
@@ -1225,10 +1227,6 @@
 .homepage-deals-grid .homepage-deal-card {
   padding:12px; border:1px solid #d8d8d8; border-radius:8px; gap:6px;
 }
-.homepage-deals-grid .homepage-deal-image { height:96px; margin-top:8px; }
-.homepage-deals-grid .homepage-featured-deal-card { grid-column:span 2; grid-row:span 2; padding:20px; }
-.homepage-deals-grid .homepage-featured-deal-card .homepage-deal-image { height:0; min-height:230px; flex:1; }
-.homepage-deals-grid .homepage-featured-deal-card .homepage-deal-content { flex:none; }
 .homepage-deals-grid .homepage-featured-price { width:100%; min-width:0; }
 
 .homepage-deals-grid .homepage-deal-content h3 { margin:5px 0 2px; font-size:14px; line-height:20px; font-weight:400; }
@@ -1242,6 +1240,10 @@
 .woocommerce .homepage-deals-grid .homepage-card-cart:enabled:hover { background:#126344; }
 .homepage-deals-grid .homepage-deal-add:disabled { opacity:1; }
 @media(min-width:1025px) {
+  .homepage-deals-grid .homepage-deal-image { height:96px; margin-top:8px; }
+  .homepage-deals-grid .homepage-featured-deal-card { grid-column:span 2; grid-row:span 2; padding:20px; }
+  .homepage-deals-grid .homepage-featured-deal-card .homepage-deal-image { height:0; min-height:230px; flex:1; }
+  .homepage-deals-grid .homepage-featured-deal-card .homepage-deal-content { flex:none; }
   .homepage-deals-grid:has(> :nth-child(8)) {
     grid-auto-flow:column;
     grid-template-rows:repeat(2,auto);
