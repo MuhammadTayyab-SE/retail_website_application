@@ -252,17 +252,14 @@ class BannerAdminTests(TestCase):
         self.assertContains(no_results, "No matching banners")
         self.assertNotContains(no_results, "Create first banner")
 
-    def test_banners_navigation_is_grouped_under_settings(self):
+    def test_banners_are_accessible_from_settings_overview(self):
         banner_list = reverse("admin:catalog_banner_changelist")
         response = self.client.get(banner_list)
         sidebar = (
             response.content.decode().split('<aside id="nav-sidebar"', 1)[1].split("</aside>")[0]
         )
-        catalog = sidebar.split('data-nav-group="catalog"', 1)[1].split("</details>")[0]
-        settings = sidebar.split('data-nav-group="settings"', 1)[1].split("</details>")[0]
-        self.assertNotIn(banner_list, catalog)
-        self.assertIn(f'href="{banner_list}" aria-current="page"', settings)
-        self.assertTrue(settings.startswith(" open"))
+        self.assertNotIn(banner_list, sidebar)
+        self.assertIn('href="/admin/settings/" aria-current="location"', sidebar)
         self.assertContains(
             self.client.get(reverse("admin:settings")), f'href="{banner_list}">Manage banners'
         )

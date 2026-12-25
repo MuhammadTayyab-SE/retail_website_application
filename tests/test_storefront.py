@@ -341,21 +341,14 @@ class StorefrontSettingsTests(TestCase):
         )
         self.client.force_login(owner)
         settings_url = reverse("admin:catalog_storefrontsettings_change", args=[1])
-        self.assertContains(
-            self.client.get(reverse("admin:settings")), "Storefront details &amp; policies"
-        )
+        overview = self.client.get(reverse("admin:settings"))
+        self.assertContains(overview, "Storefront details &amp; policies")
+        self.assertContains(overview, f'href="{settings_url}">Manage storefront details')
         catalog = self.client.get(reverse("admin:app_list", args=["catalog"]))
         self.assertNotContains(catalog, 'class="model-storefrontsettings"')
-        navigation = catalog.content.decode()
-        catalog_group = navigation.split('data-nav-group="catalog"', 1)[1].split("</details>", 1)[0]
-        settings_group = navigation.split('data-nav-group="settings"', 1)[1].split("</details>", 1)[
-            0
-        ]
-        self.assertNotIn(settings_url, catalog_group)
-        self.assertIn(settings_url, settings_group)
+        self.assertNotContains(catalog, f'href="{settings_url}"')
         editor = self.client.get(settings_url)
-        self.assertContains(editor, 'data-nav-group="settings" open data-nav-current')
-        self.assertContains(editor, f'href="{settings_url}" aria-current="page"')
+        self.assertContains(editor, 'href="/admin/settings/" aria-current="location"')
         for index in range(1, 5):
             self.assertContains(editor, f'href="#storefront-section-{index}"')
             self.assertContains(editor, f'<details id="storefront-section-{index}"')
