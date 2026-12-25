@@ -526,6 +526,13 @@ class StorefrontSettingsAdmin(admin.ModelAdmin):
     )
     list_display = ("__str__",)
 
+    def has_module_permission(self, request):
+        # The editor is linked from Settings.
+        return False
+
+    def response_post_save_change(self, request, obj):
+        return HttpResponseRedirect(reverse("admin:settings"))
+
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name in {
             "store_address",

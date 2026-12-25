@@ -85,11 +85,14 @@ class RetailAdminSite(AdminSite):
         context["can_change_storefront_settings"] = request.user.has_perm(
             "catalog.change_storefrontsettings"
         )
+        context["is_storefront_settings_workspace"] = route.startswith(
+            "catalog_storefrontsettings_"
+        )
         context["is_settings_workspace"] = (
             context["is_banner_workspace"]
             or context["is_news_workspace"]
             or context["is_deal_workspace"]
-            or route.startswith("catalog_storefrontsettings_")
+            or context["is_storefront_settings_workspace"]
             or route in {"settings", "order-settings", "password_change", "password_change_done"}
         )
         context["is_catalog_navigation"] = (

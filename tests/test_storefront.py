@@ -300,7 +300,18 @@ class StorefrontSettingsTests(TestCase):
         self.assertContains(
             self.client.get(reverse("admin:settings")), "Storefront details &amp; policies"
         )
-        self.assertEqual(self.client.get(settings_url).status_code, 200)
+        catalog = self.client.get(reverse("admin:app_list", args=["catalog"]))
+        self.assertNotContains(catalog, 'class="model-storefrontsettings"')
+        navigation = catalog.content.decode()
+        catalog_group = navigation.split('data-nav-group="catalog"', 1)[1].split("</details>", 1)[0]
+        settings_group = navigation.split('data-nav-group="settings"', 1)[1].split("</details>", 1)[
+            0
+        ]
+        self.assertNotIn(settings_url, catalog_group)
+        self.assertIn(settings_url, settings_group)
+        editor = self.client.get(settings_url)
+        self.assertContains(editor, 'data-nav-group="settings" open data-nav-current')
+        self.assertContains(editor, f'href="{settings_url}" aria-current="page"')
 
         response = self.client.post(
             settings_url,
@@ -321,7 +332,7 @@ class StorefrontSettingsTests(TestCase):
                 "_save": "Save",
             },
         )
-        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse("admin:settings"))
         self.storefront.refresh_from_db()
         self.assertEqual(self.storefront.store_address, "Updated store address")
         self.assertEqual(self.storefront.returns_and_exchanges, "Updated returns policy")
