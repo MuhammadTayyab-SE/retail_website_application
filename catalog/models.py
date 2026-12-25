@@ -2,7 +2,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
+from django.core.validators import (
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+    URLValidator,
+)
 from django.db import connection, models, router, transaction
 from django.db.models.functions import Coalesce, Lower, Round, Trim
 from django.db.models.lookups import Exact
@@ -237,6 +242,23 @@ class StorefrontSettings(models.Model):
         max_length=160, blank=True, default="Made for your everyday essentials."
     )
     store_address = models.TextField(blank=True, default="")
+    google_maps_url = models.URLField(
+        verbose_name="Google Maps URL",
+        max_length=2048,
+        blank=True,
+        default="",
+        validators=[
+            URLValidator(schemes=["https"]),
+            RegexValidator(
+                r"\Ahttps://(?:(?:www\.)?google\.com/maps(?=[/?#]|$)|"
+                r"(?:maps\.google\.com|maps\.app\.goo\.gl)(?=[/?#]|$)|"
+                r"goo\.gl/maps(?=[/?#]|$))",
+                "Enter an HTTPS Google Maps link.",
+                code="invalid_google_maps_url",
+            ),
+        ],
+        help_text="Paste the share link for your store. The footer address will open this link.",
+    )
     store_phone = models.CharField(max_length=40, blank=True, default="")
     facebook_url = models.URLField(
         blank=True, default="", validators=[URLValidator(schemes=["http", "https"])]

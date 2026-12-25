@@ -330,7 +330,9 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
                 details_name,
                 {
                     **details_options,
-                    "fields": [field for field in details_options["fields"] if field != "is_active"],
+                    "fields": [
+                        field for field in details_options["fields"] if field != "is_active"
+                    ],
                 },
             )
             fieldsets.append(("Availability", {"fields": ["is_active"]}))
@@ -429,7 +431,6 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
             return HttpResponseRedirect(reverse("admin:catalog_parent_categories"))
         return super().response_post_save_change(request, obj)
 
-
     list_filter = ["is_active", "parent"]
     search_fields = ["name", "=id"]
     list_editable = ["position"]
@@ -493,34 +494,31 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
 class StorefrontSettingsAdmin(admin.ModelAdmin):
     actions = None
     fieldsets = (
-        ("Store contact details", {"fields": ("store_slogan", "store_address", "store_phone")}),
+        (
+            "Store details",
+            {"fields": ("store_slogan", "store_address", "google_maps_url", "store_phone")},
+        ),
         (
             "Social media",
+            {"fields": ("facebook_url", "instagram_url", "x_url", "pinterest_url", "tiktok_url")},
+        ),
+        (
+            "Orders and delivery policies",
             {
                 "fields": (
-                    "facebook_url",
-                    "instagram_url",
-                    "x_url",
-                    "pinterest_url",
-                    "tiktok_url",
-                )
+                    "delivery_terms",
+                    "returns_and_exchanges",
+                    "payment_terms",
+                    "payment_and_pricing",
+                ),
+                "description": "Use plain text and line breaks for paragraphs.",
             },
         ),
         (
-            "Customer policies",
+            "Privacy and terms of use",
             {
-                "fields": (
-                    "returns_and_exchanges",
-                    "payment_terms",
-                    "delivery_terms",
-                    "payment_and_pricing",
-                    "terms_of_use",
-                    "privacy_policy",
-                ),
-                "description": (
-                    "Enter plain text and use line breaks for paragraphs. HTML markup is shown "
-                    "as text on customer-facing pages."
-                ),
+                "fields": ("privacy_policy", "terms_of_use"),
+                "description": "Use plain text and line breaks for paragraphs.",
             },
         ),
     )

@@ -1,0 +1,67 @@
+{% extends "admin/change_form.html" %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    #storefrontsettings_form .storefront-sections {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-block: 0 18px;
+    }
+    #storefrontsettings_form .storefront-sections a {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card-bg);
+    }
+    #storefrontsettings_form .storefront-section { margin-block-end: 12px; }
+    #storefrontsettings_form .storefront-section summary {
+      padding: 14px 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #storefrontsettings_form .storefront-section[open] summary {
+      border-bottom: 1px solid var(--border);
+    }
+    #storefrontsettings_form .storefront-section fieldset {
+      margin: 0;
+      border: 0;
+      box-shadow: none;
+    }
+    #storefrontsettings_form .storefront-section .fieldset-heading { display: none; }
+    #storefrontsettings_form .storefront-section :is(input:not([type="hidden"]), textarea) {
+      box-sizing: border-box;
+      max-width: 100%;
+    }
+    @media (max-width: 767px) {
+      #storefrontsettings_form .storefront-section .form-row .flex-container {
+        display: block;
+      }
+      #storefrontsettings_form .storefront-section .form-row label {
+        display: block;
+        float: none;
+      }
+    }
+  </style>
+{% endblock %}
+
+{% block field_sets %}
+  <nav class="storefront-sections" aria-label="Storefront settings sections">
+    {% for fieldset in adminform %}
+      <a href="#storefront-section-{{ forloop.counter }}">{{ fieldset.name }}</a>
+    {% endfor %}
+  </nav>
+  {% for fieldset in adminform %}
+    <details id="storefront-section-{{ forloop.counter }}" class="storefront-section retail-card"{% if forloop.first or errors %} open{% endif %}>
+      <summary>{{ fieldset.name }}</summary>
+      {% include "admin/includes/fieldset.html" with prefix="storefront" id_prefix=0 id_suffix=forloop.counter0 %}
+    </details>
+  {% endfor %}
+  <script>
+    document.querySelector('.storefront-sections').addEventListener('click', (event) => {
+      const link = event.target.closest('a');
+      if (link) document.getElementById(link.hash.slice(1)).open = true;
+    });
+  </script>
+{% endblock %}

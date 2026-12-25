@@ -261,8 +261,10 @@ class StorefrontSettingsTests(TestCase):
                 )
                 self.assertNotIn(f'href="/shop/?category={hidden.pk}"', quick_links)
                 self.assertIn('href="tel:+923001234567"', footer)
-                self.assertLess(
-                    footer.index("<strong>Location</strong>"), footer.index("17 Example Road")
+                self.assertIn(
+                    'class="icon-zilly-location" aria-hidden="true"></i>\n'
+                    "                    <span>17 Example Road",
+                    footer,
                 )
                 self.assertLess(footer.index("17 Example Road"), footer.index("tel:+923001234567"))
                 self.assertIn(self.storefront.facebook_url, footer)
@@ -354,12 +356,19 @@ class StorefrontSettingsTests(TestCase):
         editor = self.client.get(settings_url)
         self.assertContains(editor, 'data-nav-group="settings" open data-nav-current')
         self.assertContains(editor, f'href="{settings_url}" aria-current="page"')
+        for index in range(1, 5):
+            self.assertContains(editor, f'href="#storefront-section-{index}"')
+            self.assertContains(editor, f'<details id="storefront-section-{index}"')
+        self.assertContains(editor, "Orders and delivery policies")
+        self.assertContains(editor, "Privacy and terms of use")
+        maps_url = "https://maps.app.goo.gl/ExampleStore"
 
         response = self.client.post(
             settings_url,
             {
                 "store_slogan": "Groceries for every day.",
                 "store_address": "Updated store address",
+                "google_maps_url": maps_url,
                 "store_phone": "+92 300 555 0101",
                 "facebook_url": "",
                 "instagram_url": "",
@@ -379,4 +388,21 @@ class StorefrontSettingsTests(TestCase):
         self.storefront.refresh_from_db()
         self.assertEqual(self.storefront.store_slogan, "Groceries for every day.")
         self.assertEqual(self.storefront.store_address, "Updated store address")
+        self.assertEqual(self.storefront.google_maps_url, maps_url)
+        footer = self.footer_from(self.client.get(reverse("home")))
+        self.assertIn(
+            f'href="{maps_url}" target="_blank" rel="noopener noreferrer">'
+            "Updated store address</a>",
+            footer,
+        )
+        self.assertNotIn("<strong>Location</strong>", footer)
+        invalid = self.client.post(
+            settings_url, {"google_maps_url": "https://example.com/maps", "_save": "Save"}
+        )
+        self.assertEqual(
+            invalid.context["adminform"].form.errors["google_maps_url"],
+            ["Enter an HTTPS Google Maps link."],
+        )
+        self.storefront.refresh_from_db()
+        self.assertEqual(self.storefront.google_maps_url, maps_url)
         self.assertEqual(self.storefront.returns_and_exchanges, "Updated returns policy")
