@@ -453,7 +453,10 @@ class AdminVisualIntegrationTests(TestCase):
         header = html.split('<header id="header">')[1].split("</header>")[0]
         self.assertNotIn("Sign out", header)
         self.assertNotIn("Change password", header)
-        self.assertContains(response, '<details class="retail-sidebar-account">')
+        sidebar = html.split('<aside id="nav-sidebar"', 1)[1].split("</aside>", 1)[0]
+        navigation, profile = sidebar.split('<details class="retail-sidebar-account">', 1)
+        self.assertNotIn("Super Admin", navigation)
+        self.assertIn("<small>Super Admin</small>", profile)
         self.assertContains(response, 'action="/admin/logout/"', count=1)
         self.assertNotContains(response, 'href="/admin/password_change/"')
         settings = self.client.get(reverse("admin:settings"))
