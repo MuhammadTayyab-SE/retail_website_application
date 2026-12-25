@@ -11,4 +11,9 @@ def storefront_footer(context):
     storefront = context.get("storefront")
     if storefront is None and context.get("request") is not None:
         storefront = StorefrontSettings.get_settings()
-    return {"storefront": storefront, "policy_pages": POLICY_PAGES}
+    support_slugs = {"delivery-terms", "returns-and-exchanges"}
+    return {
+        "storefront": storefront,
+        "policy_pages": [page for page in POLICY_PAGES if page["slug"] not in support_slugs],
+        "support_pages": [page for page in POLICY_PAGES if page["slug"] in support_slugs],
+    }
