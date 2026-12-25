@@ -261,6 +261,10 @@ class StorefrontSettingsTests(TestCase):
                 )
                 self.assertNotIn(f'href="/shop/?category={hidden.pk}"', quick_links)
                 self.assertIn('href="tel:+923001234567"', footer)
+                self.assertLess(
+                    footer.index("<strong>Location</strong>"), footer.index("17 Example Road")
+                )
+                self.assertLess(footer.index("17 Example Road"), footer.index("tel:+923001234567"))
                 self.assertIn(self.storefront.facebook_url, footer)
                 self.assertNotIn("<form", footer)
                 self.assertNotIn("<a href=", footer)

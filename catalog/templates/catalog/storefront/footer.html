@@ -16,7 +16,12 @@
               <div id="zilly_address-4" class="widget widget_zilly_address">
                 {% if storefront.store_slogan %}<p class="rtin-des">{{ storefront.store_slogan }}</p>{% endif %}
                 <ul class="corporate-address">
-                  {% if storefront.store_address %}<li><i class="icon-zilly-location" aria-hidden="true"></i><span>{{ storefront.store_address|linebreaksbr }}</span></li>{% endif %}
+                  <li>
+                    <i class="icon-zilly-location" aria-hidden="true"></i>
+                    <span><strong>Location</strong><br>
+                      {% if storefront.store_address %}{{ storefront.store_address|linebreaksbr }}{% else %}Store address unavailable{% endif %}
+                    </span>
+                  </li>
                   {% if storefront.phone_uri %}<li><i class="icon-zilly-phone"></i><span><a data-live-shop href="tel:{{ storefront.phone_uri }}">{{ storefront.store_phone }}</a></span></li>{% endif %}
                 </ul>
               </div>
