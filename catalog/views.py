@@ -412,7 +412,7 @@ def legal_page(request, slug):
         request,
         "catalog/storefront/policy_page.html",
         {
-            "policy_title": page["title"],
+            "page_title": page["title"],
             "policy_content": getattr(storefront, page["field"]),
             "storefront": storefront,
         },

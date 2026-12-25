@@ -1,6 +1,7 @@
 from django.http import JsonResponse
 from django.urls import path
 from django.views.decorators.http import require_safe
+from django.views.generic import TemplateView
 
 from catalog.banner_media import public_banner_image
 from catalog.product_views import product_detail, similar_products
@@ -45,6 +46,14 @@ urlpatterns = [
     path("deals/", deals, name="deals"),
     path("deals/<slug:slug>/", deal_detail, name="deal-detail"),
     path("deals/photos/<int:pk>/", public_deal_photo, name="deal-photo"),
+    path(
+        "track-order/",
+        TemplateView.as_view(
+            template_name="catalog/storefront/track_order.html",
+            extra_context={"page_title": "Track My Order"},
+        ),
+        name="track-order",
+    ),
     path("checkout/", checkout_views.checkout_page, name="checkout"),
     path("checkout/quote/", checkout_views.checkout_quote, name="checkout-quote"),
     path("checkout/place/", checkout_views.checkout_place, name="checkout-place"),

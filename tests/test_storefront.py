@@ -284,6 +284,7 @@ class StorefrontSettingsTests(TestCase):
                 for link in (
                     reverse("checkout"),
                     reverse("checkout") + "#checkout-summary-title",
+                    reverse("track-order"),
                 ):
                     self.assertIn(f'href="{link}"', footer)
                 self.assertNotIn("Compare", footer)
@@ -310,6 +311,15 @@ class StorefrontSettingsTests(TestCase):
         self.assertTrue(all(footer == footers[0] for footer in footers[1:]))
         self.assertContains(self.client.get(reverse("checkout")), 'id="checkout-summary-title"')
         self.assertRedirects(self.client.get(reverse("deals")), reverse("shop") + "?deals=1")
+
+    def test_guest_can_open_order_tracking_from_the_footer(self):
+        url = reverse("track-order")
+        footer = self.footer_from(self.client.get(reverse("home")))
+        accounts = footer.split('id="menu-accoutns"', 1)[1].split("</ul>", 1)[0]
+        self.assertIn(f'href="{url}">Track My Order</a>', accounts)
+        response = self.client.get(url)
+        self.assertContains(response, "<h1>Track My Order</h1>")
+        self.assertContains(response, "Online order tracking is coming soon.")
 
     def test_all_policy_pages_render_admin_content_as_escaped_plain_text(self):
         policy_fields = {

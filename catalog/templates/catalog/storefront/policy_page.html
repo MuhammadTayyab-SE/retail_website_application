@@ -1,33 +1,9 @@
-{% load static storefront %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ policy_title }} — Shera Store</title>
-  {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=105">
-  {% include 'catalog/home02/snapshot/vendor.html' %}
-  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=67"></script>
-</head>
-{% include 'catalog/home02/snapshot/header.html' %}
-<main class="storefront-policy-page" id="content">
-  <div class="storefront-policy-page__inner">
-    <nav aria-label="Breadcrumb"><a data-live-shop href="{% url 'home' %}">Home</a><span aria-hidden="true"> / </span><span>{{ policy_title }}</span></nav>
-    <article>
-      <h1>{{ policy_title }}</h1>
-      {% if policy_content %}
-      <div class="storefront-policy-page__content">{{ policy_content|linebreaks }}</div>
-      {% else %}
-      <p class="storefront-policy-page__unpublished" role="status">This policy has not been published yet.</p>
-      {% endif %}
-    </article>
-  </div>
-</main>
-{% storefront_footer %}
-</div>
-{% include 'catalog/home02/snapshot/overlays.html' %}
-<div id="snapshot-status" role="status" aria-live="polite" hidden></div>
-</body>
-</html>
+{% extends "catalog/storefront/information_page.html" %}
+
+{% block page_content %}
+  {% if policy_content %}
+  <div class="storefront-policy-page__content">{{ policy_content|linebreaks }}</div>
+  {% else %}
+  <p class="storefront-policy-page__unpublished" role="status">This policy has not been published yet.</p>
+  {% endif %}
+{% endblock %}
