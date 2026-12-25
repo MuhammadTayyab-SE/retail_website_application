@@ -1,5 +1,10 @@
 <div class="retail-price-line{% if corner_badge or wrap_prices %} retail-price-line--wrap{% endif %}"><p class="price">
-  {% if product.display_variant.is_on_sale %}
+  {% if bundle %}
+  {% if bundle.savings %}
+  <ins><span class="woocommerce-Price-amount amount">PKR {{ bundle.selling_price|floatformat:2 }}</span></ins>
+  <del><span class="woocommerce-Price-amount amount">PKR {{ bundle.original_total|floatformat:2 }}</span></del>
+  {% else %}<span class="woocommerce-Price-amount amount">PKR {{ bundle.selling_price|floatformat:2 }}</span>{% endif %}
+  {% elif product.display_variant.is_on_sale %}
   <ins><span class="woocommerce-Price-amount amount">PKR {{ product.display_variant.selling_price|floatformat:2 }}</span></ins>
   <del><span class="woocommerce-Price-amount amount">PKR {{ product.display_variant.regular_price|floatformat:2 }}</span></del>
   {% else %}<span class="woocommerce-Price-amount amount">PKR {{ product.display_variant.regular_price|floatformat:2 }}</span>{% endif %}

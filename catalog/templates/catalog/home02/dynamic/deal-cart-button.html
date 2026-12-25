@@ -1,0 +1,13 @@
+{% load l10n %}
+<button type="button"
+  class="homepage-deal-add rtsb-add-to-cart-btn{% if carousel %} homepage-card-cart{% if not deal.available_bundle_quantity %} homepage-card-cart-unavailable{% endif %}{% endif %}"
+  data-components="{{ deal.contents }}" data-cart-id="deal-{{ deal.pk }}"
+  data-cart-unit="each"
+  data-cart-stock="{{ deal.available_bundle_quantity }}"
+  data-cart-price="{{ deal.original_total|unlocalize }}"
+  data-cart-sale-price="{{ deal.selling_price|unlocalize }}"
+  data-cart-description="{{ deal.description }}"
+  aria-label="Add {{ deal.name }} bundle to cart"
+  {% if deal.available_bundle_quantity <= 0 %}disabled{% endif %}>
+  <span>{% if not deal.available_bundle_quantity %}Out of stock{% elif carousel %}Add to cart{% else %}Add bundle to cart{% endif %}</span>
+</button>

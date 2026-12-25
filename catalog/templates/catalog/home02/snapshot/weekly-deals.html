@@ -24,7 +24,7 @@
       </div>
       <div class="homepage-deals-grid" tabindex="0" role="group" aria-labelledby="deal-of-the-week-title">
         {% for deal in homepage_deals %}
-          {% include 'catalog/home02/dynamic/deal-card.html' with featured=forloop.first weekly=True %}
+          {% include 'catalog/home02/dynamic/featured-card.html' with bundle=deal featured=forloop.first %}
         {% endfor %}
       </div>
     </div>

@@ -1,8 +1,4 @@
-{% load l10n %}
-<article class="homepage-deal-card{% if weekly %} homepage-sale-card{% endif %}{% if featured %} homepage-featured-deal-card{% endif %}" data-deal-id="{{ deal.pk }}">
-  {% if weekly and deal.discount_percentage %}
-    {% include 'catalog/home02/dynamic/discount-ticket.html' with discount=deal.discount_percentage corner_badge=True %}
-  {% endif %}
+<article class="homepage-deal-card" data-deal-id="{{ deal.pk }}">
   {% with photo=deal.primary_photo %}
   {% if photo %}
     <a class="homepage-deal-image" href="{% url 'deal-detail' deal.slug %}" data-live-catalogue>
@@ -13,20 +9,7 @@
   {% endif %}
   {% endwith %}
   <div class="homepage-deal-content">
-    {% if weekly %}
-    <div class="homepage-deal-price">
-      <div class="homepage-deal-prices retail-price-line retail-price-line--wrap">
-        <strong>PKR {{ deal.selling_price|floatformat:2 }}</strong>
-        {% if deal.savings %}<del>PKR {{ deal.original_total|floatformat:2 }}</del>{% endif %}
-      </div>
-    </div>
-    {% endif %}
     <h3><a href="{% url 'deal-detail' deal.slug %}" data-live-catalogue>{{ deal.name }}</a></h3>
-    {% if weekly %}
-    <p class="homepage-deal-items"><span class="homepage-deal-item-count">{{ deal.items.count }} item{{ deal.items.count|pluralize }} &middot; </span>{% if deal.available_bundle_quantity %}In stock{% else %}Out of stock{% endif %}</p>
-    <p class="deal-saving">Save PKR {{ deal.savings|floatformat:2 }}</p>
-    <div class="homepage-card-actions">
-    {% else %}
     {% if deal.description %}<p>{{ deal.description|truncatewords:18 }}</p>{% endif %}
     <p class="homepage-deal-items">{{ deal.items.count }} item{{ deal.items.count|pluralize }}</p>
     <div class="homepage-deal-prices">
@@ -34,19 +17,6 @@
       <strong>PKR {{ deal.selling_price|floatformat:2 }}</strong>
     </div>
     <p>Save PKR {{ deal.savings|floatformat:2 }}{% if deal.available_bundle_quantity %} &middot; In stock{% endif %}</p>
-    {% endif %}
-    <button type="button"
-      class="homepage-deal-add rtsb-add-to-cart-btn{% if weekly %} homepage-card-cart{% if not deal.available_bundle_quantity %} homepage-card-cart-unavailable{% endif %}{% endif %}"
-      data-components="{{ deal.contents }}" data-cart-id="deal-{{ deal.pk }}"
-      data-cart-unit="each"
-      data-cart-stock="{{ deal.available_bundle_quantity }}"
-      data-cart-price="{{ deal.original_total|unlocalize }}"
-      data-cart-sale-price="{{ deal.selling_price|unlocalize }}"
-      data-cart-description="{{ deal.description }}"
-      aria-label="Add {{ deal.name }} bundle to cart"
-      {% if deal.available_bundle_quantity <= 0 %}disabled{% endif %}>
-      {% if not deal.available_bundle_quantity %}Out of stock{% elif weekly %}Add to cart{% else %}Add bundle to cart{% endif %}
-    </button>
-    {% if weekly %}</div>{% endif %}
+    {% include 'catalog/home02/dynamic/deal-cart-button.html' %}
   </div>
 </article>
