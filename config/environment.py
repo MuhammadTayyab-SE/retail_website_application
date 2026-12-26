@@ -107,6 +107,8 @@ def configuration(env: Mapping[str, str]) -> dict:
         "CUSTOMER_ACCOUNT_ORIGIN": origin,
         "CUSTOMER_GOOGLE_CLIENT_ID": env.get("CUSTOMER_GOOGLE_CLIENT_ID", "").strip(),
         "CUSTOMER_GOOGLE_CLIENT_SECRET": env.get("CUSTOMER_GOOGLE_CLIENT_SECRET", "").strip(),
+        "CUSTOMER_PHONE_REGION": env.get("CUSTOMER_PHONE_REGION", "").strip().upper(),
+        "CUSTOMER_PHONE_BACKEND": env.get("CUSTOMER_PHONE_BACKEND", "").strip(),
         "EMAIL_HOST": email_host,
         "EMAIL_PORT": int(email_port),
         "EMAIL_HOST_USER": email_user,

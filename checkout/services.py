@@ -10,6 +10,7 @@ from django.db.models import Prefetch
 from django.urls import reverse
 
 from access.audit import record
+from access.customer_phone import consume_checkout_phone
 from catalog.inventory import quantity_text, record_stock_movement
 from catalog.models import (
     Deal,
@@ -472,7 +473,9 @@ def quote_snapshot(lines, totals):
 
 
 @transaction.atomic
-def place_order(items, details, user, browser_owner, accepted_quote):
+def place_order(
+    items, details, user, browser_owner, accepted_quote, *, require_verified_phone=False
+):
     quantities, fractional, deal_quantities = cart_quantities(items)
     variant_lines = sorted(
         [
@@ -536,6 +539,8 @@ def place_order(items, details, user, browser_owner, accepted_quote):
             )
             + "Review the refreshed total before placing your order again."
         )
+    if require_verified_phone and not consume_checkout_phone(browser_owner, user, details["phone"]):
+        raise CheckoutError("Verify your phone number before placing the order.")
     order.subtotal, order.delivery_fee = totals["subtotal"], totals["delivery_fee"]
     order.tax, order.total = totals["tax"], totals["total"]
     order.policy_snapshot = {

@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower, Trim
 from django.utils import timezone
@@ -54,9 +55,30 @@ class CustomerProfile(models.Model):
 
 
 class CustomerAuthSettings(models.Model):
+    class PhoneChannel(models.TextChoices):
+        SMS = "sms", "SMS"
+        WHATSAPP = "whatsapp", "WhatsApp"
+
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     registration_enabled = models.BooleanField(default=False)
     google_enabled = models.BooleanField(default=False)
+    sms_enabled = models.BooleanField(default=False)
+    whatsapp_enabled = models.BooleanField(default=False)
+    preferred_phone_channel = models.CharField(
+        max_length=8, choices=PhoneChannel, default=PhoneChannel.SMS
+    )
+    phone_code_expiry = models.PositiveSmallIntegerField(
+        default=300, validators=[MinValueValidator(60), MaxValueValidator(600)]
+    )
+    phone_resend_delay = models.PositiveSmallIntegerField(
+        default=60, validators=[MinValueValidator(30), MaxValueValidator(180)]
+    )
+    phone_max_attempts = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(3), MaxValueValidator(8)]
+    )
+    phone_hourly_limit = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(2), MaxValueValidator(10)]
+    )
 
     class Meta:
         verbose_name = "customer authentication settings"
@@ -88,6 +110,21 @@ class CustomerGoogleIdentity(models.Model):
         CustomerProfile, on_delete=models.CASCADE, related_name="google_identity"
     )
     subject = models.CharField(max_length=255, unique=True)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CheckoutPhoneChallenge(models.Model):
+    scope_key = models.CharField(max_length=64, primary_key=True, editable=False)
+    phone_key = models.CharField(max_length=64)
+    verifier = models.CharField(max_length=64)
+    generation = models.UUIDField()
+    expires_at = models.DateTimeField(db_index=True)
+    resend_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    delivered = models.BooleanField(default=False)
 
     class Meta:
         default_permissions = ()

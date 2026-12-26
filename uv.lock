@@ -192,6 +192,15 @@ wheels = [
 ]
 
 [[package]]
+name = "phonenumberslite"
+version = "9.0.46"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/9e/4f37c61b6553f4022d4f82d3f3e894856ff14b1a5d220506f5253d8f6e9b/phonenumberslite-9.0.46.tar.gz", hash = "sha256:94f56d6cef6d523fe595352e13b65654a5e61674312b053da3f089eb912b7bad", size = 297435, upload-time = "2026-12-21T11:41:52.599Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/34/00/98763f321f5541b3d75ba66dfbffdd872ef43d5c527486e5b41d92487f6b/phonenumberslite-9.0.46-py2.py3-none-any.whl", hash = "sha256:cce019b783dadabbb0f4dd30b8eb21197648291e310e8fbcd534cdc7a5f1a30c", size = 473985, upload-time = "2026-12-21T11:41:51.333Z" },
+]
+
+[[package]]
 name = "pillow"
 version = "12.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -299,6 +308,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "authlib" },
     { name = "django" },
+    { name = "phonenumberslite" },
     { name = "pillow" },
     { name = "psycopg", extra = ["binary"] },
     { name = "reportlab" },
@@ -315,6 +325,7 @@ dev = [
 requires-dist = [
     { name = "authlib", specifier = ">=1.7,<2" },
     { name = "django", specifier = ">=5.2,<5.3" },
+    { name = "phonenumberslite", specifier = ">=9,<10" },
     { name = "pillow", specifier = ">=12,<13" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "reportlab", specifier = ">=4,<5" },

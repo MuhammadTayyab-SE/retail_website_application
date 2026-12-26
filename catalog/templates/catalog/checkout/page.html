@@ -7,10 +7,10 @@
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=105">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=4">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=5">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=64"></script>
-  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=6"></script>
+  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=7"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="checkout-page">
@@ -30,6 +30,23 @@
           <div class="checkout-fields">
             <div><label for="{{ form.email.id_for_label }}">Email address <span aria-hidden="true">*</span></label>{{ form.email }}{{ form.email.errors }}</div>
             <div><label for="{{ form.phone.id_for_label }}">Phone number <span aria-hidden="true">*</span></label>{{ form.phone }}{{ form.phone.errors }}</div>
+            <div class="checkout-field-wide" id="checkout-phone-verification" data-url="{% url 'checkout-phone' %}">
+              {% if phone_channels %}
+                <div class="checkout-phone-actions">
+                  {% for channel in phone_channels %}
+                    <button type="button" data-send-code="{{ channel }}" data-live-shop>Send code by {{ channel.label }}</button>
+                  {% endfor %}
+                </div>
+                <div id="checkout-phone-code-row" hidden>
+                  <label for="checkout-phone-code">Verification code</label>
+                  <input type="text" id="checkout-phone-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+                  <button type="button" id="checkout-verify-code" data-live-shop>Verify code</button>
+                </div>
+              {% else %}
+                <p>Phone verification is temporarily unavailable. Please return later to place your order.</p>
+              {% endif %}
+              <p id="checkout-phone-status" role="status"></p>
+            </div>
           </div>
         </section>
         <section class="checkout-section" aria-labelledby="checkout-address-title">

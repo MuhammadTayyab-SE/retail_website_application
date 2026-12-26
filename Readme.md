@@ -239,3 +239,24 @@ link Google from **My account**, after confirming their password. A Google
 account with an externally hosted email must confirm the storefront's
 verification email. Google-only customers can set a local password through
 the reset email if they lose access to Google or the administrator disables it.
+
+### Checkout phone verification
+
+Checkout accepts international numbers and stores them in E.164 format. Set
+`CUSTOMER_PHONE_REGION` to the store's two-letter numbering region if shoppers
+should be able to enter local numbers without a country code.
+
+Apply access migration 0006. A production SMS/WhatsApp provider still needs to
+be selected and configured. Set `CUSTOMER_PHONE_BACKEND` to the import path of
+the retailer's configured backend class. The class implements
+`ready(channel)` for local configuration readiness and
+`send(channel=..., phone=..., code=...)` for delivery. The two channel
+identifiers are `sms` and `whatsapp`. Return true only on confirmed acceptance
+by the delivery service. Keep calls time-bounded and credentials in deployment
+secrets. Exclude verification requests and responses from body logging.
+
+After checking live delivery, enable the channel or channels in **Settings
+Overview → Customer authentication** and choose the preferred channel.
+Both guests and signed-in customers must verify their number before ordering.
+If delivery fails, shoppers can retry or choose another enabled channel.
+Schedule `purge_customer_auth_throttles` to clean up expired challenges.

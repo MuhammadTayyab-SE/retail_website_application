@@ -23,6 +23,7 @@ from access.models import (
     CustomerEmailRequest,
     CustomerProfile,
 )
+from tests.customer_phone_fixtures import phone_admin_fields
 
 
 @override_settings(
@@ -251,7 +252,7 @@ class CustomerEmailAuthenticationTests(TestCase):
             self.client.get(reverse("admin:settings"), secure=True), "Customer authentication"
         )
         self.assertContains(self.client.get(url, secure=True), "Configured")
-        disabled = self.client.post(url, {"_save": "Save"}, secure=True)
+        disabled = self.client.post(url, {**phone_admin_fields(), "_save": "Save"}, secure=True)
         self.assertEqual(disabled.status_code, 302)
         self.assertFalse(CustomerAuthSettings.registration_is_enabled())
         self.assertTrue(
@@ -259,7 +260,9 @@ class CustomerEmailAuthenticationTests(TestCase):
         )
         with override_settings(EMAIL_HOST=""):
             invalid = self.client.post(
-                url, {"registration_enabled": "on", "_save": "Save"}, secure=True
+                url,
+                {**phone_admin_fields(), "registration_enabled": "on", "_save": "Save"},
+                secure=True,
             )
             self.assertContains(invalid, "Configure the email transport")
             self.assertContains(self.signup(), "Registration is currently closed")

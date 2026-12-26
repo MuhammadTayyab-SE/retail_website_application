@@ -14,6 +14,7 @@ from joserfc.jwk import RSAKey
 
 from access.customer_google import GOOGLE_FLOW, GOOGLE_ISSUER
 from access.models import AuditEvent, CustomerAuthSettings, CustomerGoogleIdentity, CustomerProfile
+from tests.customer_phone_fixtures import phone_admin_fields
 
 
 @override_settings(
@@ -191,17 +192,19 @@ class CustomerGoogleAuthenticationTests(TestCase):
         self.complete(self.start())
         self.client.force_login(admin)
         with override_settings(EMAIL_HOST=""):
-            response = self.client.post(route, {}, secure=True)
+            response = self.client.post(route, phone_admin_fields(), secure=True)
             self.assertContains(response, "Configure email recovery")
         self.assertTrue(CustomerAuthSettings.objects.get().google_enabled)
-        response = self.client.post(route, {}, secure=True)
+        response = self.client.post(route, phone_admin_fields(), secure=True)
         self.assertEqual(response.status_code, 302)
         self.assertFalse(CustomerAuthSettings.objects.get().google_enabled)
         self.assertTrue(
             AuditEvent.objects.filter(action="customer_google_setting_changed").exists()
         )
         with override_settings(CUSTOMER_GOOGLE_CLIENT_SECRET=""):
-            response = self.client.post(route, {"google_enabled": "on"}, secure=True)
+            response = self.client.post(
+                route, {**phone_admin_fields(), "google_enabled": "on"}, secure=True
+            )
             self.assertContains(response, "Configure Google and the HTTPS storefront origin first.")
         response = self.client.get(route, secure=True)
         self.assertNotContains(response, "test-client-secret")

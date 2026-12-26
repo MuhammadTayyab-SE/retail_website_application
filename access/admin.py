@@ -14,6 +14,7 @@ from django.utils.html import format_html, format_html_join
 
 from access.audit import record
 from access.customer_auth import customers, email_ready, google_ready
+from access.customer_phone import phone_backend
 from access.models import AuditEvent, CustomerAuthSettings, CustomerProfile, Role, WorkerProfile
 from config.admin import site
 
@@ -253,10 +254,21 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
         return super().changeform_view(request, object_id, form_url, context)
 
 
+PHONE_SETTING_FIELDS = (
+    "sms_enabled",
+    "whatsapp_enabled",
+    "preferred_phone_channel",
+    "phone_code_expiry",
+    "phone_resend_delay",
+    "phone_max_attempts",
+    "phone_hourly_limit",
+)
+
+
 class CustomerAuthSettingsForm(forms.ModelForm):
     class Meta:
         model = CustomerAuthSettings
-        fields = ("registration_enabled", "google_enabled")
+        fields = ("registration_enabled", "google_enabled", *PHONE_SETTING_FIELDS)
         help_texts = {
             "google_enabled": (
                 "Customers who use Google can set an email password through account recovery."
@@ -289,12 +301,46 @@ class CustomerAuthSettingsForm(forms.ModelForm):
                 )
         return enabled
 
+    def clean(self):
+        cleaned = super().clean()
+        backend = phone_backend()
+        channels = CustomerAuthSettings.PhoneChannel
+        enabled = []
+        for field, channel in (
+            ("sms_enabled", channels.SMS),
+            ("whatsapp_enabled", channels.WHATSAPP),
+        ):
+            if cleaned.get(field):
+                enabled.append(channel)
+                if not backend or not backend.ready(channel):
+                    self.add_error(field, "Configure this delivery channel before enabling it.")
+        if enabled and cleaned.get("preferred_phone_channel") not in enabled:
+            self.add_error("preferred_phone_channel", "Choose an enabled delivery channel.")
+        if not enabled and (
+            self.initial.get("sms_enabled") or self.initial.get("whatsapp_enabled")
+        ):
+            self.add_error(None, "Keep at least one phone verification channel enabled.")
+        return cleaned
+
 
 @admin.register(CustomerAuthSettings, site=site)
 class CustomerAuthSettingsAdmin(admin.ModelAdmin):
     form = CustomerAuthSettingsForm
-    fields = ("registration_enabled", "email_delivery", "google_enabled", "google_connection")
-    readonly_fields = ("email_delivery", "google_connection")
+    fieldsets = (
+        (
+            "Email and Google sign-in",
+            {
+                "fields": (
+                    "registration_enabled",
+                    "email_delivery",
+                    "google_enabled",
+                    "google_connection",
+                )
+            },
+        ),
+        ("Checkout phone verification", {"fields": ("phone_delivery", *PHONE_SETTING_FIELDS)}),
+    )
+    readonly_fields = ("email_delivery", "google_connection", "phone_delivery")
 
     def has_module_permission(self, request):
         return False
@@ -312,6 +358,13 @@ class CustomerAuthSettingsAdmin(admin.ModelAdmin):
     @admin.display(description="Google sign-in configuration")
     def google_connection(self, obj):
         return "Configured" if google_ready() else "Configuration required"
+
+    @admin.display(description="Phone delivery configuration")
+    def phone_delivery(self, obj):
+        backend = phone_backend()
+        channels = CustomerAuthSettings.PhoneChannel
+        ready = [channel.label for channel in channels if backend and backend.ready(channel)]
+        return ", ".join(ready) if ready else "Configuration required"
 
     def save_model(self, request, obj, form, change):
         previous = CustomerAuthSettings.objects.select_for_update().get(pk=obj.pk)
@@ -333,6 +386,19 @@ class CustomerAuthSettingsAdmin(admin.ModelAdmin):
                 "access.customerauthsettings",
                 obj.pk,
                 details={"before": previous.google_enabled, "after": obj.google_enabled},
+                request=request,
+            )
+        phone_changes = {
+            field: {"before": getattr(previous, field), "after": getattr(obj, field)}
+            for field in PHONE_SETTING_FIELDS
+            if getattr(previous, field) != getattr(obj, field)
+        }
+        if phone_changes:
+            record(
+                "customer_phone_settings_changed",
+                "access.customerauthsettings",
+                obj.pk,
+                details={"changes": phone_changes},
                 request=request,
             )
 

@@ -41,7 +41,8 @@ async function page({ payload, fail = false, pickup = false, empty = false }) {
   const edits = [];
   const runtime = {
     document: {
-      querySelector: node, createElement: element,
+      querySelector: selector => selector === '#checkout-phone-code' ? null : node(selector),
+      createElement: element,
       querySelectorAll: selector => selector === '.checkout-delivery-only' ? [deliverySection] : [],
       addEventListener() {},
       dispatchEvent(event) { if (event.type === 'snapshot:edit-cart') edits.push(event.detail); },

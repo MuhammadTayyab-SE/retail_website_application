@@ -2,12 +2,23 @@ import json
 import uuid
 
 from django.core import signing
+from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST
 
+from access.customer_phone import (
+    PhoneVerificationError,
+    normalize_phone,
+    phone_backend,
+    phone_channels,
+    send_code,
+    verify_code,
+)
+from access.models import CustomerAuthSettings
 from catalog.inventory import quantity_text
 from catalog.views import storefront_categories
 from checkout.forms import CheckoutForm
@@ -45,6 +56,7 @@ def checkout_page(request):
     browser_owner(request)
     attempt = str(uuid.uuid4())
     policy = DeliveryPolicy.objects.filter(pk=1).first()
+    channels = phone_channels(CustomerAuthSettings.objects.filter(pk=1).first(), phone_backend())
     form = CheckoutForm(
         policy=policy,
         initial={
@@ -59,6 +71,7 @@ def checkout_page(request):
         "catalog/checkout/page.html",
         {
             "form": form,
+            "phone_channels": channels,
             "checkout_enabled": bool(
                 policy
                 and policy.enabled
@@ -153,12 +166,33 @@ def checkout_place(request):
             request.user,
             browser_owner(request),
             accepted_quote,
+            require_verified_phone=True,
         )
     except CheckoutError as error:
         return JsonResponse({"error": str(error)}, status=409)
     return JsonResponse(
         {"confirmation_url": reverse("checkout-confirmation", args=[order.public_id])}
     )
+
+
+@never_cache
+@require_POST
+@sensitive_variables()
+def checkout_phone(request):
+    try:
+        data = request_json(request)
+        phone = normalize_phone(data.get("phone"))
+        owner = browser_owner(request)
+        if data.get("action") == "send":
+            send_code(request, owner, phone, data.get("channel"))
+            return JsonResponse({"message": "Verification code sent."})
+        if data.get("action") == "verify" and verify_code(request, owner, phone, data.get("code")):
+            return JsonResponse({"message": "Phone number verified."})
+        raise PhoneVerificationError("The verification code is invalid or expired.")
+    except ValidationError as error:
+        return JsonResponse({"error": error.messages[0]}, status=400)
+    except (CheckoutError, PhoneVerificationError) as error:
+        return JsonResponse({"error": str(error)}, status=400)
 
 
 def owned_order_or_404(request, public_id):

@@ -72,11 +72,17 @@ callback before enabling live sign-in. Independent PM review and QA are pending.
 
 ### [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) - Verify checkout phone numbers using SMS and WhatsApp
 
-**Backlog**. Dependencies are ACCOUNT-02.
+**In QA**. Dependencies are ACCOUNT-02.
 
 - Add bounded runtime channel configuration, E.164 normalization, expiring protected OTPs and atomic consumption with resend, attempts and abuse limits.
 - Bind proof to the exact number and account or guest session. Enforce it in existing order creation for both shopper types and fail closed on delivery outage.
 - Test both channels and fallback, replay, concurrent verification, changed numbers and checkout/guest/COD regressions.
+
+Developer verification passed 438 Django tests, 31 JavaScript tests, migration
+drift checks, and Ruff. Chrome verified SMS and WhatsApp controls at 1440, 768,
+and 390 px using a test transport. Live delivery requires a selected provider
+and credentials. No production provider has been selected. Independent PM review
+and QA are pending.
 
 ### [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) - Build account navigation, dashboard, profile and addresses
 
