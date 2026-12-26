@@ -81,7 +81,13 @@ class CustomerEmailAuthenticationTests(TestCase):
 
     def test_registration_requires_verified_email_and_does_not_enumerate_duplicates(self):
         response = self.signup()
-        self.assertRedirects(response, reverse("customer:login"), fetch_redirect_response=False)
+        self.assertRedirects(
+            response, reverse("customer:check-email"), fetch_redirect_response=False
+        )
+        guidance = self.client.get(response.url, secure=True)
+        self.assertContains(guidance, "Check your email")
+        self.assertContains(guidance, reverse("customer:resend"))
+        self.assertNotContains(guidance, "shopper@example.test")
         profile = CustomerProfile.objects.select_related("user").get()
         self.assertEqual(profile.email, "shopper@example.test")
         self.assertIsNone(profile.email_verified_at)
@@ -140,7 +146,8 @@ class CustomerEmailAuthenticationTests(TestCase):
         with TemporaryDirectory() as outbox, self.settings(EMAIL_FILE_PATH=outbox):
             login_url = reverse("customer:login")
             self.assertContains(self.client.get(login_url), reverse("customer:signup"))
-            self.assertEqual(self.signup().url, login_url)
+            guidance = self.client.get(self.signup().url)
+            self.assertContains(guidance, "check the email outbox")
             self.deliver_queued_mail()
             message_file = next(Path(outbox).glob("*.log"))
             message = message_from_bytes(message_file.read_bytes())
@@ -172,7 +179,7 @@ class CustomerEmailAuthenticationTests(TestCase):
             self.client.post(
                 reverse("customer:resend"), {"email": "unknown@example.test"}, secure=True
             ),
-            reverse("customer:login"),
+            reverse("customer:check-email"),
             fetch_redirect_response=False,
         )
         self.client.post(self.last_email_path(), secure=True)

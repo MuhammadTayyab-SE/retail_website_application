@@ -125,15 +125,27 @@ def signup(request):
         data = form.cleaned_data
         if allowed_attempt(request, "signup", data["email"], subject_limit=4, ip_limit=30):
             register_customer(data["name"], data["email"], data["password"])
-        messages.info(request, EMAIL_NOTICE)
-        return redirect("customer:login")
+        return redirect("customer:check-email")
     return account_form(
         request,
         "Create account",
         "Create account",
         form,
+        notice="Verify your email address before signing in.",
         show_google=request.user.is_anonymous and google_available(),
     )
+
+
+@account_page
+@require_http_methods(["GET", "HEAD"])
+def check_email(request):
+    notice = (
+        "If the address is eligible, we’ll send a verification link. "
+        "Open it within one hour to finish creating your account."
+    )
+    if settings.DEBUG and settings.CUSTOMER_DEV_EMAIL_OUTBOX:
+        notice += " For this local site, check the email outbox."
+    return account_form(request, "Check your email", notice=notice, show_resend=True)
 
 
 @account_page
@@ -160,6 +172,8 @@ def email_request(request, *, verify):
             profile = customers().filter(email=email, email_verified_at__isnull=verify).first()
             if profile and (verify or can_reset_password(profile)):
                 queue_account_email(profile, verify=verify)
+        if verify:
+            return redirect("customer:check-email")
         messages.info(request, EMAIL_NOTICE)
         return redirect("customer:login")
     return account_form(request, title, "Send email", form)
