@@ -1,0 +1,250 @@
+from functools import wraps
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import (
+    authenticate,
+    get_user_model,
+    login,
+    logout,
+    update_session_auth_hash,
+)
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
+from django.contrib.auth.tokens import default_token_generator
+from django.contrib.auth.views import redirect_to_login
+from django.db import transaction
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_http_methods, require_POST
+
+from access.audit import record
+from access.customer_auth import (
+    allowed_attempt,
+    customers,
+    email_ready,
+    queue_account_email,
+    register_customer,
+    verification_matches,
+)
+from access.customer_forms import CustomerEmailForm, CustomerSignInForm, CustomerSignupForm
+from access.models import CustomerAuthSettings
+
+EMAIL_NOTICE = "If the address is eligible, we will send an email with the next step."
+DELIVERY_UNAVAILABLE = "Email is temporarily unavailable. Please try again later."
+
+
+def account_page(view):
+    @sensitive_post_parameters()
+    @never_cache
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not settings.DEBUG and not request.is_secure():
+            response = HttpResponseBadRequest("Customer account pages require HTTPS.")
+        elif not settings.DEBUG and not settings.CUSTOMER_ACCOUNT_ORIGIN:
+            response = HttpResponse("Customer accounts are temporarily unavailable.", status=503)
+        else:
+            response = view(request, *args, **kwargs)
+        response["Referrer-Policy"] = "strict-origin"
+        return response
+
+    return wrapped
+
+
+def customer_required(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if request.user.is_authenticated:
+            profile = customers().filter(user=request.user, email_verified_at__isnull=False).first()
+            if profile:
+                return view(request, profile, *args, **kwargs)
+        return redirect_to_login(request.get_full_path(), reverse("customer:login"))
+
+    return wrapped
+
+
+def account_form(request, title, action="", form=None, **context):
+    return render(
+        request,
+        "catalog/storefront/account_form.html",
+        {"page_title": title, "action": action, "form": form, **context},
+    )
+
+
+@account_page
+@require_http_methods(["GET", "POST"])
+def sign_in(request):
+    next_url = request.POST.get("next", request.GET.get("next", ""))
+    if not (
+        next_url.startswith("/") and url_has_allowed_host_and_scheme(next_url, allowed_hosts=set())
+    ):
+        next_url = ""
+    form = CustomerSignInForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"]
+        if allowed_attempt(request, "login", email, subject_limit=8, ip_limit=100):
+            profile = customers().filter(email=email).first()
+            user = authenticate(
+                request,
+                username=profile.user.username if profile else "",
+                password=form.cleaned_data["password"],
+            )
+            if user and profile and user.pk == profile.user_id and profile.email_verified_at:
+                login(request, user)
+                return redirect(next_url or "customer:home")
+        form.add_error(None, "Unable to sign in. Check your details or try again later.")
+    return account_form(
+        request,
+        "Sign in",
+        "Sign in",
+        form,
+        next_url=next_url,
+        show_sign_in_help=True,
+        registration_available=email_ready() and CustomerAuthSettings.registration_is_enabled(),
+    )
+
+
+@account_page
+@require_http_methods(["GET", "POST"])
+def signup(request):
+    if not email_ready() or not CustomerAuthSettings.registration_is_enabled():
+        return account_form(request, "Create account", notice="Registration is currently closed.")
+    form = CustomerSignupForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        if allowed_attempt(request, "signup", data["email"], subject_limit=4, ip_limit=30):
+            register_customer(data["name"], data["email"], data["password"])
+        messages.info(request, EMAIL_NOTICE)
+        return redirect("customer:login")
+    return account_form(request, "Create account", "Create account", form)
+
+
+@account_page
+@require_http_methods(["GET", "POST"])
+def resend_verification(request):
+    return email_request(request, verify=True)
+
+
+@account_page
+@require_http_methods(["GET", "POST"])
+def reset_request(request):
+    return email_request(request, verify=False)
+
+
+def email_request(request, *, verify):
+    title = "Resend verification email" if verify else "Reset password"
+    if not email_ready():
+        return account_form(request, title, notice=DELIVERY_UNAVAILABLE)
+    form = CustomerEmailForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"]
+        operation = "resend" if verify else "reset"
+        if allowed_attempt(request, operation, email, subject_limit=4, ip_limit=30):
+            profile = customers().filter(email=email, email_verified_at__isnull=verify).first()
+            if profile and (verify or profile.user.has_usable_password()):
+                queue_account_email(profile, verify=verify)
+        messages.info(request, EMAIL_NOTICE)
+        return redirect("customer:login")
+    return account_form(request, title, "Send email", form)
+
+
+@account_page
+@require_http_methods(["GET", "POST"])
+def verify(request, pk, token):
+    title = "Verify email"
+    if request.method == "POST":
+        if not allowed_attempt(request, "verify", pk, subject_limit=10, ip_limit=60):
+            return account_form(request, title, notice="Please try again later.")
+        with transaction.atomic():
+            profile = customers().select_for_update(of=("self", "user")).filter(pk=pk).first()
+            if verification_matches(profile, token):
+                profile.email_verified_at = timezone.now()
+                profile.save(update_fields=["email_verified_at"])
+                record("customer_email_verified", "access.customerprofile", profile.pk)
+                messages.success(request, "Your email is verified. You can sign in.")
+                return redirect("customer:login")
+    elif verification_matches(customers().filter(pk=pk).first(), token):
+        return account_form(request, title, "Verify email", confirm=True)
+    return account_form(
+        request, title, notice="This verification link is invalid or expired.", show_resend=True
+    )
+
+
+def reset_form(request, query, token):
+    profile = query.first()
+    if (
+        not profile
+        or not profile.user.has_usable_password()
+        or not default_token_generator.check_token(profile.user, token)
+    ):
+        return None
+    return SetPasswordForm(profile.user, request.POST if request.method == "POST" else None)
+
+
+@account_page
+@require_http_methods(["GET", "POST"])
+def reset_confirm(request, pk, token):
+    title = "Set a new password"
+    query = customers().filter(pk=pk, email_verified_at__isnull=False)
+    if request.method == "POST":
+        if not allowed_attempt(request, "reset-confirm", pk, subject_limit=10, ip_limit=60):
+            return account_form(request, title, notice="Please try again later.")
+        with transaction.atomic():
+            form = reset_form(request, query.select_for_update(of=("self", "user")), token)
+            if form and form.is_valid():
+                form.save()
+                record("customer_password_reset", "access.customerprofile", pk)
+                messages.success(request, "Your password has been reset. Sign in with it now.")
+                return redirect("customer:login")
+    else:
+        form = reset_form(request, query, token)
+    if form is None:
+        return account_form(
+            request, title, notice="This reset link is invalid or expired.", show_reset=True
+        )
+    return account_form(request, title, "Reset password", form)
+
+
+@account_page
+@require_http_methods(["GET", "HEAD"])
+@customer_required
+def account_home(request, profile):
+    return account_form(request, "My account", profile=profile)
+
+
+@account_page
+@require_http_methods(["GET", "POST"])
+@customer_required
+def password_change(request, profile):
+    title = "Change password"
+    if request.method == "POST" and not allowed_attempt(
+        request, "password-change", profile.pk, subject_limit=8, ip_limit=100
+    ):
+        return account_form(request, title, notice="Please try again later.")
+    if request.method == "POST":
+        with transaction.atomic():
+            user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
+            if user.get_session_auth_hash() != request.user.get_session_auth_hash():
+                return HttpResponseForbidden()
+            form = PasswordChangeForm(user, request.POST)
+            if form.is_valid():
+                form.save()
+                update_session_auth_hash(request, user)
+                record("customer_password_changed", "access.customerprofile", profile.pk)
+                messages.success(request, "Your password was changed.")
+                return redirect("customer:home")
+    else:
+        form = PasswordChangeForm(request.user)
+    return account_form(request, title, "Change password", form)
+
+
+@account_page
+@require_POST
+@customer_required
+def sign_out(request, profile):
+    logout(request)
+    return redirect("home")

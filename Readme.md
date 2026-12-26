@@ -191,3 +191,35 @@ The dashboard includes product counts and recent products; lists paginate at
 25 rows with search and status/category/unit filters. See
 [CINV-03 evidence](docs/tickets/CINV-03.md) for current checks and limitations;
 older MVP ticket evidence describes those earlier revisions only.
+
+## Customer account email
+
+Apply the access migrations before enabling registration. In Retail Admin, open
+**Settings Overview ? Customer authentication**. Registration starts closed.
+Configure a storefront origin, sender address, and SMTP transport through
+`CUSTOMER_ACCOUNT_ORIGIN`, `CUSTOMER_EMAIL_FROM`, and `CUSTOMER_SMTP_HOST`.
+SMTP uses STARTTLS. Set `CUSTOMER_SMTP_PORT` if the relay differs from 587 and
+configure `CUSTOMER_SMTP_USER` and `CUSTOMER_SMTP_PASSWORD` together if needed.
+Keep credentials in environment configuration. The readiness indicator checks
+configuration. Confirm provider delivery separately before opening registration.
+
+The storefront origin must use an allowed host. Production account requests
+require a configured HTTPS origin and HTTPS transport. Configure the reverse
+proxy to report HTTPS to Django through trusted deployment settings before
+enabling signup. Exclude verification and reset URL paths from request logs or
+redact their token suffixes. Keep browser access to the existing storefront and
+the email origin on the same host. Tests use Django's in-memory email backend
+and synthetic identities.
+Schedule `python manage.py send_customer_account_email` at least once a minute.
+Registration, verification resends and password resets queue delivery requests
+without contacting SMTP from the web request. The worker retries delivery and
+discards expired or stale requests. It generates links at send time, so the queue
+stores no plaintext verification or reset secrets.
+
+
+Existing verified customers can always sign in with their password. Keep recovery
+email available whenever customer accounts exist. The registration switch controls
+new accounts. Run `python manage.py purge_customer_auth_throttles` periodically to
+remove expired rate-limit rows. When using an HTTP proxy, configure client-IP
+handling at the trusted proxy/server boundary. The application uses REMOTE_ADDR
+and does not accept forwarded client addresses from arbitrary requests.

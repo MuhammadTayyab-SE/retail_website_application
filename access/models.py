@@ -53,6 +53,48 @@ class CustomerProfile(models.Model):
             raise ValidationError({"user": "Select a customer user without staff access."})
 
 
+class CustomerAuthSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    registration_enabled = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = "customer authentication settings"
+        verbose_name_plural = "customer authentication settings"
+        default_permissions = ("view", "change")
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="access_single_auth_settings")
+        ]
+
+    def __str__(self):
+        return "Customer authentication"
+
+    @classmethod
+    def registration_is_enabled(cls):
+        return cls.objects.filter(pk=1, registration_enabled=True).exists()
+
+
+class CustomerAuthThrottle(models.Model):
+    key = models.CharField(max_length=64, primary_key=True, editable=False)
+    expires_at = models.DateTimeField(db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CustomerEmailRequest(models.Model):
+    customer = models.ForeignKey(CustomerProfile, on_delete=models.CASCADE)
+    email_key = models.CharField(max_length=64)
+    verify = models.BooleanField()
+    available_at = models.DateTimeField(default=timezone.now, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["available_at", "pk"]
+        default_permissions = ()
+
+
 class AttributedModel(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

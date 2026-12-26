@@ -56,6 +56,18 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 STATIC_URL = "static/"
 STATIC_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), "staticfiles")
+CUSTOMER_ACCOUNT_ORIGIN = _configuration["CUSTOMER_ACCOUNT_ORIGIN"]
+EMAIL_HOST = _configuration["EMAIL_HOST"]
+EMAIL_PORT = _configuration["EMAIL_PORT"]
+EMAIL_HOST_USER = _configuration["EMAIL_HOST_USER"]
+EMAIL_HOST_PASSWORD = _configuration["EMAIL_HOST_PASSWORD"]
+DEFAULT_FROM_EMAIL = _configuration["DEFAULT_FROM_EMAIL"]
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 5
+PASSWORD_RESET_TIMEOUT = 3600
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG and CUSTOMER_ACCOUNT_ORIGIN.startswith(
+    "https://"
+)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 ROOT_URLCONF = "config.urls"

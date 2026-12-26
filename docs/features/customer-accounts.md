@@ -41,11 +41,19 @@ and read-only details at 1440, 768 and 390 px. Independent PM review and QA are 
 
 ### [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) - Configure customer authentication and verified email flows
 
-**Backlog**. Dependencies are ACCOUNT-01.
+**In QA**. Dependencies are ACCOUNT-01.
 
 - Add verified email registration, resend, login/logout, reset and password change using Django credentials and purpose-bound expiring single-use proofs.
 - Add retailer-local admin controls for registration, sign-in and recovery availability with runtime email readiness, redacted status and audited changes.
 - Test normalization, invalid/expired/replayed tokens, throttling, enumeration-safe feedback, sessions, disabled accounts and staff isolation with a test transport.
+
+Developer verification passed all 426 Django tests and 31 JavaScript tests,
+migration drift checks, and Ruff. Chrome completed signup, email confirmation
+and sign-in at 1440, 768 and 390 px using an in-memory email backend.
+Live rollout requires a configured HTTPS storefront origin and SMTP transport,
+the scheduled email worker, and enabling registration in Settings Overview.
+Independent PM review and QA are pending.
+
 
 ### [ACCOUNT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/95) - Add Google sign-in and secure account linking
 

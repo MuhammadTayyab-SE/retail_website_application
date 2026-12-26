@@ -54,9 +54,7 @@ class RetailAdminSite(AdminSite):
         context = super().each_context(request)
         route = request.resolver_match.url_name if request.resolver_match else ""
         context["notification_count"] = (
-            0
-            if request.user.is_superuser and route == "index"
-            else attention_count(request.user)
+            0 if request.user.is_superuser and route == "index" else attention_count(request.user)
         )
         context["has_team_navigation"] = any(
             app["app_label"] != "catalog" and any(model.get("admin_url") for model in app["models"])
@@ -93,6 +91,7 @@ class RetailAdminSite(AdminSite):
             or context["is_news_workspace"]
             or context["is_deal_workspace"]
             or context["is_storefront_settings_workspace"]
+            or route.startswith("access_customerauthsettings_")
             or route in {"settings", "order-settings", "password_change", "password_change_done"}
         )
         context["is_catalog_navigation"] = (
@@ -103,7 +102,9 @@ class RetailAdminSite(AdminSite):
         context["is_order_navigation"] = route == "orders" or (
             route.startswith("order-") and route != "order-settings"
         )
-        context["is_team_navigation"] = route.startswith(("auth_user_", "access_"))
+        context["is_team_navigation"] = route.startswith(
+            ("auth_user_", "access_")
+        ) and not route.startswith("access_customerauthsettings_")
         context["workspace_header"] = {
             "index": "Overview",
             "catalog_category_changelist": "Categories",
@@ -242,6 +243,7 @@ class RetailAdminSite(AdminSite):
         from catalog import stock_admin
         from catalog.deal_admin import deal_settings
         from checkout import admin_views
+
         return [
             path("dashboard/data/", self.admin_view(dashboard_data), name="dashboard-data"),
             path(

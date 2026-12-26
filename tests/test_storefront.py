@@ -298,8 +298,8 @@ class StorefrontSettingsTests(TestCase):
                 ):
                     self.assertIn(icon, footer)
                 self.assertIn('aria-label="TikTok unavailable"', footer)
-                for label in ("My Orders", "My account"):
-                    self.assertIn(f'aria-disabled="true" title="{label} is unavailable"', footer)
+                self.assertIn('aria-disabled="true" title="My Orders is unavailable"', footer)
+                self.assertIn('href="/account/">My account</a>', footer)
                 self.assertIn('aria-label="Email address" disabled', newsletter)
                 self.assertIn('aria-label="Subscribe to the newsletter" disabled', newsletter)
                 self.assertNotIn("payment-logo", footer)

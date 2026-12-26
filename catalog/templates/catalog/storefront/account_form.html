@@ -1,0 +1,56 @@
+{% extends "catalog/storefront/information_page.html" %}
+
+{% block extra_head %}
+  <style>
+    .customer-form { max-width: 32rem; }
+    .customer-form > div { margin-block: 0 1rem; }
+    .customer-form label { display: block; font-weight: 600; }
+    .customer-form input:not([type="hidden"]) {
+      width: 100%;
+      padding: .65rem .8rem;
+      border: 1px solid #aebdb4;
+      border-radius: 6px;
+    }
+    .customer-form button {
+      background: #1b8057;
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: .65rem 1.15rem;
+    }
+    .customer-form .errorlist { color: #a12020; }
+    .customer-form .helptext { display: block; }
+  </style>
+{% endblock %}
+
+{% block page_content %}
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  {% if notice %}<p>{{ notice }}</p>{% endif %}
+  {% if form or confirm %}
+    <form method="post" class="customer-form" data-live-form>
+      {% csrf_token %}
+      {{ form.as_div }}
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button type="submit" data-live-shop>{{ action }}</button>
+    </form>
+  {% endif %}
+  {% if show_sign_in_help %}
+    <p><a data-live-shop href="{% url 'customer:reset-request' %}">Forgot password?</a></p>
+    <p><a data-live-shop href="{% url 'customer:resend' %}">Resend verification email</a></p>
+    {% if registration_available %}
+      <p><a data-live-shop href="{% url 'customer:signup' %}">Create account</a></p>
+    {% endif %}
+  {% elif profile %}
+    <p>{{ profile.user.get_full_name }}</p>
+    <p>{{ profile.email }}</p>
+    <p><a data-live-shop href="{% url 'customer:password-change' %}">Change password</a></p>
+    <form method="post" action="{% url 'customer:logout' %}" class="customer-form" data-live-form>
+      {% csrf_token %}
+      <button type="submit" data-live-shop>Sign out</button>
+    </form>
+  {% else %}
+    {% if show_resend %}<p><a data-live-shop href="{% url 'customer:resend' %}">Request a new verification email</a></p>{% endif %}
+    {% if show_reset %}<p><a data-live-shop href="{% url 'customer:reset-request' %}">Request a new reset link</a></p>{% endif %}
+    <p><a data-live-shop href="{% url 'customer:login' %}">Sign in</a></p>
+  {% endif %}
+{% endblock %}

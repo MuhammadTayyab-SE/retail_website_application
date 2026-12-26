@@ -3,8 +3,11 @@
 import ipaddress
 import re
 from collections.abc import Mapping
+from urllib.parse import urlsplit
 
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.validators import validate_email
+from django.http.request import validate_host
 
 
 def required(env: Mapping[str, str], name: str, *, preserve: bool = False) -> str:
@@ -63,7 +66,50 @@ def configuration(env: Mapping[str, str]) -> dict:
         "TEST": {"NAME": test_name},
         "OPTIONS": {"connect_timeout": 5},
     }
+    origin = env.get("CUSTOMER_ACCOUNT_ORIGIN", "").strip().rstrip("/")
+    if origin:
+        try:
+            parsed = urlsplit(origin)
+            hostname = parsed.hostname
+            port = parsed.port
+            if hostname and ":" in hostname:
+                hostname = f"[{hostname}]"
+        except ValueError:
+            raise ImproperlyConfigured("CUSTOMER_ACCOUNT_ORIGIN must be a valid origin.") from None
+        if (
+            parsed.scheme not in ({"https", "http"} if debug == "true" else {"https"})
+            or not hostname
+            or port == 0
+            or not validate_host(hostname, hosts)
+            or parsed.username is not None
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ImproperlyConfigured(
+                "CUSTOMER_ACCOUNT_ORIGIN must use an allowed storefront host."
+            )
+    email_host = env.get("CUSTOMER_SMTP_HOST", "").strip()
+    email_port = env.get("CUSTOMER_SMTP_PORT", "587").strip()
+    if not re.fullmatch(r"[0-9]{1,5}", email_port) or not 1 <= int(email_port) <= 65535:
+        raise ImproperlyConfigured("CUSTOMER_SMTP_PORT must be between 1 and 65535.")
+    email_user = env.get("CUSTOMER_SMTP_USER", "")
+    email_password = env.get("CUSTOMER_SMTP_PASSWORD", "")
+    if bool(email_user) != bool(email_password):
+        raise ImproperlyConfigured("Configure both SMTP user and password or leave both blank.")
+    email_from = env.get("CUSTOMER_EMAIL_FROM", "").strip()
+    if email_from:
+        try:
+            validate_email(email_from)
+        except ValidationError:
+            raise ImproperlyConfigured("CUSTOMER_EMAIL_FROM must be an email address.") from None
     return {
+        "CUSTOMER_ACCOUNT_ORIGIN": origin,
+        "EMAIL_HOST": email_host,
+        "EMAIL_PORT": int(email_port),
+        "EMAIL_HOST_USER": email_user,
+        "EMAIL_HOST_PASSWORD": email_password,
+        "DEFAULT_FROM_EMAIL": email_from,
         "SECRET_KEY": secret,
         "DEBUG": debug == "true",
         "ALLOWED_HOSTS": hosts,

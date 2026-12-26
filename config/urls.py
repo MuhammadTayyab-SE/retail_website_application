@@ -1,5 +1,5 @@
 from django.http import JsonResponse
-from django.urls import path
+from django.urls import include, path
 from django.views.decorators.http import require_safe
 from django.views.generic import TemplateView
 
@@ -42,6 +42,7 @@ urlpatterns = [
         "banners/<int:pk>/<str:device>/<str:version>/", public_banner_image, name="banner-artwork"
     ),
     path("shop/", shop, name="shop"),
+    path("account/", include("access.customer_urls")),
     path("deals/banner/image/", deal_banner, name="deal-banner"),
     path("deals/", deals, name="deals"),
     path("deals/<slug:slug>/", deal_detail, name="deal-detail"),

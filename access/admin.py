@@ -6,11 +6,14 @@ from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
+from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
-from access.models import AuditEvent, CustomerProfile, Role, WorkerProfile
+from access.audit import record
+from access.customer_auth import email_ready
+from access.models import AuditEvent, CustomerAuthSettings, CustomerProfile, Role, WorkerProfile
 from config.admin import site
 
 
@@ -62,7 +65,14 @@ class RoleForm(forms.ModelForm):
     permissions = PermissionChoices(
         queryset=Permission.objects.filter(
             Q(content_type__app_label="catalog")
-            | Q(content_type__app_label="access", codename="view_customerprofile")
+            | Q(
+                content_type__app_label="access",
+                codename__in=[
+                    "view_customerprofile",
+                    "view_customerauthsettings",
+                    "change_customerauthsettings",
+                ],
+            )
             | Q(
                 content_type__app_label="checkout",
                 content_type__model="order",
@@ -240,6 +250,58 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
         context = dict(extra_context or {})
         context["title"] = "Worker account" if object_id else "Add worker"
         return super().changeform_view(request, object_id, form_url, context)
+
+
+class CustomerAuthSettingsForm(forms.ModelForm):
+    class Meta:
+        model = CustomerAuthSettings
+        fields = ("registration_enabled",)
+
+    def clean_registration_enabled(self):
+        enabled = self.cleaned_data["registration_enabled"]
+        if enabled and not email_ready():
+            raise forms.ValidationError(
+                "Configure the email transport before opening registration."
+            )
+        return enabled
+
+
+@admin.register(CustomerAuthSettings, site=site)
+class CustomerAuthSettingsAdmin(admin.ModelAdmin):
+    form = CustomerAuthSettingsForm
+    fields = ("registration_enabled", "email_delivery")
+    readonly_fields = ("email_delivery",)
+
+    def has_module_permission(self, request):
+        return False
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Email delivery")
+    def email_delivery(self, obj):
+        return "Configured" if email_ready() else "Configuration required"
+
+    def save_model(self, request, obj, form, change):
+        previous = CustomerAuthSettings.objects.select_for_update().get(pk=obj.pk)
+        super().save_model(request, obj, form, change)
+        if previous.registration_enabled != obj.registration_enabled:
+            record(
+                "customer_registration_setting_changed",
+                "access.customerauthsettings",
+                obj.pk,
+                details={
+                    "before": previous.registration_enabled,
+                    "after": obj.registration_enabled,
+                },
+                request=request,
+            )
+
+    def response_post_save_change(self, request, obj):
+        return HttpResponseRedirect(reverse("admin:settings"))
 
 
 @admin.register(CustomerProfile, site=site)

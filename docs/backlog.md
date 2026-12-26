@@ -153,7 +153,7 @@ See the [discovery report and acceptance criteria](features/customer-accounts.md
 | Ticket | Title | State | Dependencies |
 | --- | --- | --- | --- |
 | [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) | Add the customer identity foundation and admin directory | In QA | Discovery |
-| [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) | Configure customer authentication and verified email flows | Backlog | [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) |
+| [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) | Configure customer authentication and verified email flows | In QA | [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) |
 | [ACCOUNT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/95) | Add Google sign-in and secure account linking | Backlog | [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) |
 | [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) | Verify checkout phone numbers using SMS and WhatsApp | Backlog | [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) |
 | [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) | Build account navigation, dashboard, profile and addresses | Backlog | ACCOUNT-02, ACCOUNT-04 |

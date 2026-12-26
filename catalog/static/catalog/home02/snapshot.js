@@ -683,7 +683,9 @@
     });
   });
   document.addEventListener('submit', event => {
-    if (event.target.hasAttribute('data-shop-filters') || event.target.hasAttribute('data-checkout-form')) return;
+    if (event.target.hasAttribute('data-shop-filters') ||
+        event.target.hasAttribute('data-checkout-form') ||
+        event.target.hasAttribute('data-live-form')) return;
     event.preventDefault();
     const search = event.target.querySelector('input[name="s"], input[name="q"]');
     if (search) {
@@ -766,10 +768,6 @@
       return;
     }
     if (event.target.closest('#storefront-mobile-menu nav a')) setMobileMenu(false);
-    if (event.target.closest('[data-customer-account]')) {
-      status('Customer registration is not available yet.');
-      return;
-    }
     const filter = event.target.closest('.rtsb-filter-button-item');
     if (filter) {
       if (filter.hasAttribute('data-live-catalogue')) return;
