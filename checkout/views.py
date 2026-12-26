@@ -1,6 +1,7 @@
 import json
 import uuid
 
+from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404, JsonResponse
@@ -213,6 +214,8 @@ def checkout_place(request):
 @require_POST
 @sensitive_variables()
 def checkout_phone(request):
+    if not settings.DEBUG and not request.is_secure():
+        return JsonResponse({"error": "Phone verification requires HTTPS."}, status=400)
     try:
         data = request_json(request)
         phone = normalize_phone(data.get("phone"))

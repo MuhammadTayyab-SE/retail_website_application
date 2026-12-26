@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.module_loading import import_string
+from django.views.decorators.debug import sensitive_variables
 
 from access.customer_auth import allowed_attempt
 from access.models import CheckoutPhoneChallenge, CustomerAuthSettings
@@ -64,6 +65,7 @@ def scope_key(browser_owner, user):
     return digest("scope", f"{browser_owner}:{user.pk if user.is_authenticated else 'guest'}")
 
 
+@sensitive_variables()
 def send_code(request, browser_owner, phone, channel):
     configuration = CustomerAuthSettings.objects.filter(pk=1).first()
     backend = phone_backend()
@@ -113,6 +115,7 @@ def send_code(request, browser_owner, phone, channel):
     )
 
 
+@sensitive_variables()
 def verify_code(request, browser_owner, phone, code):
     configuration = CustomerAuthSettings.objects.filter(pk=1).first()
     phone_key = digest("number", phone)

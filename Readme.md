@@ -263,6 +263,7 @@ After checking live delivery, enable the channel or channels in **Settings
 Overview → Customer authentication** and choose the preferred channel.
 Both guests and signed-in customers must verify their number before ordering.
 If delivery fails, shoppers can retry or choose another enabled channel.
+Phone verification requests use HTTPS in production.
 Schedule `purge_customer_auth_throttles` to clean up expired challenges.
 
 ### Guest order tracking and claims

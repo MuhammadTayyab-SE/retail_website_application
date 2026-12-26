@@ -81,7 +81,8 @@ callback before enabling live sign-in. Independent PM review and QA are pending.
 Developer verification passed 438 Django tests, 31 JavaScript tests, migration
 drift checks, and Ruff. Chrome verified SMS and WhatsApp controls at 1440, 768,
 and 390 px using a test transport. Live delivery requires a selected provider
-and credentials. No production provider has been selected. Independent PM review
+and credentials. No production provider has been selected. The final regression
+suite passed 459 Django tests, including production HTTPS enforcement. Independent PM review
 and QA are pending.
 
 ### [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) - Build account navigation, dashboard, profile and addresses
@@ -160,7 +161,11 @@ adding saved items to the cart at 1440, 768, and 390 px. Apply checkout migratio
 - Integrate the approved item-level return/refund module when present. Preserve windows, reason and evidence configuration, bundle allocation and manual item-level approval.
 - Expose private eligible requests and decisions without internal data. Exercise quantities, duplicate prevention, evidence requirements and refund accuracy.
 
-The item-level customer return/refund implementation is absent from development. Confirm its owning branch or ticket before building the account integration.
+The existing carrier return action confirms receipt of goods and restores stock.
+It has no item-level eligibility, evidence, approval, or refund records for the
+account to consume. The owner needs to identify the approved implementation
+branch or ticket, or decide whether a separate implementation ticket is needed.
+ACCOUNT-11 through ACCOUNT-14 depend on this work.
 
 ### [ACCOUNT-11](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/103) - Add verified-purchase product reviews and moderation
 

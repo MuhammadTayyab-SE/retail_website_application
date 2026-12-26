@@ -36,6 +36,7 @@ class CustomerPhoneVerificationTests(TestCase):
             reverse("checkout-phone"),
             {"action": action, "phone": PHONE, **values},
             content_type="application/json",
+            secure=True,
         )
 
     def payload(self, client=None):
@@ -120,6 +121,17 @@ class CustomerPhoneVerificationTests(TestCase):
         fields["phone_code_expiry"] = 180
         self.assertEqual(self.client.post(route, fields).status_code, 302)
         self.assertEqual(CustomerAuthSettings.objects.get().phone_code_expiry, 180)
+
+    @override_settings(DEBUG=False)
+    def test_public_phone_endpoint_requires_https_in_production(self):
+        response = self.client.post(
+            reverse("checkout-phone"),
+            {"action": "send", "phone": PHONE, "channel": "sms"},
+            content_type="application/json",
+        )
+        self.assertContains(response, "Phone verification requires HTTPS.", status_code=400)
+        self.assertFalse(CheckoutPhoneChallenge.objects.exists())
+        self.assertFalse(TestPhoneBackend.outbox)
 
 
 @override_settings(CUSTOMER_PHONE_BACKEND=TEST_BACKEND)
