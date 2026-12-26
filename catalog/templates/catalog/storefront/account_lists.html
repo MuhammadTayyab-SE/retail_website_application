@@ -1,0 +1,64 @@
+{% extends "catalog/storefront/account_form.html" %}
+
+{% block account_content %}
+  {% if shopping_list %}
+    <div class="customer-account-actions">
+      {% if not shopping_list.is_wishlist %}
+        <a data-live-shop href="{% url 'customer:list-rename' shopping_list.pk %}">Rename list</a>
+        <a data-live-shop href="{% url 'customer:list-delete' shopping_list.pk %}">Delete list</a>
+      {% endif %}
+      {% if entries.paginator.count %}
+        <form method="post" class="customer-form" action="{% url 'customer:list-to-cart' shopping_list.pk %}" data-live-form>
+          {% csrf_token %}<button type="submit" data-live-shop>Add list to cart</button>
+        </form>
+        <a data-live-shop href="{% url 'checkout' %}">View cart</a>
+      {% endif %}
+    </div>
+    <div class="customer-account-cards">
+      {% for entry in entries %}
+        <article class="customer-account-card">
+          <h2>
+            {% if entry.visible %}<a data-live-shop href="{% url 'product-detail' entry.product_id %}">{{ entry.product.name }}</a>
+            {% else %}{{ entry.product.name }}{% endif %}
+          </h2>
+          {% if entry.variant %}
+            <p>{{ entry.variant.label }} · {{ entry.quantity|floatformat:-2 }} {{ entry.variant.inventory_unit }}</p>
+          {% endif %}
+          {% if entry.visible and entry.display_option.is_active %}
+            <p>PKR {{ entry.display_option.selling_price|floatformat:2 }} · {% if entry.display_option.available_stock %}In stock{% else %}Out of stock{% endif %}</p>
+          {% else %}
+            <p>Unavailable</p>
+          {% endif %}
+          <div class="customer-account-actions">
+            {% if entry.visible %}
+              <a data-live-shop href="{% url 'customer:list-item-edit' shopping_list.pk entry.pk %}">{% if entry.variant %}Edit options{% else %}Choose options{% endif %}</a>
+            {% endif %}
+            {% if entry.visible and entry.variant and entry.variant.is_active and entry.variant.available_stock %}
+              <form method="post" class="customer-form" action="{% url 'customer:list-item-to-cart' shopping_list.pk entry.pk %}" data-live-form>
+                {% csrf_token %}<button type="submit" data-live-shop>Add to cart</button>
+              </form>
+            {% endif %}
+            <form method="post" action="{% url 'customer:list-item-remove' shopping_list.pk entry.pk %}" data-live-form>
+              {% csrf_token %}<button type="submit" data-live-shop>Remove</button>
+            </form>
+          </div>
+        </article>
+      {% empty %}
+        <p>This list is empty. <a data-live-shop href="{% url 'shop' %}">Find products to save</a>.</p>
+      {% endfor %}
+    </div>
+    {% include "catalog/storefront/account_list_pagination.html" with page=entries %}
+  {% else %}
+    <p><a data-live-shop href="{% url 'customer:list-create' %}">Create shopping list</a></p>
+    <div class="customer-account-cards">
+      {% for entry in lists %}
+        <article class="customer-account-card">
+          <h2><a data-live-shop href="{% url 'customer:list-detail' entry.pk %}">{{ entry.name }}</a></h2>
+        </article>
+      {% empty %}
+        <p>You have no named shopping lists.</p>
+      {% endfor %}
+    </div>
+    {% include "catalog/storefront/account_list_pagination.html" with page=lists %}
+  {% endif %}
+{% endblock %}

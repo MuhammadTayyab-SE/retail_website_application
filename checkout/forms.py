@@ -1,6 +1,6 @@
-import re
-
 from django import forms
+
+from access.customer_phone import normalize_phone
 
 
 class CheckoutForm(forms.Form):
@@ -64,10 +64,4 @@ class CheckoutForm(forms.Form):
         return values
 
     def clean_phone(self):
-        value = self.cleaned_data["phone"].strip()
-        digits = re.sub(r"[\s()+-]", "", value)
-        if not digits.isascii() or not digits.isdigit() or not 7 <= len(digits) <= 15:
-            raise forms.ValidationError(
-                "Enter a valid phone number, including its area or country code."
-            )
-        return value
+        return normalize_phone(self.cleaned_data["phone"])

@@ -1,6 +1,24 @@
-<button type="button" class="item-icon storefront-header-account" aria-label="Customer account" data-customer-account>
-  <i class="icon-zilly-user" aria-hidden="true"></i>
-</button>
+{% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
+  <details class="storefront-account-menu">
+    <summary class="item-icon storefront-header-account" aria-label="Customer account"><i class="icon-zilly-user" aria-hidden="true"></i></summary>
+    <nav aria-label="Customer account menu">
+      <a data-live-shop href="{% url 'customer:home' %}">Dashboard</a>
+      <a data-live-shop href="{% url 'customer:orders' %}">My orders</a>
+      <a data-live-shop href="{% url 'customer:addresses' %}">My addresses</a>
+      <a data-live-shop href="{% url 'customer:wishlist' %}">Wishlist</a>
+      <a data-live-shop href="{% url 'customer:lists' %}">Shopping lists</a>
+      <a data-live-shop href="{% url 'customer:profile' %}">Personal information</a>
+      <a data-live-shop href="{% url 'customer:security' %}">Security</a>
+      <form method="post" action="{% url 'customer:logout' %}" data-live-form>
+        {% csrf_token %}<button type="submit" data-live-shop>Sign out</button>
+      </form>
+    </nav>
+  </details>
+{% else %}
+  <a class="item-icon storefront-header-account" href="{% url 'customer:login' %}" aria-label="Customer account" data-live-shop>
+    <i class="icon-zilly-user" aria-hidden="true"></i>
+  </a>
+{% endif %}
 <button type="button" class="item-icon rt-cart-float-inner rtsb-cart-float-menu storefront-header-cart" aria-label="Open basket" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
   <span class="rt-cart-icon" aria-hidden="true">
     <i class="icon-zilly-cart"></i>

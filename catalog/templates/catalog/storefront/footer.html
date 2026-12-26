@@ -58,11 +58,11 @@
                 <h3 class="widgettitle has-animation">Accounts</h3>
                 <div class="menu-accoutns-container">
                   <ul id="menu-accoutns" class="menu">
-                    <li><span aria-disabled="true" title="My Orders is unavailable">My Orders</span></li>
+                    <li><a data-live-shop href="{% url 'customer:orders' %}">My Orders</a></li>
                     <li><a data-live-shop href="{% url 'track-order' %}">Track My Order</a></li>
                     <li><a data-live-shop href="{% url 'checkout' %}#checkout-summary-title">Cart</a></li>
                     <li><a data-live-shop href="{% url 'checkout' %}">Checkout</a></li>
-                    <li><span aria-disabled="true" title="My account is unavailable">My account</span></li>
+                    <li><a data-live-shop href="{% url 'customer:home' %}">My account</a></li>
                   </ul>
                 </div>
               </div>

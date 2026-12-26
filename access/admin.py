@@ -3,14 +3,19 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
+from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
-from access.models import AuditEvent, Role, WorkerProfile
+from access.audit import record
+from access.customer_auth import customers, email_ready, google_ready
+from access.customer_phone import phone_backend
+from access.models import AuditEvent, CustomerAuthSettings, CustomerProfile, Role, WorkerProfile
 from config.admin import site
 
 
@@ -62,6 +67,14 @@ class RoleForm(forms.ModelForm):
     permissions = PermissionChoices(
         queryset=Permission.objects.filter(
             Q(content_type__app_label="catalog")
+            | Q(
+                content_type__app_label="access",
+                codename__in=[
+                    "view_customerprofile",
+                    "view_customerauthsettings",
+                    "change_customerauthsettings",
+                ],
+            )
             | Q(
                 content_type__app_label="checkout",
                 content_type__model="order",
@@ -177,7 +190,12 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
     actions = None
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("workerprofile__role")
+        return (
+            super()
+            .get_queryset(request)
+            .filter(customer_profile__isnull=True)
+            .select_related("workerprofile__role")
+        )
 
     def changelist_view(self, request, extra_context=None):
         context = management_context(
@@ -234,6 +252,219 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
         context = dict(extra_context or {})
         context["title"] = "Worker account" if object_id else "Add worker"
         return super().changeform_view(request, object_id, form_url, context)
+
+
+PHONE_SETTING_FIELDS = (
+    "sms_enabled",
+    "whatsapp_enabled",
+    "preferred_phone_channel",
+    "phone_code_expiry",
+    "phone_resend_delay",
+    "phone_max_attempts",
+    "phone_hourly_limit",
+)
+
+
+class CustomerAuthSettingsForm(forms.ModelForm):
+    class Meta:
+        model = CustomerAuthSettings
+        fields = ("registration_enabled", "google_enabled", *PHONE_SETTING_FIELDS)
+        help_texts = {
+            "google_enabled": (
+                "Customers who use Google can set an email password through account recovery."
+            ),
+        }
+
+    def clean_registration_enabled(self):
+        enabled = self.cleaned_data["registration_enabled"]
+        if enabled and not email_ready():
+            raise forms.ValidationError(
+                "Configure the email transport before opening registration."
+            )
+        return enabled
+
+    def clean_google_enabled(self):
+        enabled = self.cleaned_data["google_enabled"]
+        if enabled and not google_ready():
+            raise forms.ValidationError("Configure Google and the HTTPS storefront origin first.")
+        if not enabled and self.initial.get("google_enabled") and not email_ready():
+            if (
+                customers()
+                .filter(
+                    google_identity__isnull=False,
+                    user__password__startswith=UNUSABLE_PASSWORD_PREFIX,
+                )
+                .exists()
+            ):
+                raise forms.ValidationError(
+                    "Configure email recovery for Google customers before turning off Google."
+                )
+        return enabled
+
+    def clean(self):
+        cleaned = super().clean()
+        backend = phone_backend()
+        channels = CustomerAuthSettings.PhoneChannel
+        enabled = []
+        for field, channel in (
+            ("sms_enabled", channels.SMS),
+            ("whatsapp_enabled", channels.WHATSAPP),
+        ):
+            if cleaned.get(field):
+                enabled.append(channel)
+                if not backend or not backend.ready(channel):
+                    self.add_error(field, "Configure this delivery channel before enabling it.")
+        if enabled and cleaned.get("preferred_phone_channel") not in enabled:
+            self.add_error("preferred_phone_channel", "Choose an enabled delivery channel.")
+        if not enabled and (
+            self.initial.get("sms_enabled") or self.initial.get("whatsapp_enabled")
+        ):
+            self.add_error(None, "Keep at least one phone verification channel enabled.")
+        return cleaned
+
+
+@admin.register(CustomerAuthSettings, site=site)
+class CustomerAuthSettingsAdmin(admin.ModelAdmin):
+    form = CustomerAuthSettingsForm
+    fieldsets = (
+        (
+            "Email and Google sign-in",
+            {
+                "fields": (
+                    "registration_enabled",
+                    "email_delivery",
+                    "google_enabled",
+                    "google_connection",
+                )
+            },
+        ),
+        ("Checkout phone verification", {"fields": ("phone_delivery", *PHONE_SETTING_FIELDS)}),
+    )
+    readonly_fields = ("email_delivery", "google_connection", "phone_delivery")
+
+    def has_module_permission(self, request):
+        return False
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Email delivery")
+    def email_delivery(self, obj):
+        return "Configured" if email_ready() else "Configuration required"
+
+    @admin.display(description="Google sign-in configuration")
+    def google_connection(self, obj):
+        return "Configured" if google_ready() else "Configuration required"
+
+    @admin.display(description="Phone delivery configuration")
+    def phone_delivery(self, obj):
+        backend = phone_backend()
+        channels = CustomerAuthSettings.PhoneChannel
+        ready = [channel.label for channel in channels if backend and backend.ready(channel)]
+        return ", ".join(ready) if ready else "Configuration required"
+
+    def save_model(self, request, obj, form, change):
+        previous = CustomerAuthSettings.objects.select_for_update().get(pk=obj.pk)
+        super().save_model(request, obj, form, change)
+        if previous.registration_enabled != obj.registration_enabled:
+            record(
+                "customer_registration_setting_changed",
+                "access.customerauthsettings",
+                obj.pk,
+                details={
+                    "before": previous.registration_enabled,
+                    "after": obj.registration_enabled,
+                },
+                request=request,
+            )
+        if previous.google_enabled != obj.google_enabled:
+            record(
+                "customer_google_setting_changed",
+                "access.customerauthsettings",
+                obj.pk,
+                details={"before": previous.google_enabled, "after": obj.google_enabled},
+                request=request,
+            )
+        phone_changes = {
+            field: {"before": getattr(previous, field), "after": getattr(obj, field)}
+            for field in PHONE_SETTING_FIELDS
+            if getattr(previous, field) != getattr(obj, field)
+        }
+        if phone_changes:
+            record(
+                "customer_phone_settings_changed",
+                "access.customerauthsettings",
+                obj.pk,
+                details={"changes": phone_changes},
+                request=request,
+            )
+
+    def response_post_save_change(self, request, obj):
+        return HttpResponseRedirect(reverse("admin:settings"))
+
+
+@admin.register(CustomerProfile, site=site)
+class CustomerAdmin(admin.ModelAdmin):
+    actions = None
+    list_display = ("customer_name", "masked_email", "email_verified", "account_active", "joined")
+    search_fields = ("email", "user__first_name", "user__last_name")
+    list_filter = (("email_verified_at", admin.EmptyFieldListFilter), "user__is_active")
+    list_per_page = 25
+    list_max_show_all = 25
+    ordering = ("-user__date_joined", "-pk")
+    fields = readonly_fields = (
+        "customer_name",
+        "email",
+        "email_verified",
+        "account_active",
+        "joined",
+    )
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .filter(
+                user__is_staff=False, user__is_superuser=False, user__workerprofile__isnull=True
+            )
+            .select_related("user")
+        )
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm("access.view_customerprofile")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Name")
+    def customer_name(self, obj):
+        return str(obj)
+
+    @admin.display(description="Email")
+    def masked_email(self, obj):
+        local, _, domain = obj.email.partition("@")
+        return f"{local[:1]}***@{domain}"
+
+    @admin.display(description="Verified email", boolean=True, ordering="email_verified_at")
+    def email_verified(self, obj):
+        return obj.email_verified_at is not None
+
+    @admin.display(description="Active", boolean=True, ordering="user__is_active")
+    def account_active(self, obj):
+        return obj.user.is_active
+
+    @admin.display(description="Joined", ordering="user__date_joined")
+    def joined(self, obj):
+        return obj.user.date_joined
 
 
 @admin.register(Role, site=site)

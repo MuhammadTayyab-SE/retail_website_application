@@ -1,0 +1,125 @@
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from access.models import CustomerProfile
+from checkout.models import CustomerCart
+from tests.catalog_fixtures import create_product, set_variant_stock
+from tests.test_checkout import fixture
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"], CUSTOMER_ACCOUNT_ORIGIN="https://testserver")
+class CustomerListTests(TestCase):
+    def setUp(self):
+        self.profile = self.customer("shopper")
+        self.client.force_login(self.profile.user)
+        self.product, _ = fixture()
+        self.variant = self.product.default_variant
+
+    def customer(self, username):
+        user = get_user_model().objects.create_user(username, email=f"{username}@example.test")
+        return CustomerProfile.objects.create(
+            user=user, email=user.email, email_verified_at=timezone.now()
+        )
+
+    def named_list(self, name):
+        response = self.client.post(reverse("customer:list-create"), {"name": name}, secure=True)
+        self.assertEqual(response.status_code, 302)
+        return self.profile.shopping_lists.get(name=name)
+
+    def save(self, shopping_list, product=None, variant=None, quantity=""):
+        response = self.client.post(
+            reverse("customer:save-product", args=[(product or self.product).pk]),
+            {
+                "shopping_list": shopping_list.pk,
+                "variant": variant.pk if variant else "",
+                "quantity": quantity,
+            },
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 302)
+
+    def test_wishlist_is_unique_and_duplicate_items_update_instead_of_multiplying(self):
+        route = reverse("customer:wishlist")
+        self.assertEqual(self.client.get(route, secure=True).status_code, 302)
+        self.client.get(route, secure=True)
+        wishlist = self.profile.shopping_lists.get(is_wishlist=True)
+        self.save(wishlist)
+        self.save(wishlist)
+        self.save(wishlist, variant=self.variant, quantity="1")
+        self.save(wishlist, variant=self.variant, quantity="2")
+        self.assertEqual(wishlist.items.count(), 2)
+        self.assertEqual(wishlist.items.get(variant=self.variant).quantity, 2)
+        self.assertIsNone(wishlist.items.get(variant=None).quantity)
+        named = self.named_list("Weekly groceries")
+        self.save(named, variant=self.variant, quantity="2")
+        self.assertEqual(named.items.count(), 1)
+        duplicate = self.client.post(
+            reverse("customer:list-create"), {"name": "WEEKLY GROCERIES"}, secure=True
+        )
+        self.assertContains(duplicate, "already have a shopping list")
+
+    def test_list_and_entry_actions_require_ownership(self):
+        shopping_list = self.named_list("Private list")
+        self.save(shopping_list, variant=self.variant, quantity="1")
+        item = shopping_list.items.get()
+        other = Client()
+        other.force_login(self.customer("other").user)
+        self.assertEqual(
+            other.get(
+                reverse("customer:list-detail", args=[shopping_list.pk]), secure=True
+            ).status_code,
+            404,
+        )
+        for route in ("list-item-edit", "list-item-remove", "list-item-to-cart"):
+            response = other.post(
+                reverse(f"customer:{route}", args=[shopping_list.pk, item.pk]), secure=True
+            )
+            self.assertEqual(response.status_code, 404)
+        save_route = reverse("customer:save-product", args=[self.product.pk])
+        invalid = other.post(save_route, {"shopping_list": shopping_list.pk}, secure=True)
+        self.assertContains(invalid, "Select a valid choice")
+        self.assertEqual(shopping_list.items.count(), 1)
+        self.assertFalse(CustomerCart.objects.exists())
+
+    def test_bulk_cart_add_reprices_and_skips_unavailable_and_unselected_items(self):
+        shopping_list = self.named_list("Milk and fruit")
+        self.save(shopping_list, variant=self.variant, quantity="2")
+        self.save(shopping_list)
+        apples = create_product(
+            name="Apples",
+            sku="APPLE",
+            unit="each",
+            stock=1,
+            regular_price="50",
+            category=self.product.category,
+        )
+        self.save(shopping_list, product=apples, variant=apples.default_variant, quantity="1")
+        set_variant_stock(apples.default_variant, 0)
+        route = reverse("customer:list-to-cart", args=[shopping_list.pk])
+        response = self.client.post(route, secure=True)
+        detail = self.client.get(response["Location"], secure=True)
+        self.assertContains(detail, "Choose a product option for Checkout milk")
+        self.assertContains(detail, "Apples could not be added")
+        self.assertContains(detail, "Out of stock")
+        self.assertEqual(
+            CustomerCart.objects.get().items,
+            [{"id": f"live-{self.product.pk}:{self.variant.pk}", "quantity": "2"}],
+        )
+        self.assertEqual(shopping_list.items.count(), 3)
+
+    def test_named_lists_are_paginated_and_can_be_renamed_or_removed(self):
+        first = self.named_list("Alphabet list")
+        for index in range(12):
+            self.profile.shopping_lists.create(name=f"List {index}")
+        route = reverse("customer:lists")
+        self.assertContains(self.client.get(route, secure=True), "Page 1 of 2")
+        self.assertNotContains(self.client.get(route, {"page": 2}, secure=True), "Alphabet list")
+        self.client.post(
+            reverse("customer:list-rename", args=[first.pk]), {"name": "New list name"}, secure=True
+        )
+        first.refresh_from_db()
+        self.assertEqual(first.name, "New list name")
+        self.client.post(reverse("customer:list-delete", args=[first.pk]), secure=True)
+        self.assertFalse(self.profile.shopping_lists.filter(pk=first.pk).exists())

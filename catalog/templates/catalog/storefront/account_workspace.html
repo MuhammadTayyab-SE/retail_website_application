@@ -1,0 +1,83 @@
+{% extends "catalog/storefront/account_form.html" %}
+
+{% block account_content %}
+  {% if profile %}
+    <p><strong>Email address</strong> {{ profile.email }} · Verified
+      <a data-live-shop href="{% url 'customer:email-change' %}">Change email</a></p>
+    <p><strong>Phone number</strong>
+      {% if profile.phone_verified_at %}{{ profile.phone }} · Verified{% else %}No verified number{% endif %}
+      <a data-live-shop href="{% url 'customer:phone-change' %}">{% if profile.phone %}Change phone{% else %}Add phone{% endif %}</a></p>
+    {{ block.super }}
+  {% elif dashboard %}
+    {% if dashboard.user.get_full_name %}<p>Welcome, {{ dashboard.user.get_full_name }}.</p>{% endif %}
+    <p>{{ dashboard.email }} · <a data-live-shop href="{% url 'customer:profile' %}">Personal information</a></p>
+    <div class="customer-account-cards">
+      <section class="customer-account-card">
+        <h2>Recent orders</h2>
+        <ul>
+          {% for order in orders %}
+            <li><a data-live-shop href="{% url 'customer:order-detail' order.public_id %}">{{ order.number }}</a> · {{ order.customer_status }}</li>
+          {% empty %}
+            <li>You have no orders yet.</li>
+          {% endfor %}
+        </ul>
+        <a data-live-shop href="{% url 'customer:orders' %}">View all orders</a>
+      </section>
+      <section class="customer-account-card">
+        <h2>Default delivery address</h2>
+        {% if default_address %}
+          <p>{{ default_address.label }}<br>{{ default_address.address }}, {{ default_address.city }}</p>
+        {% else %}<p>You have no saved address.</p>{% endif %}
+        <a data-live-shop href="{% url 'customer:addresses' %}">Manage addresses</a>
+      </section>
+    </div>
+  {% elif address_list %}
+    <p><a data-live-shop href="{% url 'customer:address-add' %}">Add address</a></p>
+    <div class="customer-account-cards">
+      {% for address in addresses %}
+        <section class="customer-account-card">
+          <h2>{{ address.label }}{% if address.is_default %} <small>Default</small>{% endif %}</h2>
+          <p>{{ address.first_name }} {{ address.last_name }}<br>
+            {{ address.address }}{% if address.landmark %}, {{ address.landmark }}{% endif %}<br>
+            {{ address.city }} {{ address.postal_code }}</p>
+          {% if address.phone %}<p>{{ address.phone }}</p>{% endif %}
+          <div class="customer-account-actions">
+            <a data-live-shop href="{% url 'checkout' %}?address={{ address.pk }}">Use at checkout</a>
+            <a data-live-shop href="{% url 'customer:address-edit' address.pk %}">Edit</a>
+            <a data-live-shop href="{% url 'customer:address-delete' address.pk %}">Remove</a>
+            {% if not address.is_default %}
+              <form method="post" action="{% url 'customer:address-default' address.pk %}" class="customer-form" data-live-form>
+                {% csrf_token %}<button type="submit" data-live-shop>Make default</button>
+              </form>
+            {% endif %}
+          </div>
+        </section>
+      {% empty %}
+        <p>You have no saved addresses.</p>
+      {% endfor %}
+    </div>
+    {% if addresses.has_other_pages %}
+      <nav class="customer-account-actions" aria-label="Saved address pages">
+        {% if addresses.has_previous %}<a data-live-shop href="?page={{ addresses.previous_page_number }}">Previous</a>{% endif %}
+        <span>Page {{ addresses.number }} of {{ addresses.paginator.num_pages }}</span>
+        {% if addresses.has_next %}<a data-live-shop href="?page={{ addresses.next_page_number }}">Next</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% elif security_profile %}
+    <p><a data-live-shop href="{% url 'customer:password-change' %}">{% if security_profile.user.has_usable_password %}Change password{% else %}Set password{% endif %}</a></p>
+    {% if google_linked %}<p>Google is linked to your account.</p>{% elif google_available %}
+      <p><a data-live-shop href="{% url 'customer:google-link' %}">Link Google account</a></p>
+    {% endif %}
+  {% elif phone_form %}
+    {% if phone_channels %}
+      <form method="post" class="customer-form" data-live-form>
+        {% csrf_token %}{{ phone_form.non_field_errors }}
+        <div>{{ phone_form.phone.as_field_group }}</div>
+        <div>{{ phone_form.channel.as_field_group }}</div>
+        <p><button type="submit" name="action" value="send" data-live-shop>Send code</button></p>
+        <div>{{ phone_form.code.as_field_group }}</div>
+        <button type="submit" name="action" value="verify" data-live-shop>Verify and save</button>
+      </form>
+    {% else %}<p>Phone verification is temporarily unavailable.</p>{% endif %}
+  {% endif %}
+{% endblock %}

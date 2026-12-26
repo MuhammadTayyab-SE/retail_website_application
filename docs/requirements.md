@@ -78,3 +78,12 @@ Agreed choices, deferred production questions, and unresolved business choices a
 ## Current delivery scope
 
 Run and test everything locally. Production hosting, server OS, rollout, backup retention and recovery objectives are deferred. Use local filesystem media with separate retailer and test roots, gitignored; preserve configurable storage for later cloud selection. Upload limits remain an explicit technical follow-up. As expanded by the user on 2026-10-11, Super Admin controls worker accounts, roles and module/action permissions through the custom Django admin dashboard. Workers receive only their assigned role access. Portal activity is audited. Parent Categories, Categories and future Products retain creator/editor and timestamps. Employee passwords remain hashed and can be reset by Super Admin; stored passwords are never displayed. The eventual independent production domain, server, database, credentials and image storage requirements remain agreed.
+
+## Customer Account Management
+
+The Customer Account Management brief approves verified email/password and Google
+accounts, phone verification before both customer and guest checkout, explicit
+proof for guest order tracking and claims, Buy Again, private shopping lists and
+wishlist, verified-purchaser reviews, deletion requests, and configurable
+authentication. See the [implementation backlog and discovery](features/customer-accounts.md)
+for acceptance and dependencies.

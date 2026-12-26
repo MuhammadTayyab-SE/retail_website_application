@@ -13,7 +13,8 @@
   const knownStock = new Map();
   function cartRecords() {
     try {
-      const records = JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]');
+      const records = globalThis.retailBasketRecords?.()
+        ?? JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]');
       if (!Array.isArray(records)) return [];
       return records.filter(record => {
         const item = Array.isArray(record) && record[1];
@@ -220,6 +221,47 @@
     if (!placing) document.querySelector('.rtsb-cart-float-inner')?.click();
   });
   form.addEventListener('input', event => { event.target.setCustomValidity?.(''); event.target.removeAttribute('aria-invalid'); });
+  const phoneSection = document.querySelector('#checkout-phone-verification');
+  const phoneCode = document.querySelector('#checkout-phone-code');
+  if (phoneSection && phoneCode) {
+    const phone = form.elements.namedItem('phone');
+    const status = document.querySelector('#checkout-phone-status');
+    const codeRow = document.querySelector('#checkout-phone-code-row');
+    const buttons = [...phoneSection.querySelectorAll('button')];
+    phone.addEventListener('input', () => {
+      codeRow.hidden = true;
+      phoneCode.value = '';
+      status.textContent = '';
+    });
+    phoneSection.addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button || !phone.reportValidity()) return;
+      const requestedPhone = phone.value;
+      const channel = button.dataset.sendCode;
+      const action = channel ? 'send' : 'verify';
+      for (const control of buttons) control.disabled = true;
+      try {
+        const data = await post(phoneSection.dataset.url, {
+          action, phone: requestedPhone, channel, code: channel ? undefined : phoneCode.value,
+        });
+        if (phone.value !== requestedPhone) return;
+        status.textContent = data.message;
+        codeRow.hidden = action === 'verify';
+        phoneCode.value = '';
+        if (action === 'send') phoneCode.focus();
+      } catch (problem) {
+        if (phone.value === requestedPhone) status.textContent = problem.message;
+      } finally {
+        for (const control of buttons) control.disabled = false;
+      }
+    });
+    phoneCode.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        document.querySelector('#checkout-verify-code').click();
+      }
+    });
+  }
   function updateFulfillment() {
     const pickup = form.elements.delivery_method.value === 'pickup';
     document.querySelectorAll('.checkout-delivery-only').forEach(section => {
@@ -246,11 +288,14 @@
       const data = await post(form.dataset.orderUrl, { items, quote_token: quoteToken, details: Object.fromEntries(new FormData(form)) });
       try {
         const purchased = new Map(items.map(item => [item.id, item.quantity]));
-        const remaining = JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]')
+        const remaining = (globalThis.retailBasketRecords?.()
+          ?? JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]'))
           .map(([id, item]) => [id, { ...item, quantity: quantities.number(
             quantities.ticks(item.quantity, item.unit) - quantities.ticks(purchased.get(id) || 0, item.unit)) }])
           .filter(([, item]) => item.quantity > 0);
-        sessionStorage.setItem('retail-preview-basket-v2', JSON.stringify(remaining));
+        if (!globalThis.retailOwnedBasket) {
+          sessionStorage.setItem('retail-preview-basket-v2', JSON.stringify(remaining));
+        }
       } catch { /* The order exists even if browser storage became unavailable. */ }
       window.location.assign(data.confirmation_url);
     } catch (failure) {

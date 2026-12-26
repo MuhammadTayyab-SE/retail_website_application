@@ -1,6 +1,8 @@
 from django.conf import settings
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
 
@@ -18,6 +20,166 @@ class Role(models.Model):
 class WorkerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     role = models.ForeignKey(Role, on_delete=models.PROTECT, null=True, blank=True)
+
+
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="customer_profile"
+    )
+    email = models.EmailField(unique=True)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+    pending_email = models.EmailField(blank=True)
+    email_change_id = models.UUIDField(null=True, blank=True)
+    phone = models.CharField(max_length=16, blank=True)
+    phone_verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "customer"
+        verbose_name_plural = "customers"
+        default_permissions = ("view",)
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(email=Lower(Trim("email"))) & ~models.Q(email=""),
+                name="access_customer_email_canonical",
+            )
+        ]
+
+    def __str__(self):
+        return self.user.get_full_name() or f"Customer {self.pk}"
+
+    def clean(self):
+        super().clean()
+        self.email = self.email.strip().lower()
+        if self.user_id and (
+            self.user.is_staff
+            or self.user.is_superuser
+            or WorkerProfile.objects.filter(user_id=self.user_id).exists()
+        ):
+            raise ValidationError({"user": "Select a customer user without staff access."})
+
+
+class CustomerAddress(models.Model):
+    customer = models.ForeignKey(
+        CustomerProfile, on_delete=models.CASCADE, related_name="addresses"
+    )
+    label = models.CharField(max_length=50)
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=16, blank=True)
+    alternate_phone = models.CharField(max_length=16, blank=True)
+    address = models.CharField(max_length=300)
+    landmark = models.CharField(max_length=200, blank=True)
+    city = models.CharField(max_length=100)
+    postal_code = models.CharField(max_length=20, blank=True)
+    notes = models.CharField(max_length=2000, blank=True)
+    is_default = models.BooleanField(default=False)
+
+    class Meta:
+        default_permissions = ()
+        ordering = ("-is_default", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("customer",),
+                condition=models.Q(is_default=True),
+                name="access_one_default_customer_address",
+            ),
+        ]
+
+
+class CustomerAuthSettings(models.Model):
+    class PhoneChannel(models.TextChoices):
+        SMS = "sms", "SMS"
+        WHATSAPP = "whatsapp", "WhatsApp"
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    registration_enabled = models.BooleanField(default=False)
+    google_enabled = models.BooleanField(default=False)
+    sms_enabled = models.BooleanField(default=False)
+    whatsapp_enabled = models.BooleanField(default=False)
+    preferred_phone_channel = models.CharField(
+        max_length=8, choices=PhoneChannel, default=PhoneChannel.SMS
+    )
+    phone_code_expiry = models.PositiveSmallIntegerField(
+        default=300, validators=[MinValueValidator(60), MaxValueValidator(600)]
+    )
+    phone_resend_delay = models.PositiveSmallIntegerField(
+        default=60, validators=[MinValueValidator(30), MaxValueValidator(180)]
+    )
+    phone_max_attempts = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(3), MaxValueValidator(8)]
+    )
+    phone_hourly_limit = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(2), MaxValueValidator(10)]
+    )
+
+    class Meta:
+        verbose_name = "customer authentication settings"
+        verbose_name_plural = "customer authentication settings"
+        default_permissions = ("view", "change")
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="access_single_auth_settings")
+        ]
+
+    def __str__(self):
+        return "Customer authentication"
+
+    @classmethod
+    def registration_is_enabled(cls):
+        return cls.objects.filter(pk=1, registration_enabled=True).exists()
+
+
+class CustomerAuthThrottle(models.Model):
+    key = models.CharField(max_length=64, primary_key=True, editable=False)
+    expires_at = models.DateTimeField(db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CustomerGoogleIdentity(models.Model):
+    customer = models.OneToOneField(
+        CustomerProfile, on_delete=models.CASCADE, related_name="google_identity"
+    )
+    subject = models.CharField(max_length=255, unique=True)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CheckoutPhoneChallenge(models.Model):
+    scope_key = models.CharField(max_length=64, primary_key=True, editable=False)
+    phone_key = models.CharField(max_length=64)
+    verifier = models.CharField(max_length=64)
+    generation = models.UUIDField()
+    expires_at = models.DateTimeField(db_index=True)
+    resend_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    delivered = models.BooleanField(default=False)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CustomerEmailRequest(models.Model):
+    class Purpose(models.TextChoices):
+        EMAIL_CHANGE = "change", "Verify new address"
+        EMAIL_CHANGED = "changed", "Notify previous address"
+
+    customer = models.ForeignKey(CustomerProfile, on_delete=models.CASCADE)
+    email_key = models.CharField(max_length=64)
+    verify = models.BooleanField()
+    available_at = models.DateTimeField(default=timezone.now, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    purpose = models.CharField(max_length=7, choices=Purpose, blank=True)
+    recipient = models.EmailField(blank=True)
+    change_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["available_at", "pk"]
+        default_permissions = ()
 
 
 class AttributedModel(models.Model):

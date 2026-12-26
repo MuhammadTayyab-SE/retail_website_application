@@ -26,7 +26,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from access.audit import record
 from access.models import AuditEvent
 from catalog.models import StorefrontSettings
-from checkout.fulfilment import ORDER_STATUSES, STATUS_PATHS
+from checkout.fulfilment import ORDER_STATUSES, PRE_DISPATCH_CANCELLATION_STATUSES, STATUS_PATHS
 from checkout.labels import ADDRESS_FIELDS, LabelForm, label_pdf, label_preview
 from checkout.models import DeliveryPolicy, Order, order_quantity_summary
 from checkout.receipts import receipt_details, receipt_pdf
@@ -149,14 +149,7 @@ class OrderStatusForm(forms.Form):
             path[path.index(current) + 1 : path.index(current) + 2] if current in path else []
         )
         self.recommended_status = ORDER_STATUSES[next_status[0]] if next_status else ""
-        can_cancel = order.status in {
-            "placed",
-            "delivery_review",
-            "confirmed",
-            "processing",
-            "ready_for_dispatch",
-            "ready_for_pickup",
-        }
+        can_cancel = order.status in PRE_DISPATCH_CANCELLATION_STATUSES
         if (
             order.delivery_method == "delivery"
             and order.status in {"shipped", "failed"}

@@ -298,8 +298,8 @@ class StorefrontSettingsTests(TestCase):
                 ):
                     self.assertIn(icon, footer)
                 self.assertIn('aria-label="TikTok unavailable"', footer)
-                for label in ("My Orders", "My account"):
-                    self.assertIn(f'aria-disabled="true" title="{label} is unavailable"', footer)
+                self.assertIn('href="/account/orders/">My Orders</a>', footer)
+                self.assertIn('href="/account/">My account</a>', footer)
                 self.assertIn('aria-label="Email address" disabled', newsletter)
                 self.assertIn('aria-label="Subscribe to the newsletter" disabled', newsletter)
                 self.assertNotIn("payment-logo", footer)
@@ -312,14 +312,19 @@ class StorefrontSettingsTests(TestCase):
         self.assertContains(self.client.get(reverse("checkout")), 'id="checkout-summary-title"')
         self.assertRedirects(self.client.get(reverse("deals")), reverse("shop") + "?deals=1")
 
+    @override_settings(
+        CUSTOMER_ACCOUNT_ORIGIN="https://testserver",
+        EMAIL_HOST="smtp.example.test",
+        DEFAULT_FROM_EMAIL="help@example.test",
+    )
     def test_guest_can_open_order_tracking_from_the_footer(self):
         url = reverse("track-order")
         footer = self.footer_from(self.client.get(reverse("home")))
         accounts = footer.split('id="menu-accoutns"', 1)[1].split("</ul>", 1)[0]
         self.assertIn(f'href="{url}">Track My Order</a>', accounts)
-        response = self.client.get(url)
+        response = self.client.get(url, secure=True)
         self.assertContains(response, "<h1>Track My Order</h1>")
-        self.assertContains(response, "Online order tracking is coming soon.")
+        self.assertContains(response, "Send tracking link")
 
     def test_all_policy_pages_render_admin_content_as_escaped_plain_text(self):
         policy_fields = {

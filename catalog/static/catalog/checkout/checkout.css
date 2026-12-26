@@ -102,6 +102,11 @@
 .checkout-section h2 > span { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #eaf5ef; color: #19815b; font-size: 13px; }
 .checkout-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .checkout-field-wide { grid-column: 1 / -1; }
+.checkout-phone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#checkout-phone-verification button { padding: 8px 12px; color: #126344; background: #fff; border: 1px solid #d9e2dc; border-radius: 6px; }
+#checkout-phone-code-row { margin-top: 10px; }
+#checkout-phone-code { width: 9rem; margin: 0 6px 6px 0; }
+#checkout-phone-status:empty { display: none; }
 .checkout-fields label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 600; }
 .checkout-fields label > span { color: #19815b; }
 .checkout-fields small { color: #69746c; font-weight: 400; }

@@ -21,6 +21,7 @@ from checkout.services import (
     restore_cancelled_order_inventory,
 )
 from tests.catalog_fixtures import create_product
+from tests.customer_phone_fixtures import verified_checkout_phone
 from tests.test_checkout import details
 
 
@@ -86,6 +87,7 @@ class DealTests(TestCase):
         data = response.json()
         self.assertEqual(data["subtotal"], "150.00")
 
+        verified_checkout_phone(self.client, details()["phone"])
         response = self.client.post(
             reverse("checkout-place"),
             data=json.dumps(
