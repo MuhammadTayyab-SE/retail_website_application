@@ -42,6 +42,7 @@
   {% if account_navigation %}
     <nav class="customer-account-nav" aria-label="My account">
       <a data-live-shop href="{% url 'customer:home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Dashboard</a>
+      <a data-live-shop href="{% url 'customer:orders' %}"{% if request.resolver_match.url_name == 'orders' %} aria-current="page"{% endif %}>My orders</a>
       <a data-live-shop href="{% url 'customer:profile' %}"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Personal information</a>
       <a data-live-shop href="{% url 'customer:addresses' %}"{% if request.resolver_match.url_name == 'addresses' %} aria-current="page"{% endif %}>My addresses</a>
       <a data-live-shop href="{% url 'customer:security' %}"{% if request.resolver_match.url_name == 'security' %} aria-current="page"{% endif %}>Security</a>

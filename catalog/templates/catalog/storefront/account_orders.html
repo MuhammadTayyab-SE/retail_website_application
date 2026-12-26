@@ -1,0 +1,29 @@
+{% extends "catalog/storefront/account_form.html" %}
+
+{% block account_content %}
+  <form method="get" action="{% url 'customer:orders' %}" class="customer-form customer-account-actions" data-live-form>
+    {{ filters.as_div }}
+    <button type="submit" data-live-shop>Filter orders</button>
+    {% if query %}<a data-live-shop href="{% url 'customer:orders' %}">Clear filters</a>{% endif %}
+  </form>
+  <div class="customer-account-cards">
+    {% for order in orders %}
+      <article class="customer-account-card">
+        <h2><a data-live-shop href="{% url 'customer:order-detail' order.public_id %}">{{ order.number }}</a></h2>
+        <p>{{ order.created_at|date:"j M Y" }} · {{ order.item_count }} line{{ order.item_count|pluralize }}</p>
+        <p>{{ order.customer_status }} · {{ order.payment_status|capfirst }}</p>
+        <p><strong>PKR {{ order.total|floatformat:2 }}</strong></p>
+        <a data-live-shop href="{% url 'checkout-receipt' order.public_id %}">Download receipt</a>
+      </article>
+    {% empty %}
+      <p>No orders match your filters.</p>
+    {% endfor %}
+  </div>
+  {% if orders.has_other_pages %}
+    <nav class="customer-account-actions" aria-label="Order pages">
+      {% if orders.has_previous %}<a data-live-shop href="?{{ query }}&amp;page={{ orders.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>
+      {% if orders.has_next %}<a data-live-shop href="?{{ query }}&amp;page={{ orders.next_page_number }}">Next</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endblock %}

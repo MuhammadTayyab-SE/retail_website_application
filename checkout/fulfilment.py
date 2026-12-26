@@ -19,3 +19,14 @@ STATUS_PATHS = {
     "delivery": ["placed", "confirmed", "processing", "ready_for_dispatch", "shipped", "delivered"],
     "pickup": ["placed", "confirmed", "processing", "ready_for_pickup", "collected"],
 }
+
+PRE_DISPATCH_CANCELLATION_STATUSES = frozenset(
+    {
+        "placed",
+        "delivery_review",
+        "confirmed",
+        "processing",
+        "ready_for_dispatch",
+        "ready_for_pickup",
+    }
+)

@@ -100,11 +100,17 @@ are pending.
 
 ### [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) - Add customer order history, timeline and receipts
 
-**Backlog**. Dependencies are ACCOUNT-05.
+**In QA**. Dependencies are ACCOUNT-05.
 
 - Add filtered paginated owner-only history and details with recorded status activity, payment status, SKU/bundle snapshots and accurate totals.
 - Reuse receipt downloads and existing eligible cancellation workflow. Preserve existing statuses, manual confirmation and stock movements.
 - Test owner isolation, pagination, legacy status history, removed items, cancellations and immutable historical values.
+
+Developer verification passed all 446 Django tests and 31 JavaScript tests.
+Chrome verified filtering, private order details, recorded status activity,
+and the receipt link at 1440, 768, and 390 px. Customers can cancel their own
+unpaid orders before dispatch using the existing inventory restoration service.
+Independent PM review and QA are pending.
 
 ### [ACCOUNT-07](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/99) - Add verified guest tracking and previous-order claims
 

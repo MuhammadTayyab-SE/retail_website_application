@@ -16,11 +16,12 @@
         <h2>Recent orders</h2>
         <ul>
           {% for order in orders %}
-            <li><a data-live-shop href="{% url 'checkout-confirmation' order.public_id %}">{{ order.number }}</a> · {{ order.customer_status }}</li>
+            <li><a data-live-shop href="{% url 'customer:order-detail' order.public_id %}">{{ order.number }}</a> · {{ order.customer_status }}</li>
           {% empty %}
             <li>You have no orders yet.</li>
           {% endfor %}
         </ul>
+        <a data-live-shop href="{% url 'customer:orders' %}">View all orders</a>
       </section>
       <section class="customer-account-card">
         <h2>Default delivery address</h2>

@@ -1,0 +1,115 @@
+from decimal import Decimal
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from access.audit import record
+from access.models import CustomerProfile
+from catalog.models import StockMovement
+from checkout.models import Order
+from checkout.services import place_order, policy_totals, priced_items, quote_snapshot
+from tests.test_checkout import details, fixture
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    CUSTOMER_ACCOUNT_ORIGIN="https://testserver",
+)
+class CustomerOrderHistoryTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("shopper", email="shopper@example.test")
+        CustomerProfile.objects.create(
+            user=self.user, email=self.user.email, email_verified_at=timezone.now()
+        )
+        self.client.force_login(self.user)
+        self.product, self.delivery_policy = fixture()
+        self.variant = self.product.default_variant
+        items = [{"id": f"live-{self.product.pk}:{self.variant.pk}", "quantity": 1}]
+        lines = priced_items(items)
+        quote = quote_snapshot(lines, policy_totals(lines, self.delivery_policy, "Lahore"))
+        self.order = place_order(items, details(), self.user, uuid4(), quote)
+
+    def detail_url(self):
+        return reverse("customer:order-detail", args=[self.order.public_id])
+
+    def cancel_url(self):
+        return reverse("customer:order-cancel", args=[self.order.public_id])
+
+    def test_only_owner_can_access_history_detail_cancel_or_download(self):
+        other = get_user_model().objects.create_user("other", email="other@example.test")
+        CustomerProfile.objects.create(
+            user=other, email=other.email, email_verified_at=timezone.now()
+        )
+        client = Client()
+        client.force_login(other)
+        self.assertNotContains(
+            client.get(reverse("customer:orders"), secure=True), self.order.number
+        )
+        self.assertEqual(client.get(self.detail_url(), secure=True).status_code, 404)
+        self.assertEqual(
+            client.post(self.cancel_url(), {"reason": "wrong"}, secure=True).status_code, 404
+        )
+        pdf = reverse("checkout-receipt", args=[self.order.public_id])
+        self.assertEqual(client.get(pdf, secure=True).status_code, 404)
+        self.assertEqual(self.client.get(pdf, secure=True)["Content-Type"], "application/pdf")
+
+    def test_order_history_filters_and_paginates_own_snapshots(self):
+        for index in range(12):
+            Order.objects.create(
+                user=self.user,
+                idempotency_key=uuid4(),
+                browser_owner=uuid4(),
+                request_fingerprint=str(index),
+                contact={},
+                address={},
+                payment_method="cod",
+                status="delivered",
+            )
+        url = reverse("customer:orders")
+        self.assertNotContains(self.client.get(url, secure=True), self.order.number)
+        self.assertContains(self.client.get(url, {"page": 2}, secure=True), self.order.number)
+        self.assertContains(
+            self.client.get(url, {"status": "placed"}, secure=True), self.order.number
+        )
+        self.assertNotContains(
+            self.client.get(url, {"status": "delivered"}, secure=True), self.order.number
+        )
+
+    def test_timeline_uses_recorded_events_and_item_snapshots(self):
+        original_item = self.order.items.get()
+        self.order.status = "shipped"
+        self.order.save(update_fields=("status",))
+        record("status_change", "checkout.order", self.order.pk, details={"to": "shipped"})
+        record("internal_note", "checkout.order", self.order.pk, details={"note": "Internal only"})
+        self.order.items.update(product=None, variant=None)
+        response = self.client.get(self.detail_url(), secure=True)
+        self.assertContains(response, "Order placed")
+        self.assertContains(response, "Out for Delivery")
+        self.assertContains(response, original_item.name)
+        self.assertContains(response, original_item.sku)
+        self.assertNotContains(response, "Preparing Order")
+        self.assertNotContains(response, "Internal only")
+        self.assertNotContains(response, "Cancel order")
+
+    def test_cancellation_restores_inventory_once_and_respects_status_and_payment(self):
+        self.order.payment_status = "paid"
+        self.order.save(update_fields=("payment_status",))
+        self.assertContains(
+            self.client.post(self.cancel_url(), {"reason": "Changed my mind"}, secure=True),
+            "can no longer be cancelled",
+        )
+        self.assertFalse(StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).exists())
+        self.order.payment_status = "unpaid"
+        self.order.save(update_fields=("payment_status",))
+        self.assertContains(self.client.get(self.cancel_url(), secure=True), "Confirm cancellation")
+        response = self.client.post(self.cancel_url(), {"reason": "Changed my mind"}, secure=True)
+        self.assertRedirects(response, self.detail_url(), fetch_redirect_response=False)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "cancelled")
+        restore = StockMovement.objects.get(kind=StockMovement.Kind.RESTOCK)
+        self.assertEqual(restore.amount, Decimal("1"))
+        self.client.post(self.cancel_url(), {"reason": "Duplicate"}, secure=True)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).count(), 1)
