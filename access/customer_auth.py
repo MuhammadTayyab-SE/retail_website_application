@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 EMAIL_VERIFICATION_SALT = "customer-email-verification"
 EMAIL_VERIFICATION_SECONDS = 3600
+EMAIL_CHANGE_SALT = "customer-email-change"
 
 
 def normalize_email(value):
@@ -131,6 +132,32 @@ def queue_account_email(profile, *, verify):
     )
 
 
+def queue_email_change(profile, *, previous_email=""):
+    purpose = CustomerEmailRequest.Purpose
+    CustomerEmailRequest.objects.create(
+        customer=profile,
+        email_key=email_key(profile.email),
+        verify=False,
+        purpose=purpose.EMAIL_CHANGED if previous_email else purpose.EMAIL_CHANGE,
+        recipient=previous_email,
+        change_id=profile.email_change_id,
+    )
+
+
+def email_change_proof(profile):
+    return [profile.pk, str(profile.email_change_id), email_key(profile.pending_email)]
+
+
+def email_change_matches(profile, token):
+    if not profile.pending_email or not profile.email_change_id:
+        return False
+    try:
+        proof = signing.loads(token, salt=EMAIL_CHANGE_SALT, max_age=EMAIL_VERIFICATION_SECONDS)
+    except signing.BadSignature:
+        return False
+    return proof == email_change_proof(profile)
+
+
 def send_account_email(profile, *, verify):
     if verify:
         path = reverse("customer:verify", args=[profile.pk, verification_token(profile)])
@@ -139,20 +166,50 @@ def send_account_email(profile, *, verify):
         token = default_token_generator.make_token(profile.user)
         path = reverse("customer:reset-confirm", args=[profile.pk, token])
         subject = "Reset your customer password"
-    try:
-        delivered = send_mail(
-            subject,
+    return send_customer_email(profile, profile.email, subject, path=path)
+
+
+def send_customer_email(profile, email, subject, *, path="", message=""):
+    if path:
+        message = (
             "Open this link within one hour to continue:\n\n"
-            f"{settings.CUSTOMER_ACCOUNT_ORIGIN}{path}",
-            settings.DEFAULT_FROM_EMAIL,
-            [profile.email],
+            f"{settings.CUSTOMER_ACCOUNT_ORIGIN}{path}"
         )
+    try:
+        delivered = send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email])
     except (OSError, SMTPException):
         delivered = 0
     if not delivered:
         logger.warning("Customer account email delivery failed.")
         record("customer_email_failed", "access.customerprofile", profile.pk, outcome="failed")
     return bool(delivered)
+
+
+def account_email_delivery(job, profile):
+    purpose = CustomerEmailRequest.Purpose
+    if job.purpose == purpose.EMAIL_CHANGED:
+        return send_customer_email(
+            profile,
+            job.recipient,
+            "Your customer account email changed",
+            message="The sign-in email for your customer account changed. "
+            "Please contact the store if you did not request this change.",
+        )
+    if email_key(profile.email) != job.email_key:
+        return True
+    if job.purpose == purpose.EMAIL_CHANGE:
+        if profile.email_change_id != job.change_id or not profile.pending_email:
+            return True
+        token = signing.dumps(email_change_proof(profile), salt=EMAIL_CHANGE_SALT)
+        path = reverse("customer:email-change-confirm", args=[token])
+        return send_customer_email(
+            profile, profile.pending_email, "Confirm your new email", path=path
+        )
+    if bool(profile.email_verified_at) == job.verify or (
+        not job.verify and not can_reset_password(profile)
+    ):
+        return True
+    return send_account_email(profile, verify=job.verify)
 
 
 def deliver_account_email():
@@ -164,17 +221,10 @@ def deliver_account_email():
         )
         if job is None:
             return False
-        profile = (
-            customers().filter(pk=job.customer_id, email_verified_at__isnull=job.verify).first()
-        )
-        if (
-            not profile
-            or email_key(profile.email) != job.email_key
-            or (not job.verify and not can_reset_password(profile))
-            or job.created_at < timezone.now() - timedelta(hours=1)
-        ):
+        profile = customers().filter(pk=job.customer_id).first()
+        if not profile or job.created_at < timezone.now() - timedelta(hours=1):
             job.delete()
-        elif send_account_email(profile, verify=job.verify) or job.attempts >= 4:
+        elif account_email_delivery(job, profile) or job.attempts >= 4:
             job.delete()
         else:
             job.attempts += 1

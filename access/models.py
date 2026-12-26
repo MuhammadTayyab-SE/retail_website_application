@@ -28,6 +28,10 @@ class CustomerProfile(models.Model):
     )
     email = models.EmailField(unique=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
+    pending_email = models.EmailField(blank=True)
+    email_change_id = models.UUIDField(null=True, blank=True)
+    phone = models.CharField(max_length=16, blank=True)
+    phone_verified_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "customer"
@@ -52,6 +56,34 @@ class CustomerProfile(models.Model):
             or WorkerProfile.objects.filter(user_id=self.user_id).exists()
         ):
             raise ValidationError({"user": "Select a customer user without staff access."})
+
+
+class CustomerAddress(models.Model):
+    customer = models.ForeignKey(
+        CustomerProfile, on_delete=models.CASCADE, related_name="addresses"
+    )
+    label = models.CharField(max_length=50)
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=16, blank=True)
+    alternate_phone = models.CharField(max_length=16, blank=True)
+    address = models.CharField(max_length=300)
+    landmark = models.CharField(max_length=200, blank=True)
+    city = models.CharField(max_length=100)
+    postal_code = models.CharField(max_length=20, blank=True)
+    notes = models.CharField(max_length=2000, blank=True)
+    is_default = models.BooleanField(default=False)
+
+    class Meta:
+        default_permissions = ()
+        ordering = ("-is_default", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("customer",),
+                condition=models.Q(is_default=True),
+                name="access_one_default_customer_address",
+            ),
+        ]
 
 
 class CustomerAuthSettings(models.Model):
@@ -131,12 +163,19 @@ class CheckoutPhoneChallenge(models.Model):
 
 
 class CustomerEmailRequest(models.Model):
+    class Purpose(models.TextChoices):
+        EMAIL_CHANGE = "change", "Verify new address"
+        EMAIL_CHANGED = "changed", "Notify previous address"
+
     customer = models.ForeignKey(CustomerProfile, on_delete=models.CASCADE)
     email_key = models.CharField(max_length=64)
     verify = models.BooleanField()
     available_at = models.DateTimeField(default=timezone.now, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     attempts = models.PositiveSmallIntegerField(default=0)
+    purpose = models.CharField(max_length=7, choices=Purpose, blank=True)
+    recipient = models.EmailField(blank=True)
+    change_id = models.UUIDField(null=True, blank=True)
 
     class Meta:
         ordering = ["available_at", "pk"]

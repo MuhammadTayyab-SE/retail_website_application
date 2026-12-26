@@ -10,6 +10,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST
 
+from access.customer_auth import customers
 from access.customer_phone import (
     PhoneVerificationError,
     normalize_phone,
@@ -57,20 +58,56 @@ def checkout_page(request):
     attempt = str(uuid.uuid4())
     policy = DeliveryPolicy.objects.filter(pk=1).first()
     channels = phone_channels(CustomerAuthSettings.objects.filter(pk=1).first(), phone_backend())
+    initial = {
+        "idempotency_key": attempt,
+        "delivery_method": "pickup" if policy and not policy.delivery_enabled else "delivery",
+        "payment_method": "cod",
+        "email": request.user.email if request.user.is_authenticated else "",
+    }
+    profile = None
+    if request.user.is_authenticated:
+        profile = customers().filter(user=request.user, email_verified_at__isnull=False).first()
+    if profile:
+        initial.update(
+            phone=profile.phone,
+            first_name=profile.user.first_name,
+            last_name=profile.user.last_name,
+        )
+        address_id = request.GET.get("address", "")
+        address = (
+            profile.addresses.filter(pk=address_id).first()
+            if address_id.isascii() and address_id.isdigit() and len(address_id) < 19
+            else None
+        )
+        if not address:
+            address = profile.addresses.filter(is_default=True).first()
+        if address:
+            initial.update(
+                {
+                    field: getattr(address, field)
+                    for field in (
+                        "first_name",
+                        "last_name",
+                        "address",
+                        "landmark",
+                        "city",
+                        "postal_code",
+                        "notes",
+                    )
+                }
+            )
+            if not initial["phone"] and address.phone:
+                initial["phone"] = address.phone
     form = CheckoutForm(
         policy=policy,
-        initial={
-            "idempotency_key": attempt,
-            "delivery_method": "pickup" if policy and not policy.delivery_enabled else "delivery",
-            "payment_method": "cod",
-            "email": request.user.email if request.user.is_authenticated else "",
-        },
+        initial=initial,
     )
     return render(
         request,
         "catalog/checkout/page.html",
         {
             "form": form,
+            "checkout_customer": profile,
             "phone_channels": channels,
             "checkout_enabled": bool(
                 policy

@@ -35,6 +35,8 @@ from access.customer_auth import (
 )
 from access.customer_forms import CustomerEmailForm, CustomerSignInForm, CustomerSignupForm
 from access.models import CustomerAuthSettings
+from checkout.fulfilment import ORDER_STATUSES
+from checkout.models import Order
 
 EMAIL_NOTICE = "If the address is eligible, we will send an email with the next step."
 DELIVERY_UNAVAILABLE = "Email is temporarily unavailable. Please try again later."
@@ -224,11 +226,23 @@ def reset_confirm(request, pk, token):
 @require_http_methods(["GET", "HEAD"])
 @customer_required
 def account_home(request, profile):
-    return account_form(
+    orders = list(
+        Order.objects.filter(user_id=profile.user_id).only(
+            "id", "public_id", "created_at", "status", "total"
+        )[:5]
+    )
+    for order in orders:
+        order.customer_status = ORDER_STATUSES.get(order.status, order.status)
+    return render(
         request,
-        "My account",
-        profile=profile,
-        show_google_link=google_available() and not hasattr(profile, "google_identity"),
+        "catalog/storefront/account_workspace.html",
+        {
+            "page_title": "My account",
+            "account_navigation": True,
+            "dashboard": profile,
+            "orders": orders,
+            "default_address": profile.addresses.filter(is_default=True).first(),
+        },
     )
 
 
@@ -242,7 +256,9 @@ def password_change(request, profile):
     if request.method == "POST" and not allowed_attempt(
         request, "password-change", profile.pk, subject_limit=8, ip_limit=100
     ):
-        return account_form(request, title, notice="Please try again later.")
+        return account_form(
+            request, title, notice="Please try again later.", account_navigation=True
+        )
     if request.method == "POST":
         with transaction.atomic():
             user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
@@ -257,7 +273,7 @@ def password_change(request, profile):
                 return redirect("customer:home")
     else:
         form = PasswordChangeForm(request.user)
-    return account_form(request, title, "Change password", form)
+    return account_form(request, title, "Change password", form, account_navigation=True)
 
 
 @account_page

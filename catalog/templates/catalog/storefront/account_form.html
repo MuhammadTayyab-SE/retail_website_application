@@ -5,7 +5,7 @@
     .customer-form { max-width: 32rem; }
     .customer-form > div { margin-block: 0 1rem; }
     .customer-form label { display: block; font-weight: 600; }
-    .customer-form input:not([type="hidden"]) {
+    .customer-form :is(input:not([type="hidden"], [type="checkbox"]), select, textarea) {
       width: 100%;
       padding: .65rem .8rem;
       border: 1px solid #aebdb4;
@@ -20,12 +20,39 @@
     }
     .customer-form .errorlist { color: #a12020; }
     .customer-form .helptext { display: block; }
+    .customer-account-nav, .customer-account-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .5rem 1rem;
+    }
+    .customer-account-nav { margin-block: 0 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #d9e2dc; }
+    .customer-account-nav [aria-current="page"] { font-weight: 700; }
+    .customer-account-nav form, .customer-account-actions form { margin: 0; }
+    .customer-account-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+      gap: 1rem;
+    }
+    .customer-account-card { padding: 1rem; border: 1px solid #d9e2dc; border-radius: 8px; overflow-wrap: anywhere; }
   </style>
 {% endblock %}
 
 {% block page_content %}
+  {% if account_navigation %}
+    <nav class="customer-account-nav" aria-label="My account">
+      <a data-live-shop href="{% url 'customer:home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Dashboard</a>
+      <a data-live-shop href="{% url 'customer:profile' %}"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Personal information</a>
+      <a data-live-shop href="{% url 'customer:addresses' %}"{% if request.resolver_match.url_name == 'addresses' %} aria-current="page"{% endif %}>My addresses</a>
+      <a data-live-shop href="{% url 'customer:security' %}"{% if request.resolver_match.url_name == 'security' %} aria-current="page"{% endif %}>Security</a>
+      <form method="post" action="{% url 'customer:logout' %}" class="customer-form" data-live-form>
+        {% csrf_token %}<button type="submit" data-live-shop>Sign out</button>
+      </form>
+    </nav>
+  {% endif %}
   {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
   {% if notice %}<p>{{ notice }}</p>{% endif %}
+  {% block account_content %}
   {% if form or confirm %}
     <form method="post" class="customer-form" data-live-form>
       {% csrf_token %}
@@ -47,18 +74,10 @@
     {% if registration_available %}
       <p><a data-live-shop href="{% url 'customer:signup' %}">Create account</a></p>
     {% endif %}
-  {% elif profile %}
-    <p>{{ profile.user.get_full_name }}</p>
-    <p>{{ profile.email }}</p>
-    <p><a data-live-shop href="{% url 'customer:password-change' %}">Change password</a></p>
-    {% if show_google_link %}<p><a data-live-shop href="{% url 'customer:google-link' %}">Link Google account</a></p>{% endif %}
-    <form method="post" action="{% url 'customer:logout' %}" class="customer-form" data-live-form>
-      {% csrf_token %}
-      <button type="submit" data-live-shop>Sign out</button>
-    </form>
   {% else %}
     {% if show_resend %}<p><a data-live-shop href="{% url 'customer:resend' %}">Request a new verification email</a></p>{% endif %}
     {% if show_reset %}<p><a data-live-shop href="{% url 'customer:reset-request' %}">Request a new reset link</a></p>{% endif %}
-    <p><a data-live-shop href="{% url 'customer:login' %}">Sign in</a></p>
+    {% if not account_navigation %}<p><a data-live-shop href="{% url 'customer:login' %}">Sign in</a></p>{% endif %}
   {% endif %}
+  {% endblock %}
 {% endblock %}

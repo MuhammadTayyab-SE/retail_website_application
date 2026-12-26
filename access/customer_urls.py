@@ -1,6 +1,7 @@
 from django.urls import path
 
 from access import customer_google as google
+from access import customer_profile as profile
 from access import customer_views as views
 
 app_name = "customer"
@@ -18,4 +19,18 @@ urlpatterns = [
     path("google/", google.start_sign_in, name="google-start"),
     path("google/link/", google.start_link, name="google-link"),
     path("google/callback/", google.callback, name="google-callback"),
+    path("profile/", profile.profile_details, name="profile"),
+    path("security/", profile.security, name="security"),
+    path("security/email/", profile.email_change, name="email-change"),
+    path(
+        "security/email/confirm/<str:token>/",
+        profile.email_change_confirm,
+        name="email-change-confirm",
+    ),
+    path("profile/phone/", profile.phone_change, name="phone-change"),
+    path("addresses/", profile.addresses, name="addresses"),
+    path("addresses/new/", profile.address_form, name="address-add"),
+    path("addresses/<int:pk>/", profile.address_form, name="address-edit"),
+    path("addresses/<int:pk>/default/", profile.address_default, name="address-default"),
+    path("addresses/<int:pk>/remove/", profile.address_delete, name="address-delete"),
 ]

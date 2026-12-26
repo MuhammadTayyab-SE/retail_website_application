@@ -246,6 +246,10 @@ Checkout accepts international numbers and stores them in E.164 format. Set
 `CUSTOMER_PHONE_REGION` to the store's two-letter numbering region if shoppers
 should be able to enter local numbers without a country code.
 
+Run `uv sync --frozen` in the worktree after pulling the checkout changes. The
+locked `phonenumberslite` package provides the `phonenumbers` import. Run Django
+with `uv run --frozen python manage.py` or the worktree's `.venv` interpreter.
+
 Apply access migration 0006. A production SMS/WhatsApp provider still needs to
 be selected and configured. Set `CUSTOMER_PHONE_BACKEND` to the import path of
 the retailer's configured backend class. The class implements

@@ -86,11 +86,17 @@ and QA are pending.
 
 ### [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) - Build account navigation, dashboard, profile and addresses
 
-**Backlog**. Dependencies are ACCOUNT-02, ACCOUNT-04.
+**In QA**. Dependencies are ACCOUNT-02, ACCOUNT-04.
 
 - Replace placeholder account controls with a responsive, verified and owner-scoped account workspace using the existing storefront.
 - Support verified email changes, phone state, password management and saved addresses with transactional default selection. Keep historical order addresses intact.
 - Verify redirects, session behavior, cross-customer access, address defaults and responsive interaction.
+
+Developer verification passed 442 Django tests, 31 JavaScript tests, migration
+drift checks, and Ruff in the worktree's synced virtual environment. Chrome
+verified sign-in, the account menu, and saving an address at 1440, 768, and 390 px.
+Apply migration 0007 before using the workspace. Independent PM review and QA
+are pending.
 
 ### [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) - Add customer order history, timeline and receipts
 

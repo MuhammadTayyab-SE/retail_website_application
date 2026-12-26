@@ -27,6 +27,7 @@
       <div class="checkout-sections">
         <section class="checkout-section" aria-labelledby="checkout-contact-title">
           <h2 id="checkout-contact-title"><span>1</span> Contact information</h2>
+          {% if not checkout_customer %}<p>Checking out as a guest? An account is optional. <a data-live-shop href="{% url 'customer:login' %}?next={% url 'checkout' %}">Sign in</a></p>{% endif %}
           <div class="checkout-fields">
             <div><label for="{{ form.email.id_for_label }}">Email address <span aria-hidden="true">*</span></label>{{ form.email }}{{ form.email.errors }}</div>
             <div><label for="{{ form.phone.id_for_label }}">Phone number <span aria-hidden="true">*</span></label>{{ form.phone }}{{ form.phone.errors }}</div>
@@ -51,6 +52,7 @@
         </section>
         <section class="checkout-section" aria-labelledby="checkout-address-title">
           <h2 id="checkout-address-title"><span>2</span> Delivery address</h2>
+          {% if checkout_customer %}<p><a data-live-shop href="{% url 'customer:addresses' %}">Use a saved address</a></p>{% endif %}
           <div class="checkout-fields">
             <div><label for="{{ form.first_name.id_for_label }}">First name <span aria-hidden="true">*</span></label>{{ form.first_name }}{{ form.first_name.errors }}</div>
             <div><label for="{{ form.last_name.id_for_label }}">Last name <span aria-hidden="true">*</span></label>{{ form.last_name }}{{ form.last_name.errors }}</div>

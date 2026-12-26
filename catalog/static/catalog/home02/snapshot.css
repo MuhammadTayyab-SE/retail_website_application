@@ -219,6 +219,31 @@
 .header-icon-area :is(.storefront-header-cart, .storefront-header-account):is(:hover, :active, :focus-visible) { background: transparent; }
 #header-3 :is(.storefront-header-cart, .storefront-header-account) { color: #fff; }
 .storefront-header-cart .cart-number-wrapper { inset: 0 0 auto auto; }
+.storefront-account-menu { position: relative; }
+.storefront-account-menu summary { cursor: pointer; list-style: none; }
+.storefront-account-menu summary::-webkit-details-marker { display: none; }
+.storefront-account-menu nav {
+  position: absolute;
+  z-index: 10;
+  inset-inline-end: 0;
+  display: grid;
+  min-width: max-content;
+  padding: 8px;
+  color: #191d28;
+  background: #fff;
+  border: 1px solid #d9e2dc;
+  border-radius: 8px;
+}
+.storefront-account-menu nav :is(a, button) {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-align: start;
+  font: inherit;
+}
 :is(.storefront-header-cart, .storefront-header-account):focus-visible { outline: 2px solid #19815b; outline-offset: -2px; }
 #header-3 :is(.storefront-header-cart, .storefront-header-account):focus-visible { outline-color: #ffd647; }
 #meanmenu .mean-bar {

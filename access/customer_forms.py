@@ -3,6 +3,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
 from access.customer_auth import normalize_email
+from access.customer_phone import normalize_phone
+from access.models import CustomerAddress
 
 
 class CustomerEmailForm(forms.Form):
@@ -51,3 +53,68 @@ class CustomerSignupForm(CustomerEmailForm):
             except forms.ValidationError as error:
                 self.add_error("password", error)
         return data
+
+
+class CustomerNameForm(forms.ModelForm):
+    class Meta:
+        model = get_user_model()
+        fields = ("first_name", "last_name")
+
+    def clean_first_name(self):
+        name = self.cleaned_data["first_name"]
+        if not name:
+            raise forms.ValidationError("Enter your name.")
+        return name
+
+
+class CustomerAddressForm(forms.ModelForm):
+    class Meta:
+        model = CustomerAddress
+        fields = (
+            "label",
+            "first_name",
+            "last_name",
+            "phone",
+            "alternate_phone",
+            "address",
+            "landmark",
+            "city",
+            "postal_code",
+            "notes",
+            "is_default",
+        )
+        help_texts = {"label": "For example, Home or Office."}
+        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+
+    phone = forms.CharField(
+        required=False,
+        max_length=30,
+        widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"}),
+    )
+    alternate_phone = forms.CharField(
+        required=False,
+        max_length=30,
+        widget=forms.TextInput(attrs={"type": "tel"}),
+    )
+
+    def clean_phone(self):
+        value = self.cleaned_data["phone"]
+        return normalize_phone(value) if value else ""
+
+    def clean_alternate_phone(self):
+        value = self.cleaned_data["alternate_phone"]
+        return normalize_phone(value) if value else ""
+
+
+class CustomerPhoneForm(forms.Form):
+    phone = forms.CharField(max_length=30, widget=forms.TextInput(attrs={"type": "tel"}))
+    channel = forms.ChoiceField(required=False)
+    code = forms.CharField(
+        required=False,
+        max_length=6,
+        label="Verification code",
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "one-time-code"}),
+    )
+
+    def clean_phone(self):
+        return normalize_phone(self.cleaned_data["phone"])
