@@ -194,6 +194,14 @@ older MVP ticket evidence describes those earlier revisions only.
 
 ## Customer account email
 
+For local signup testing without SMTP, set `DJANGO_DEBUG=true`, restrict
+`DJANGO_ALLOWED_HOSTS` to loopback hosts, and set
+`CUSTOMER_ACCOUNT_ORIGIN=http://127.0.0.1:8001` and
+`CUSTOMER_DEV_EMAIL_OUTBOX=true` for both Django and the email worker. Start
+Django on the matching port and enable registration in Retail Admin. Open
+**Create account** from the storefront sign-in page. The email worker puts
+verification messages in the ignored `.local/customer-outbox` directory.
+
 Apply the access migrations before enabling registration. In Retail Admin, open
 **Settings Overview ? Customer authentication**. Registration starts closed.
 Configure a storefront origin, sender address, and SMTP transport through

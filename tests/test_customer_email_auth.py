@@ -1,7 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from email import message_from_bytes
 from io import StringIO
+from pathlib import Path
 from smtplib import SMTPException
+from tempfile import TemporaryDirectory
 from threading import Barrier
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -125,6 +128,28 @@ class CustomerEmailAuthenticationTests(TestCase):
             403,
         )
         self.assertEqual(self.client.get(reverse("customer:login")).status_code, 400)
+
+    @override_settings(
+        DEBUG=True,
+        CUSTOMER_ACCOUNT_ORIGIN="http://127.0.0.1:8001",
+        CUSTOMER_DEV_EMAIL_OUTBOX=True,
+        EMAIL_HOST="",
+        EMAIL_BACKEND="django.core.mail.backends.filebased.EmailBackend",
+    )
+    def test_local_outbox_allows_verified_signup_without_smtp(self):
+        with TemporaryDirectory() as outbox, self.settings(EMAIL_FILE_PATH=outbox):
+            login_url = reverse("customer:login")
+            self.assertContains(self.client.get(login_url), reverse("customer:signup"))
+            self.assertEqual(self.signup().url, login_url)
+            self.deliver_queued_mail()
+            message_file = next(Path(outbox).glob("*.log"))
+            message = message_from_bytes(message_file.read_bytes())
+            self.assertEqual(message["To"], "shopper@example.test")
+            body = message.get_payload(decode=True).decode("utf-8")
+            verify_link = next(line for line in body.splitlines() if line.startswith("http://"))
+            verify_path = urlsplit(verify_link).path
+            self.assertEqual(self.client.post(verify_path).url, login_url)
+            self.assertEqual(self.sign_in().url, reverse("customer:home"))
 
     def test_invalid_and_expired_verification_links_and_resend_limit(self):
         self.signup()

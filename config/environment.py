@@ -67,6 +67,7 @@ def configuration(env: Mapping[str, str]) -> dict:
         "OPTIONS": {"connect_timeout": 5},
     }
     origin = env.get("CUSTOMER_ACCOUNT_ORIGIN", "").strip().rstrip("/")
+    hostname = None
     if origin:
         try:
             parsed = urlsplit(origin)
@@ -103,8 +104,25 @@ def configuration(env: Mapping[str, str]) -> dict:
             validate_email(email_from)
         except ValidationError:
             raise ImproperlyConfigured("CUSTOMER_EMAIL_FROM must be an email address.") from None
+    dev_email = env.get("CUSTOMER_DEV_EMAIL_OUTBOX", "false").strip().lower()
+    if dev_email not in {"true", "false"}:
+        raise ImproperlyConfigured("CUSTOMER_DEV_EMAIL_OUTBOX must be true or false.")
+    if dev_email == "true":
+        loopback = {"localhost", "127.0.0.1", "[::1]"}
+        if (
+            debug != "true"
+            or hostname not in loopback
+            or not all(host.lower() in loopback for host in hosts)
+            or database["HOST"] not in {"localhost", "127.0.0.1", "::1"}
+        ):
+            raise ImproperlyConfigured(
+                "The customer email outbox requires debug mode, loopback HTTP hosts, "
+                "a loopback account origin and a local database."
+            )
+        email_from = email_from or "accounts@example.test"
     return {
         "CUSTOMER_ACCOUNT_ORIGIN": origin,
+        "CUSTOMER_DEV_EMAIL_OUTBOX": dev_email == "true",
         "CUSTOMER_GOOGLE_CLIENT_ID": env.get("CUSTOMER_GOOGLE_CLIENT_ID", "").strip(),
         "CUSTOMER_GOOGLE_CLIENT_SECRET": env.get("CUSTOMER_GOOGLE_CLIENT_SECRET", "").strip(),
         "CUSTOMER_PHONE_REGION": env.get("CUSTOMER_PHONE_REGION", "").strip().upper(),

@@ -43,7 +43,9 @@ def customers():
 
 def email_ready():
     return bool(
-        settings.CUSTOMER_ACCOUNT_ORIGIN and settings.EMAIL_HOST and settings.DEFAULT_FROM_EMAIL
+        settings.CUSTOMER_ACCOUNT_ORIGIN
+        and settings.DEFAULT_FROM_EMAIL
+        and (settings.EMAIL_HOST or (settings.DEBUG and settings.CUSTOMER_DEV_EMAIL_OUTBOX))
     )
 
 
