@@ -142,11 +142,16 @@ Independent PM review and QA are pending.
 
 ### [ACCOUNT-09](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/101) - Add wishlist and named shopping lists
 
-**Backlog**. Dependencies are ACCOUNT-08.
+**In QA**. Dependencies are ACCOUNT-08.
 
 - Add one wishlist and multiple private, paginated named lists with product/SKU entries and defined uniqueness.
 - Expose owner-scoped edits and add-to-cart actions using current cart validation, including partial results for bulk add.
 - Test multiple lists, duplicate entries, unavailable items and ownership.
+
+Developer verification passed all 458 Django tests, 31 JavaScript tests, Ruff,
+and migration drift checks. Chrome verified list creation, saving a product, and
+adding saved items to the cart at 1440, 768, and 390 px. Apply checkout migration
+0010. Independent PM review and QA are pending.
 
 ### [ACCOUNT-10](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/102) - Integrate eligible customer returns and refunds
 

@@ -63,6 +63,7 @@
         <button type="button" id="product-add" {% if not selected_option.in_stock %}disabled{% endif %}><span id="product-add-label">{% if selected_option.in_stock or has_available_variants %}Add to cart{% else %}Out of stock{% endif %}</span></button>
       </div>
       <dl class="product-meta"><div><dt>SKU:</dt><dd id="product-sku">{{ selected_option.sku|default:'—' }}</dd></div></dl>
+      <p><a href="{% url 'customer:save-product' product.pk %}" data-live-shop>Save to a list</a></p>
       <a href="{% url 'shop' %}" class="product-back" data-live-shop>← Continue shopping</a>
     </section>
   </div>

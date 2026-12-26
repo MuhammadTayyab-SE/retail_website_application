@@ -5,7 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models.functions import Round
+from django.db.models.functions import Lower, Round
 from django.db.models.lookups import Exact
 from django.utils import timezone
 
@@ -191,6 +191,76 @@ class CartTransfer(models.Model):
         default_permissions = ()
         constraints = [
             models.UniqueConstraint(fields=("cart", "token"), name="checkout_cart_transfer_once"),
+        ]
+
+
+class CustomerShoppingList(models.Model):
+    customer = models.ForeignKey(
+        "access.CustomerProfile", on_delete=models.CASCADE, related_name="shopping_lists"
+    )
+    name = models.CharField(max_length=80)
+    is_wishlist = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ("-is_wishlist", "name", "pk")
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(
+                fields=("customer",),
+                condition=models.Q(is_wishlist=True),
+                name="checkout_one_wishlist_per_customer",
+            ),
+            models.UniqueConstraint(
+                "customer",
+                Lower("name"),
+                condition=models.Q(is_wishlist=False),
+                name="checkout_customer_list_name_unique",
+            ),
+        ]
+
+
+class ShoppingListItem(models.Model):
+    shopping_list = models.ForeignKey(
+        CustomerShoppingList, on_delete=models.CASCADE, related_name="items"
+    )
+    product = models.ForeignKey("catalog.Product", on_delete=models.CASCADE)
+    variant = models.ForeignKey(
+        "catalog.ProductVariant", null=True, blank=True, on_delete=models.CASCADE
+    )
+    quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+
+    class Meta:
+        ordering = ("pk",)
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(
+                fields=("shopping_list", "product"),
+                condition=models.Q(variant__isnull=True),
+                name="checkout_list_unique_product",
+            ),
+            models.UniqueConstraint(
+                fields=("shopping_list", "variant"),
+                condition=models.Q(variant__isnull=False),
+                name="checkout_list_unique_variant",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(variant__isnull=True, quantity__isnull=True)
+                    | models.Q(
+                        variant__isnull=False, quantity__gte=Decimal("0.01"), quantity__isnull=False
+                    )
+                ),
+                name="checkout_list_item_quantity_valid",
+            ),
         ]
 
 

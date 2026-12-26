@@ -6,7 +6,7 @@
       <div class="rt-cat-meta-wrap retail-card-heading">
         {% if not similar_card %}
         <div class="rt-shop-meta rtsb-action-buttons">
-          <a class="rtsb-wishlist-btn" href="#" aria-label="Save {{ product.name }}"><span class="icon"><i class="icon-zilly-wishlist" aria-hidden="true"></i></span></a>
+          <a class="rtsb-wishlist-btn" href="{% url 'customer:save-product' product.pk %}" data-live-shop aria-label="Save {{ product.name }}"><span class="icon"><i class="icon-zilly-wishlist" aria-hidden="true"></i></span></a>
         </div>
         {% endif %}
         {% if product.display_variant.is_on_sale %}

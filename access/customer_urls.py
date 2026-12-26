@@ -3,7 +3,7 @@ from django.urls import path
 from access import customer_google as google
 from access import customer_profile as profile
 from access import customer_views as views
-from checkout import customer_cart, order_access
+from checkout import customer_cart, customer_lists, order_access
 from checkout import customer_orders as orders
 
 app_name = "customer"
@@ -46,4 +46,27 @@ urlpatterns = [
         name="buy-item-again",
     ),
     path("cart/", customer_cart.owned_cart, name="cart"),
+    path("wishlist/", customer_lists.wishlist, name="wishlist"),
+    path("lists/", customer_lists.lists, name="lists"),
+    path("lists/new/", customer_lists.list_name, name="list-create"),
+    path("lists/save/<int:product_id>/", customer_lists.save_product, name="save-product"),
+    path("lists/<int:pk>/", customer_lists.list_detail, name="list-detail"),
+    path("lists/<int:pk>/rename/", customer_lists.list_name, name="list-rename"),
+    path("lists/<int:pk>/delete/", customer_lists.list_delete, name="list-delete"),
+    path("lists/<int:pk>/cart/", customer_lists.list_to_cart, name="list-to-cart"),
+    path(
+        "lists/<int:pk>/items/<int:item_id>/edit/",
+        customer_lists.edit_list_item,
+        name="list-item-edit",
+    ),
+    path(
+        "lists/<int:pk>/items/<int:item_id>/remove/",
+        customer_lists.remove_list_item,
+        name="list-item-remove",
+    ),
+    path(
+        "lists/<int:pk>/items/<int:item_id>/cart/",
+        customer_lists.list_to_cart,
+        name="list-item-to-cart",
+    ),
 ]

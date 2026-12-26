@@ -45,6 +45,8 @@
       <a data-live-shop href="{% url 'customer:orders' %}"{% if request.resolver_match.url_name == 'orders' %} aria-current="page"{% endif %}>My orders</a>
       <a data-live-shop href="{% url 'customer:profile' %}"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Personal information</a>
       <a data-live-shop href="{% url 'customer:addresses' %}"{% if request.resolver_match.url_name == 'addresses' %} aria-current="page"{% endif %}>My addresses</a>
+      <a data-live-shop href="{% url 'customer:wishlist' %}"{% if shopping_list.is_wishlist %} aria-current="page"{% endif %}>Wishlist</a>
+      <a data-live-shop href="{% url 'customer:lists' %}"{% if request.resolver_match.url_name == 'lists' %} aria-current="page"{% endif %}>Shopping lists</a>
       <a data-live-shop href="{% url 'customer:security' %}"{% if request.resolver_match.url_name == 'security' %} aria-current="page"{% endif %}>Security</a>
       <form method="post" action="{% url 'customer:logout' %}" class="customer-form" data-live-form>
         {% csrf_token %}<button type="submit" data-live-shop>Sign out</button>
