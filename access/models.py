@@ -56,6 +56,7 @@ class CustomerProfile(models.Model):
 class CustomerAuthSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     registration_enabled = models.BooleanField(default=False)
+    google_enabled = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "customer authentication settings"
@@ -77,6 +78,16 @@ class CustomerAuthThrottle(models.Model):
     key = models.CharField(max_length=64, primary_key=True, editable=False)
     expires_at = models.DateTimeField(db_index=True)
     attempts = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CustomerGoogleIdentity(models.Model):
+    customer = models.OneToOneField(
+        CustomerProfile, on_delete=models.CASCADE, related_name="google_identity"
+    )
+    subject = models.CharField(max_length=255, unique=True)
 
     class Meta:
         default_permissions = ()

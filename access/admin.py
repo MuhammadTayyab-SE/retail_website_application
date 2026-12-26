@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
@@ -12,7 +13,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from access.audit import record
-from access.customer_auth import email_ready
+from access.customer_auth import customers, email_ready, google_ready
 from access.models import AuditEvent, CustomerAuthSettings, CustomerProfile, Role, WorkerProfile
 from config.admin import site
 
@@ -255,7 +256,12 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
 class CustomerAuthSettingsForm(forms.ModelForm):
     class Meta:
         model = CustomerAuthSettings
-        fields = ("registration_enabled",)
+        fields = ("registration_enabled", "google_enabled")
+        help_texts = {
+            "google_enabled": (
+                "Customers who use Google can set an email password through account recovery."
+            ),
+        }
 
     def clean_registration_enabled(self):
         enabled = self.cleaned_data["registration_enabled"]
@@ -265,12 +271,30 @@ class CustomerAuthSettingsForm(forms.ModelForm):
             )
         return enabled
 
+    def clean_google_enabled(self):
+        enabled = self.cleaned_data["google_enabled"]
+        if enabled and not google_ready():
+            raise forms.ValidationError("Configure Google and the HTTPS storefront origin first.")
+        if not enabled and self.initial.get("google_enabled") and not email_ready():
+            if (
+                customers()
+                .filter(
+                    google_identity__isnull=False,
+                    user__password__startswith=UNUSABLE_PASSWORD_PREFIX,
+                )
+                .exists()
+            ):
+                raise forms.ValidationError(
+                    "Configure email recovery for Google customers before turning off Google."
+                )
+        return enabled
+
 
 @admin.register(CustomerAuthSettings, site=site)
 class CustomerAuthSettingsAdmin(admin.ModelAdmin):
     form = CustomerAuthSettingsForm
-    fields = ("registration_enabled", "email_delivery")
-    readonly_fields = ("email_delivery",)
+    fields = ("registration_enabled", "email_delivery", "google_enabled", "google_connection")
+    readonly_fields = ("email_delivery", "google_connection")
 
     def has_module_permission(self, request):
         return False
@@ -285,6 +309,10 @@ class CustomerAuthSettingsAdmin(admin.ModelAdmin):
     def email_delivery(self, obj):
         return "Configured" if email_ready() else "Configuration required"
 
+    @admin.display(description="Google sign-in configuration")
+    def google_connection(self, obj):
+        return "Configured" if google_ready() else "Configuration required"
+
     def save_model(self, request, obj, form, change):
         previous = CustomerAuthSettings.objects.select_for_update().get(pk=obj.pk)
         super().save_model(request, obj, form, change)
@@ -297,6 +325,14 @@ class CustomerAuthSettingsAdmin(admin.ModelAdmin):
                     "before": previous.registration_enabled,
                     "after": obj.registration_enabled,
                 },
+                request=request,
+            )
+        if previous.google_enabled != obj.google_enabled:
+            record(
+                "customer_google_setting_changed",
+                "access.customerauthsettings",
+                obj.pk,
+                details={"before": previous.google_enabled, "after": obj.google_enabled},
                 request=request,
             )
 

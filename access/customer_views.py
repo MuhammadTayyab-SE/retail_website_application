@@ -25,8 +25,10 @@ from django.views.decorators.http import require_http_methods, require_POST
 from access.audit import record
 from access.customer_auth import (
     allowed_attempt,
+    can_reset_password,
     customers,
     email_ready,
+    google_available,
     queue_account_email,
     register_customer,
     verification_matches,
@@ -75,14 +77,16 @@ def account_form(request, title, action="", form=None, **context):
     )
 
 
+def safe_next(value):
+    if value.startswith("/") and url_has_allowed_host_and_scheme(value, allowed_hosts=set()):
+        return value
+    return ""
+
+
 @account_page
 @require_http_methods(["GET", "POST"])
 def sign_in(request):
-    next_url = request.POST.get("next", request.GET.get("next", ""))
-    if not (
-        next_url.startswith("/") and url_has_allowed_host_and_scheme(next_url, allowed_hosts=set())
-    ):
-        next_url = ""
+    next_url = safe_next(request.POST.get("next", request.GET.get("next", "")))
     form = CustomerSignInForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"]
@@ -104,6 +108,7 @@ def sign_in(request):
         form,
         next_url=next_url,
         show_sign_in_help=True,
+        show_google=request.user.is_anonymous and google_available(),
         registration_available=email_ready() and CustomerAuthSettings.registration_is_enabled(),
     )
 
@@ -120,7 +125,13 @@ def signup(request):
             register_customer(data["name"], data["email"], data["password"])
         messages.info(request, EMAIL_NOTICE)
         return redirect("customer:login")
-    return account_form(request, "Create account", "Create account", form)
+    return account_form(
+        request,
+        "Create account",
+        "Create account",
+        form,
+        show_google=request.user.is_anonymous and google_available(),
+    )
 
 
 @account_page
@@ -145,7 +156,7 @@ def email_request(request, *, verify):
         operation = "resend" if verify else "reset"
         if allowed_attempt(request, operation, email, subject_limit=4, ip_limit=30):
             profile = customers().filter(email=email, email_verified_at__isnull=verify).first()
-            if profile and (verify or profile.user.has_usable_password()):
+            if profile and (verify or can_reset_password(profile)):
                 queue_account_email(profile, verify=verify)
         messages.info(request, EMAIL_NOTICE)
         return redirect("customer:login")
@@ -178,7 +189,7 @@ def reset_form(request, query, token):
     profile = query.first()
     if (
         not profile
-        or not profile.user.has_usable_password()
+        or not can_reset_password(profile)
         or not default_token_generator.check_token(profile.user, token)
     ):
         return None
@@ -213,13 +224,20 @@ def reset_confirm(request, pk, token):
 @require_http_methods(["GET", "HEAD"])
 @customer_required
 def account_home(request, profile):
-    return account_form(request, "My account", profile=profile)
+    return account_form(
+        request,
+        "My account",
+        profile=profile,
+        show_google_link=google_available() and not hasattr(profile, "google_identity"),
+    )
 
 
 @account_page
 @require_http_methods(["GET", "POST"])
 @customer_required
 def password_change(request, profile):
+    if not profile.user.has_usable_password():
+        return redirect("customer:reset-request")
     title = "Change password"
     if request.method == "POST" and not allowed_attempt(
         request, "password-change", profile.pk, subject_limit=8, ip_limit=100

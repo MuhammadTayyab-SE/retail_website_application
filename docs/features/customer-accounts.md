@@ -57,11 +57,18 @@ Independent PM review and QA are pending.
 
 ### [ACCOUNT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/95) - Add Google sign-in and secure account linking
 
-**Backlog**. Dependencies are ACCOUNT-02.
+**In QA**. Dependencies are ACCOUNT-02.
 
 - Use a maintained Django-compatible OIDC integration and validated verified identity, issuer, audience, state, nonce and expiry checks.
 - Link on stable subject only after authorized account proof. Handle conflicts, denied consent and Google-only recovery. Runtime disabling must preserve access.
 - Test callbacks, conflicting identity/email, provider disablement and secret handling.
+
+Developer verification passed 433 Django tests, 31 JavaScript tests, migration
+drift checks, and Ruff. Chrome exercised the Google button, authorization
+redirect, and cancelled consent at 1440, 768, and 390 px with a simulated
+provider. Signed-token tests exercised the real validation library with a
+synthetic key. Apply migration 0005 and register the retailer's Google OAuth
+callback before enabling live sign-in. Independent PM review and QA are pending.
 
 ### [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) - Verify checkout phone numbers using SMS and WhatsApp
 

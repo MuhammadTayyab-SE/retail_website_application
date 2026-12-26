@@ -34,6 +34,13 @@
       <button type="submit" data-live-shop>{{ action }}</button>
     </form>
   {% endif %}
+  {% if show_google %}
+    <form method="post" action="{% url 'customer:google-start' %}" class="customer-form" data-live-form>
+      {% csrf_token %}
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button type="submit" data-live-shop>Continue with Google</button>
+    </form>
+  {% endif %}
   {% if show_sign_in_help %}
     <p><a data-live-shop href="{% url 'customer:reset-request' %}">Forgot password?</a></p>
     <p><a data-live-shop href="{% url 'customer:resend' %}">Resend verification email</a></p>
@@ -44,6 +51,7 @@
     <p>{{ profile.user.get_full_name }}</p>
     <p>{{ profile.email }}</p>
     <p><a data-live-shop href="{% url 'customer:password-change' %}">Change password</a></p>
+    {% if show_google_link %}<p><a data-live-shop href="{% url 'customer:google-link' %}">Link Google account</a></p>{% endif %}
     <form method="post" action="{% url 'customer:logout' %}" class="customer-form" data-live-form>
       {% csrf_token %}
       <button type="submit" data-live-shop>Sign out</button>

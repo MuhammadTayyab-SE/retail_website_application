@@ -14,7 +14,12 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from access.audit import record
-from access.models import CustomerAuthThrottle, CustomerEmailRequest, CustomerProfile
+from access.models import (
+    CustomerAuthSettings,
+    CustomerAuthThrottle,
+    CustomerEmailRequest,
+    CustomerProfile,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +44,24 @@ def email_ready():
     return bool(
         settings.CUSTOMER_ACCOUNT_ORIGIN and settings.EMAIL_HOST and settings.DEFAULT_FROM_EMAIL
     )
+
+
+def google_ready():
+    return bool(
+        settings.CUSTOMER_ACCOUNT_ORIGIN.startswith("https://")
+        and settings.CUSTOMER_GOOGLE_CLIENT_ID
+        and settings.CUSTOMER_GOOGLE_CLIENT_SECRET
+    )
+
+
+def google_available():
+    return (
+        google_ready() and CustomerAuthSettings.objects.filter(pk=1, google_enabled=True).exists()
+    )
+
+
+def can_reset_password(profile):
+    return profile.user.has_usable_password() or hasattr(profile, "google_identity")
 
 
 def allowed_attempt(request, action, subject, *, subject_limit, ip_limit, minutes=15):
@@ -147,7 +170,7 @@ def deliver_account_email():
         if (
             not profile
             or email_key(profile.email) != job.email_key
-            or (not job.verify and not profile.user.has_usable_password())
+            or (not job.verify and not can_reset_password(profile))
             or job.created_at < timezone.now() - timedelta(hours=1)
         ):
             job.delete()

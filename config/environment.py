@@ -105,6 +105,8 @@ def configuration(env: Mapping[str, str]) -> dict:
             raise ImproperlyConfigured("CUSTOMER_EMAIL_FROM must be an email address.") from None
     return {
         "CUSTOMER_ACCOUNT_ORIGIN": origin,
+        "CUSTOMER_GOOGLE_CLIENT_ID": env.get("CUSTOMER_GOOGLE_CLIENT_ID", "").strip(),
+        "CUSTOMER_GOOGLE_CLIENT_SECRET": env.get("CUSTOMER_GOOGLE_CLIENT_SECRET", "").strip(),
         "EMAIL_HOST": email_host,
         "EMAIL_PORT": int(email_port),
         "EMAIL_HOST_USER": email_user,

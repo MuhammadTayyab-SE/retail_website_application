@@ -211,6 +211,7 @@ redact their token suffixes. Keep browser access to the existing storefront and
 the email origin on the same host. Tests use Django's in-memory email backend
 and synthetic identities.
 Schedule `python manage.py send_customer_account_email` at least once a minute.
+
 Registration, verification resends and password resets queue delivery requests
 without contacting SMTP from the web request. The worker retries delivery and
 discards expired or stale requests. It generates links at send time, so the queue
@@ -223,3 +224,18 @@ new accounts. Run `python manage.py purge_customer_auth_throttles` periodically 
 remove expired rate-limit rows. When using an HTTP proxy, configure client-IP
 handling at the trusted proxy/server boundary. The application uses REMOTE_ADDR
 and does not accept forwarded client addresses from arbitrary requests.
+
+### Google sign-in
+
+Create a Google OAuth web application and register
+`<CUSTOMER_ACCOUNT_ORIGIN>/account/google/callback/` as its authorized redirect
+URI. Set `CUSTOMER_GOOGLE_CLIENT_ID` and `CUSTOMER_GOOGLE_CLIENT_SECRET` through
+deployment secrets. Enable Google sign-in in Retail Admin under **Settings
+Overview → Customer authentication**. Keep the Google callback query string
+out of proxy, application access and analytics logs.
+
+The registration switch also controls new Google accounts. Existing customers
+link Google from **My account**, after confirming their password. A Google
+account with an externally hosted email must confirm the storefront's
+verification email. Google-only customers can set a local password through
+the reset email if they lose access to Google or the administrator disables it.

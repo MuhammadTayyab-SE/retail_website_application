@@ -12,12 +12,16 @@ class CustomerEmailForm(forms.Form):
         return normalize_email(self.cleaned_data["email"])
 
 
-class CustomerSignInForm(CustomerEmailForm):
+class CurrentPasswordForm(forms.Form):
     password = forms.CharField(
         strip=False,
         max_length=4096,
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
+
+
+class CustomerSignInForm(CustomerEmailForm, CurrentPasswordForm):
+    field_order = ("email", "password")
 
 
 class CustomerSignupForm(CustomerEmailForm):
