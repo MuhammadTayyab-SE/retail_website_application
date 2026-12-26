@@ -1,0 +1,169 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from io import StringIO
+from threading import Barrier
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.core import mail, signing
+from django.core.management import call_command
+from django.db import close_old_connections
+from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from access.customer_auth import email_key
+from access.models import AuditEvent, CustomerProfile
+from checkout.models import Order, OrderAccessChallenge
+from checkout.order_access import ORDER_ACCESS_SALT
+
+EMAIL = "shopper@example.test"
+PHONE = "+923001234567"
+
+
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    CUSTOMER_ACCOUNT_ORIGIN="https://testserver",
+    EMAIL_HOST="smtp.example.test",
+    DEFAULT_FROM_EMAIL="help@example.test",
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+)
+class GuestOrderAccessTests(TestCase):
+    def setUp(self):
+        self.order = Order.objects.create(
+            idempotency_key=uuid4(),
+            browser_owner=uuid4(),
+            request_fingerprint="synthetic",
+            contact={"email": EMAIL, "phone": PHONE},
+            address={"address": "Private address"},
+            payment_method="cod",
+            status="confirmed",
+        )
+
+    def track(self, email=EMAIL):
+        return self.client.post(
+            reverse("track-order"),
+            {"reference": self.order.number, "email": email},
+            secure=True,
+        )
+
+    def email_link(self):
+        call_command("send_customer_account_email", stdout=StringIO())
+        return urlsplit(mail.outbox[-1].body.splitlines()[-1]).path
+
+    def customer(self, name, email, phone=""):
+        user = get_user_model().objects.create_user(name, email=email)
+        return CustomerProfile.objects.create(
+            user=user,
+            email=email,
+            email_verified_at=timezone.now(),
+            phone=phone,
+            phone_verified_at=timezone.now() if phone else None,
+        )
+
+    def test_generic_tracking_requires_email_possession_and_single_use_confirmation(self):
+        url = reverse("track-order")
+        self.assertEqual(self.track("wrong@example.test")["Location"], url)
+        self.assertFalse(OrderAccessChallenge.objects.exists())
+        self.assertNotContains(self.client.get(url, secure=True), self.order.number)
+        self.assertEqual(self.track()["Location"], url)
+        challenge = OrderAccessChallenge.objects.get()
+        self.assertIsNone(challenge.sent_at)
+        self.assertNotContains(self.client.get(url, secure=True), self.order.number)
+        link = self.email_link()
+        self.assertEqual(mail.outbox[-1].to, [EMAIL])
+        self.assertContains(self.client.get(link, secure=True), "Confirm order access")
+        self.assertNotContains(self.client.get(url, secure=True), self.order.number)
+        self.assertRedirects(
+            self.client.post(link, secure=True), url, fetch_redirect_response=False
+        )
+        confirmed = self.client.get(url, secure=True)
+        self.assertContains(confirmed, self.order.number)
+        self.assertContains(confirmed, "Order Confirmed")
+        self.assertNotContains(confirmed, "Private address")
+        self.assertContains(Client().post(link, secure=True), "invalid or expired")
+
+    def test_expired_and_changed_contact_links_fail(self):
+        self.track()
+        link = self.email_link()
+        self.order.contact = {"email": "changed@example.test", "phone": PHONE}
+        self.order.save(update_fields=("contact",))
+        self.assertContains(self.client.post(link, secure=True), "invalid or expired")
+        self.track("changed@example.test")
+        new_link = self.email_link()
+        OrderAccessChallenge.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertContains(self.client.post(new_link, secure=True), "invalid or expired")
+
+    def test_claim_requires_verified_matching_contacts_preserves_snapshots_and_is_idempotent(self):
+        profile = self.customer("shopper", EMAIL)
+        route = reverse("customer:claim-order")
+        self.client.force_login(profile.user)
+        self.client.post(route, {"reference": self.order.number}, secure=True)
+        self.assertFalse(OrderAccessChallenge.objects.exists())
+        profile.phone = PHONE
+        profile.phone_verified_at = timezone.now()
+        profile.save(update_fields=("phone", "phone_verified_at"))
+        self.client.post(route, {"reference": self.order.number}, secure=True)
+        link = self.email_link()
+        other = Client()
+        other.force_login(self.customer("other", "other@example.test", PHONE).user)
+        self.assertContains(other.post(link, secure=True), "invalid or expired")
+        original_contact, original_address = self.order.contact, self.order.address
+        detail = reverse("customer:order-detail", args=[self.order.public_id])
+        self.assertRedirects(
+            self.client.post(link, secure=True), detail, fetch_redirect_response=False
+        )
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.user_id, profile.user_id)
+        self.assertEqual(self.order.contact, original_contact)
+        self.assertEqual(self.order.address, original_address)
+        self.assertRedirects(
+            self.client.post(link, secure=True), detail, fetch_redirect_response=False
+        )
+        self.assertEqual(AuditEvent.objects.filter(action="customer_claimed_order").count(), 1)
+        self.assertContains(other.post(link, secure=True), "invalid or expired")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"], CUSTOMER_ACCOUNT_ORIGIN="https://testserver")
+class GuestOrderClaimConcurrencyTests(TransactionTestCase):
+    def test_two_confirmations_only_record_one_claim(self):
+        user = get_user_model().objects.create_user("claimant", email=EMAIL)
+        profile = CustomerProfile.objects.create(
+            user=user, email=EMAIL, email_verified_at=timezone.now()
+        )
+        order = Order.objects.create(
+            idempotency_key=uuid4(),
+            browser_owner=uuid4(),
+            request_fingerprint="test",
+            contact={"email": EMAIL},
+            address={},
+            payment_method="cod",
+        )
+        challenge = OrderAccessChallenge.objects.create(
+            order=order,
+            claimant=profile,
+            contact_key=email_key(EMAIL),
+            expires_at=timezone.now() + timedelta(minutes=5),
+            sent_at=timezone.now(),
+        )
+        token = signing.dumps(str(challenge.pk), salt=ORDER_ACCESS_SALT)
+        path = reverse("confirm-order-access", args=[token])
+        barrier = Barrier(2)
+
+        def confirm():
+            close_old_connections()
+            try:
+                client = Client()
+                client.force_login(user)
+                barrier.wait(timeout=5)
+                return client.post(path, secure=True).status_code
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: confirm(), range(2)))
+        self.assertEqual(results, [302, 302])
+        self.assertEqual(AuditEvent.objects.filter(action="customer_claimed_order").count(), 1)
+        order.refresh_from_db()
+        self.assertEqual(order.user_id, user.pk)

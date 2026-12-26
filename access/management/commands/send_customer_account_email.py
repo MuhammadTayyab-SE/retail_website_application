@@ -1,17 +1,19 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from access.customer_auth import deliver_account_email, email_ready
+from checkout.order_access import deliver_order_access_email
 
 
 class Command(BaseCommand):
-    help = "Send a batch of queued customer verification and password reset emails."
+    help = "Send queued customer account and order access emails."
 
     def handle(self, *args, **options):
         if not email_ready():
             raise CommandError("Customer account email delivery is not configured.")
         processed = 0
         for _ in range(50):
-            if not deliver_account_email():
+            delivered = deliver_account_email() + deliver_order_access_email()
+            if not delivered:
                 break
-            processed += 1
+            processed += delivered
         self.stdout.write(f"Processed {processed} customer email requests.")

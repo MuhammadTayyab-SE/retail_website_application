@@ -1,5 +1,21 @@
-{% extends "catalog/storefront/information_page.html" %}
+{% extends "catalog/storefront/account_form.html" %}
 
-{% block page_content %}
-  <p class="storefront-policy-page__unpublished">Online order tracking is coming soon.</p>
+{% block account_content %}
+  {% if tracked_order %}
+    <section class="customer-account-card">
+      <h2>{{ tracked_order.number }}</h2>
+      <p>{{ order_status }} · {{ tracked_order.payment_status|capfirst }}</p>
+      {% include "catalog/checkout/order_timeline.html" %}
+    </section>
+    <p><a data-live-shop href="{% url 'track-order' %}?new=1">Track another order</a></p>
+  {% elif form %}
+    <p>Enter the reference and email address from your order receipt.</p>
+    <form method="post" class="customer-form" data-live-form>
+      {% csrf_token %}{{ form.as_div }}
+      <button type="submit" data-live-shop>Send tracking link</button>
+    </form>
+  {% else %}
+    <p>Tracking email is temporarily unavailable.</p>
+  {% endif %}
+  <p><a data-live-shop href="{% url 'customer:orders' %}">See orders linked to your account</a></p>
 {% endblock %}

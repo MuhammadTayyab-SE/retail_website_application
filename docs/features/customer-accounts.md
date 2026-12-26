@@ -114,11 +114,18 @@ Independent PM review and QA are pending.
 
 ### [ACCOUNT-07](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/99) - Add verified guest tracking and previous-order claims
 
-**Backlog**. Dependencies are ACCOUNT-04, ACCOUNT-06.
+**In QA**. Dependencies are ACCOUNT-04, ACCOUNT-06.
 
 - Connect Track My Order to expiring order-specific proof. Reveal no order data before verified contact or authorized proof.
 - Match eligible prior orders only after verified contact and order-specific proof. Claim once under lock, preserve snapshots and record minimal audit history.
 - Test guessed numbers, legacy missing contact, duplicate and concurrent claims and existing guest receipt access.
+
+Developer verification passed 450 Django tests, 31 JavaScript tests, Ruff,
+and migration drift checks. Chrome completed the guest tracking and email
+confirmation flow at 1440, 768, and 390 px using the test email backend.
+Concurrent claim tests verified a single ownership assignment and audit entry.
+Checkout migration 0008 and the existing email worker are required.
+Independent PM review and QA are pending.
 
 ### [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) - Add owned carts and Buy Again
 

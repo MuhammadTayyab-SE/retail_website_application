@@ -1,0 +1,6 @@
+{% if timeline %}
+  <section class="receipt-timeline" aria-labelledby="receipt-history-title">
+    <h2 id="receipt-history-title">Order activity</h2>
+    <ol>{% for entry in timeline %}<li>{{ entry.label }} <time datetime="{{ entry.time|date:'c' }}">{{ entry.time|date:'j M Y, H:i' }}</time></li>{% endfor %}</ol>
+  </section>
+{% endif %}

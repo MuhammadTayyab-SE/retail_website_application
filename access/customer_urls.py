@@ -4,6 +4,7 @@ from access import customer_google as google
 from access import customer_profile as profile
 from access import customer_views as views
 from checkout import customer_orders as orders
+from checkout import order_access
 
 app_name = "customer"
 
@@ -35,6 +36,7 @@ urlpatterns = [
     path("addresses/<int:pk>/default/", profile.address_default, name="address-default"),
     path("addresses/<int:pk>/remove/", profile.address_delete, name="address-delete"),
     path("orders/", orders.order_history, name="orders"),
+    path("orders/claim/", order_access.claim_order, name="claim-order"),
     path("orders/<uuid:public_id>/", orders.order_detail, name="order-detail"),
     path("orders/<uuid:public_id>/cancel/", orders.order_cancel, name="order-cancel"),
 ]

@@ -7,6 +7,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Round
 from django.db.models.lookups import Exact
+from django.utils import timezone
 
 from catalog.inventory import quantity_text
 from catalog.models import ProductVariant
@@ -152,6 +153,23 @@ class Order(models.Model):
     @property
     def number(self):
         return f"SHR-{self.public_id.hex[:12].upper()}"
+
+
+class OrderAccessChallenge(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey(Order, on_delete=models.CASCADE)
+    claimant = models.ForeignKey(
+        "access.CustomerProfile", null=True, blank=True, on_delete=models.CASCADE
+    )
+    contact_key = models.CharField(max_length=64)
+    available_at = models.DateTimeField(default=timezone.now, db_index=True)
+    expires_at = models.DateTimeField(db_index=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()
 
 
 class OrderItem(models.Model):

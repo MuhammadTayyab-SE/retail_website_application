@@ -169,10 +169,10 @@ def send_account_email(profile, *, verify):
     return send_customer_email(profile, profile.email, subject, path=path)
 
 
-def send_customer_email(profile, email, subject, *, path="", message=""):
+def send_customer_email(profile, email, subject, *, path="", message="", link_window="one hour"):
     if path:
         message = (
-            "Open this link within one hour to continue:\n\n"
+            f"Open this link within {link_window} to continue:\n\n"
             f"{settings.CUSTOMER_ACCOUNT_ORIGIN}{path}"
         )
     try:
@@ -181,7 +181,8 @@ def send_customer_email(profile, email, subject, *, path="", message=""):
         delivered = 0
     if not delivered:
         logger.warning("Customer account email delivery failed.")
-        record("customer_email_failed", "access.customerprofile", profile.pk, outcome="failed")
+        if profile:
+            record("customer_email_failed", "access.customerprofile", profile.pk, outcome="failed")
     return bool(delivered)
 
 

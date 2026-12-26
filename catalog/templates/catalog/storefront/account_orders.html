@@ -1,6 +1,7 @@
 {% extends "catalog/storefront/account_form.html" %}
 
 {% block account_content %}
+  <p><a data-live-shop href="{% url 'customer:claim-order' %}">Claim a previous order</a></p>
   <form method="get" action="{% url 'customer:orders' %}" class="customer-form customer-account-actions" data-live-form>
     {{ filters.as_div }}
     <button type="submit" data-live-shop>Filter orders</button>

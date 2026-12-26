@@ -264,3 +264,16 @@ Overview → Customer authentication** and choose the preferred channel.
 Both guests and signed-in customers must verify their number before ordering.
 If delivery fails, shoppers can retry or choose another enabled channel.
 Schedule `purge_customer_auth_throttles` to clean up expired challenges.
+
+### Guest order tracking and claims
+
+Apply checkout migration 0008. The existing `send_customer_account_email`
+worker also delivers guest tracking and claim links. Redact the token suffix on
+`/track-order/confirm/` in request logs. The same scheduled cleanup command
+removes expired order challenges.
+
+Guest tracking shows current status and recorded activity after confirmation.
+To claim a previous guest order, customers confirm the link sent to the address
+on that order and sign in with matching verified contact details. If contact
+details differ or the original email is missing, the store must handle the
+request through support.

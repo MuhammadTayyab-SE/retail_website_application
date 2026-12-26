@@ -16,12 +16,7 @@
       <div><h2>Payment details</h2><strong>{{ receipt.payment }}</strong><p class="receipt-payment-status">Payment status: {{ receipt.payment_status }}</p><p>Amount payable: PKR {{ order.total|floatformat:2 }}</p></div>
     </section>
     <div class="receipt-content">
-      {% if timeline %}
-        <section class="receipt-timeline" aria-labelledby="receipt-history-title">
-          <h2 id="receipt-history-title">Order activity</h2>
-          <ol>{% for entry in timeline %}<li>{{ entry.label }} <time datetime="{{ entry.time|date:'c' }}">{{ entry.time|date:'j M Y, H:i' }}</time></li>{% endfor %}</ol>
-        </section>
-      {% endif %}
+      {% include "catalog/checkout/order_timeline.html" %}
       {% if account_order %}{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}{% endif %}
       <div class="receipt-section-heading"><div><h2>Item summary</h2><p>Original prices, discounts and the final amount for every item.</p></div><span>{{ receipt.product_count }} products &middot; {{ receipt.quantity_summary }}</span></div>
       <div class="receipt-table-scroll"><table class="receipt-table"><thead><tr><th scope="col">Item name / SKU</th><th scope="col">Quantity</th><th scope="col">Original price<small>Before discount</small></th><th scope="col">Price after deal<small>Discounted price</small></th><th scope="col">Line total<small>Quantity &times; payable price</small></th></tr></thead><tbody>{% for item in receipt.items %}<tr><td><strong>{{ item.name }}</strong>{% include 'catalog/checkout/bundle_contents.html' %}{% if item.sku %}<small>SKU: {{ item.sku }}</small>{% endif %}</td><td>{{ item.quantity_label }}</td><td class="receipt-original-price">PKR {{ item.regular_price|floatformat:2 }}</td><td class="{% if item.regular_price > item.unit_price %}receipt-discount-price{% else %}receipt-no-deal{% endif %}">{% if item.regular_price > item.unit_price %}PKR {{ item.unit_price|floatformat:2 }}{% else %}-{% endif %}</td><td><strong>PKR {{ item.line_total|floatformat:2 }}</strong></td></tr>{% endfor %}</tbody></table></div>
