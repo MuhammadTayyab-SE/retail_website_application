@@ -159,7 +159,7 @@ See the [discovery report and acceptance criteria](features/customer-accounts.md
 | [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) | Build account navigation, dashboard, profile and addresses | In QA | ACCOUNT-02, ACCOUNT-04 |
 | [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) | Add customer order history, timeline and receipts | In QA | [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) |
 | [ACCOUNT-07](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/99) | Add verified guest tracking and previous-order claims | In QA | ACCOUNT-04, ACCOUNT-06 |
-| [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) | Add owned carts and Buy Again | Backlog | [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) |
+| [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) | Add owned carts and Buy Again | In QA | [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) |
 | [ACCOUNT-09](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/101) | Add wishlist and named shopping lists | Backlog | [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) |
 | [ACCOUNT-10](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/102) | Integrate eligible customer returns and refunds | Blocked | ACCOUNT-06, ACCOUNT-07 |
 | [ACCOUNT-11](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/103) | Add verified-purchase product reviews and moderation | Backlog | ACCOUNT-06, ACCOUNT-07, ACCOUNT-10 |

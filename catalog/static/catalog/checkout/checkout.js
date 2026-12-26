@@ -13,7 +13,8 @@
   const knownStock = new Map();
   function cartRecords() {
     try {
-      const records = JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]');
+      const records = globalThis.retailBasketRecords?.()
+        ?? JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]');
       if (!Array.isArray(records)) return [];
       return records.filter(record => {
         const item = Array.isArray(record) && record[1];
@@ -287,11 +288,14 @@
       const data = await post(form.dataset.orderUrl, { items, quote_token: quoteToken, details: Object.fromEntries(new FormData(form)) });
       try {
         const purchased = new Map(items.map(item => [item.id, item.quantity]));
-        const remaining = JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]')
+        const remaining = (globalThis.retailBasketRecords?.()
+          ?? JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]'))
           .map(([id, item]) => [id, { ...item, quantity: quantities.number(
             quantities.ticks(item.quantity, item.unit) - quantities.ticks(purchased.get(id) || 0, item.unit)) }])
           .filter(([, item]) => item.quantity > 0);
-        sessionStorage.setItem('retail-preview-basket-v2', JSON.stringify(remaining));
+        if (!globalThis.retailOwnedBasket) {
+          sessionStorage.setItem('retail-preview-basket-v2', JSON.stringify(remaining));
+        }
       } catch { /* The order exists even if browser storage became unavailable. */ }
       window.location.assign(data.confirmation_url);
     } catch (failure) {

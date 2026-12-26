@@ -11,7 +11,7 @@
                     </span>
                 </div>
             </div>
-<dialog id="homepage-cart-drawer" aria-labelledby="homepage-cart-title">
+<dialog id="homepage-cart-drawer" aria-labelledby="homepage-cart-title"{% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %} data-owned-cart-url="{% url 'customer:cart' %}" data-cart-csrf="{{ csrf_token }}"{% endif %}>
   <header class="homepage-cart-header">
     <span class="homepage-cart-bag" aria-hidden="true"><i class="icon-zilly-cart"></i><span class="rtsb-cart-icon-num">0</span></span>
     <h2 id="homepage-cart-title">Cart Item</h2>

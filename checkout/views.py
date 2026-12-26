@@ -30,6 +30,7 @@ from checkout.services import (
     owned_order,
     place_order,
     policy_totals,
+    priced_item_id,
     priced_items,
     quote_snapshot,
 )
@@ -142,11 +143,7 @@ def checkout_quote(request):
         {
             "items": [
                 {
-                    "id": (
-                        f"deal-{line['deal'].pk}"
-                        if line.get("deal")
-                        else f"live-{line['product'].pk}:{line['variant'].pk}"
-                    ),
+                    "id": priced_item_id(line),
                     "components": line["deal"].contents if line.get("deal") else "",
                     "stock": quantity_text(line["stock"]),
                     "quantity": quantity_text(line["quantity"]),

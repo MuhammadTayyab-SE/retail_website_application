@@ -64,6 +64,7 @@ body { margin: 0; }
 .receipt-actions a { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 11px 17px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; box-sizing: border-box; }
 .receipt-secondary { border: 1px solid #d4ddd6; background: #fff; color: #435b49; }
 .receipt-cancel { display: inline-block; margin-top: 16px; }
+.receipt-buy-again { margin-top: 7px; padding: 5px 10px; border: 1px solid #d4ddd6; border-radius: 6px; background: #fff; color: #126344; font: inherit; cursor: pointer; }
 .receipt-actions .receipt-download,
 .receipt-actions .receipt-download:visited,
 .receipt-actions .receipt-download:hover,

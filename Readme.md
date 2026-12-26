@@ -277,3 +277,11 @@ To claim a previous guest order, customers confirm the link sent to the address
 on that order and sign in with matching verified contact details. If contact
 details differ or the original email is missing, the store must handle the
 request through support.
+
+### Saved carts and Buy Again
+
+Apply checkout migration 0009. The store transfers the current browser cart
+when a verified shopper signs in, and saves the combined cart to the account.
+An expired or unavailable line is reported during transfer or reordering.
+The storefront uses current prices and stock, and checkout verifies them again
+before placing the order.

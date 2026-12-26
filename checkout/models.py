@@ -172,6 +172,28 @@ class OrderAccessChallenge(models.Model):
         default_permissions = ()
 
 
+class CustomerCart(models.Model):
+    customer = models.OneToOneField(
+        "access.CustomerProfile", on_delete=models.CASCADE, related_name="cart"
+    )
+    items = models.JSONField(default=list)
+    version = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CartTransfer(models.Model):
+    token = models.UUIDField()
+    cart = models.ForeignKey(CustomerCart, on_delete=models.CASCADE)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=("cart", "token"), name="checkout_cart_transfer_once"),
+        ]
+
+
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey("catalog.Product", null=True, on_delete=models.SET_NULL)

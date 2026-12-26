@@ -129,11 +129,16 @@ Independent PM review and QA are pending.
 
 ### [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) - Add owned carts and Buy Again
 
-**Backlog**. Dependencies are ACCOUNT-06.
+**In QA**. Dependencies are ACCOUNT-06.
 
 - Persist a private signed-in cart and reconcile the current browser cart during sign-in without losing unrelated valid lines.
 - Repeat individual lines or whole orders using current SKU, weight, quantity, price, stock and deal validity. Report invalid lines without substituting items.
 - Test merge boundaries, stale prices/SKUs/deals, concurrency and existing checkout.
+
+Developer verification passed all 454 Django tests, 31 JavaScript tests, Ruff,
+and migration drift checks. Chrome verified browser basket transfer, Buy Again,
+and checkout quantity at 1440, 768, and 390 px. Apply checkout migration 0009.
+Independent PM review and QA are pending.
 
 ### [ACCOUNT-09](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/101) - Add wishlist and named shopping lists
 

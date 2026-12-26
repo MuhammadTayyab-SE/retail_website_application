@@ -22,7 +22,7 @@ from catalog.models import (
     StockMovement,
 )
 from catalog.pricing import rounded_money
-from checkout.models import DeliveryPolicy, Order, OrderItem
+from checkout.models import CustomerCart, DeliveryPolicy, Order, OrderItem
 
 MAX_CART_QUANTITY = Decimal("2147483647")
 MAX_ORDER_TOTAL = Decimal("99999999999999.99")
@@ -83,6 +83,12 @@ def cart_quantities(items):
 
 def priced_items(items):
     return _price_cart(*cart_quantities(items))
+
+
+def priced_item_id(line):
+    if deal := line.get("deal"):
+        return f"deal-{deal.pk}"
+    return f"live-{line['product'].pk}:{line['variant'].pk}"
 
 
 def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
@@ -617,5 +623,18 @@ def place_order(
             for line in lines
         ]
     )
+    if user.is_authenticated:
+        cart = CustomerCart.objects.select_for_update().filter(customer__user=user).first()
+        if cart:
+            purchased = {priced_item_id(line): line["quantity"] for line in lines}
+            remaining = []
+            for item in cart.items:
+                quantity = Decimal(item["quantity"]) - purchased.get(item["id"], 0)
+                if quantity > 0:
+                    remaining.append({"id": item["id"], "quantity": quantity_text(quantity)})
+            if remaining != cart.items:
+                cart.items = remaining
+                cart.version += 1
+                cart.save(update_fields=("items", "version"))
     record("order_placed", "checkout.order", order.pk, details={"from": "", "to": "placed"})
     return order

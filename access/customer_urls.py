@@ -3,8 +3,8 @@ from django.urls import path
 from access import customer_google as google
 from access import customer_profile as profile
 from access import customer_views as views
+from checkout import customer_cart, order_access
 from checkout import customer_orders as orders
-from checkout import order_access
 
 app_name = "customer"
 
@@ -39,4 +39,11 @@ urlpatterns = [
     path("orders/claim/", order_access.claim_order, name="claim-order"),
     path("orders/<uuid:public_id>/", orders.order_detail, name="order-detail"),
     path("orders/<uuid:public_id>/cancel/", orders.order_cancel, name="order-cancel"),
+    path("orders/<uuid:public_id>/buy-again/", customer_cart.buy_again, name="buy-again"),
+    path(
+        "orders/<uuid:public_id>/buy-again/<int:item_id>/",
+        customer_cart.buy_again,
+        name="buy-item-again",
+    ),
+    path("cart/", customer_cart.owned_cart, name="cart"),
 ]
