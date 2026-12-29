@@ -119,15 +119,15 @@
   }
 
   document.addEventListener('click', async event => {
-    const button = event.target.closest('button[data-wish-product], button[data-wish-remove]');
+    const button = event.target.closest('button[data-wish-product]');
     if (!button) return;
     if (busy || !ready) {
       announce('Your wishlist is loading.');
       if (!busy) void initialize();
       return;
     }
-    const id = Number(button.dataset.wishProduct || button.dataset.wishRemove);
-    const remove = saved.has(id) || Boolean(button.dataset.wishRemove);
+    const id = Number(button.dataset.wishProduct);
+    const remove = saved.has(id);
     busy = true;
     try {
       if (server) {
@@ -141,13 +141,14 @@
       }
       announce(remove ? 'Removed from wishlist.' : 'Saved to wishlist.');
       paint();
-      if (grid && remove) {
+      if (remove && grid?.contains(button)) {
         const card = button.closest('article');
         const next = card?.nextElementSibling || card?.previousElementSibling;
+        const restoreFocus = document.activeElement === button;
         card?.remove();
-        document.querySelector('[data-wishlist-empty]').hidden = Boolean(saved.size);
-        (next?.querySelector('[data-wish-product], [data-wish-remove]') ||
-          document.querySelector('.storefront-wishlist-heading a'))?.focus();
+        const empty = document.querySelector('[data-wishlist-empty]');
+        empty.hidden = Boolean(saved.size);
+        if (restoreFocus) (next?.querySelector('[data-wish-product]') ?? empty).focus();
       }
     } catch (error) {
       announce(error.message || 'Wishlist could not be updated.');

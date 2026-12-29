@@ -194,7 +194,6 @@ button.storefront-wish-button--detail { border-radius: 8px; padding: .55rem .85r
 .storefront-wishlist-note { background: #e9f5eb; color: #164a35; padding: .8rem; border-radius: 8px; }
 .storefront-wishlist-grid { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .storefront-wishlist-grid article { display: flex; flex-direction: column; }
-.storefront-wishlist-remove { color: #a52d43; text-align: left; border: 0; background: transparent; padding-block: .5rem; cursor: pointer; }
 .storefront-wishlist-status {
   position: fixed; inset: auto auto 1rem 1rem; z-index: 1050; margin: 0;
   max-width: calc(100vw - 2rem); padding: .65rem 1rem; border-radius: 8px;

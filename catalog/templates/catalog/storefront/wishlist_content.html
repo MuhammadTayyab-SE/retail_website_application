@@ -10,6 +10,6 @@
     {% endif %}
   </p>{% endif %}
   <div class="storefront-wishlist-grid" data-wishlist-grid="{% url 'wishlist-products' %}" aria-busy="true"></div>
-  <p data-wishlist-empty hidden>Tap a heart on a product to save it here. <a href="{% url 'shop' %}" data-live-shop>Explore products</a></p>
+  <p data-wishlist-empty tabindex="-1" hidden>Tap a heart on a product to save it here. <a href="{% url 'shop' %}" data-live-shop>Explore products</a></p>
   <p data-wishlist-error hidden>Could not load your wishlist. Refresh the page to try again.</p>
   <noscript><p>Enable JavaScript to view and update your wishlist.</p></noscript>

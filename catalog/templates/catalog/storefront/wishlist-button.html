@@ -1,5 +1,8 @@
+{% firstof wish_product_id product.pk as wishlist_id %}
+{% firstof wish_product_name product.name as wishlist_name %}
 <button type="button" class="storefront-wish-button{% if detail %} storefront-wish-button--detail{% endif %}"
-        data-wish-product="{{ product.pk }}" data-wish-name="{{ product.name }}"
-        aria-pressed="false" aria-label="Save {{ product.name }} to wishlist" title="Save to wishlist">
+        data-wish-product="{{ wishlist_id }}" data-wish-name="{{ wishlist_name }}"
+        aria-pressed="{{ wishlist_card|yesno:'true,false,false' }}"
+        {% if wishlist_card %}aria-label="Remove {{ wishlist_name }} from wishlist" title="Remove from wishlist"{% else %}aria-label="Save {{ wishlist_name }} to wishlist" title="Save to wishlist"{% endif %}>
   {% include 'catalog/storefront/outline-icon.html' with icon='heart' only %}{% if detail %}<span data-wish-label>Save to wishlist</span>{% endif %}
 </button>

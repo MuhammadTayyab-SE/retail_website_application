@@ -62,6 +62,17 @@ class CustomerListTests(TestCase):
         )
         self.assertContains(duplicate, "already have a shopping list")
 
+    def test_wishlist_cards_have_one_saved_heart_for_visible_and_unlisted_products(self):
+        missing_id = self.product.pk + 1000
+        response = self.client.get(
+            reverse("wishlist-products"), {"ids": f"{self.product.pk},{missing_id}"}
+        )
+        self.assertContains(response, f'data-wish-product="{self.product.pk}"', count=1)
+        self.assertContains(response, f'data-wish-product="{missing_id}"', count=1)
+        self.assertContains(response, 'aria-pressed="true"', count=2)
+        self.assertContains(response, 'aria-label="Remove Unavailable product from wishlist"')
+        self.assertNotContains(response, "data-wish-remove")
+
     def test_storefront_wishlist_merges_and_removes_product_ids(self):
         url = reverse("customer:wishlist-state")
         product_id = self.product.pk
