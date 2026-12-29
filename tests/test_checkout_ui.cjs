@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-async function page({ payload, fail = false, pickup = false, empty = false, savedAddresses = null }) {
+async function page({ payload, fail = false, pickup = false, empty = false, savedAddresses = null, phoneUnavailable = false }) {
   function element(value = '') {
     return {
       value, dataset: {}, attributes: {}, hidden: false, disabled: false, children: [], textContent: '', listeners: {},
@@ -28,7 +28,7 @@ async function page({ payload, fail = false, pickup = false, empty = false, save
   const nodes = new Map();
   const node = selector => { if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector); };
   const form = node('#checkout-form');
-  form.dataset = { quoteUrl: '/checkout/quote/', orderUrl: '/checkout/place/', enabled: 'true' };
+  form.dataset = { quoteUrl: '/checkout/quote/', orderUrl: '/checkout/place/', enabled: 'true', phoneUnavailable: String(phoneUnavailable) };
   form.elements = {
     csrfmiddlewaretoken: element('test-token'), city: element('Lahore'), address: element('Address'),
     delivery_method: element(pickup ? 'pickup' : 'delivery'),
@@ -166,4 +166,10 @@ test('choosing and clearing a saved address updates delivery fields and requotes
   picker.listeners.change();
   assert.equal(ui.form.elements.address.value, '');
   assert.equal(ui.form.elements.city.value, '');
+});
+
+test('checkout explains when no phone channel is available and prevents submission', async () => {
+  const ui = await page({ payload: quote(), phoneUnavailable: true });
+  assert.equal(ui.node('#checkout-submit').disabled, true);
+  assert.match(ui.node('#checkout-feedback').textContent, /needs a phone verification channel/);
 });

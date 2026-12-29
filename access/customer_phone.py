@@ -1,7 +1,9 @@
 import logging
 import re
 from datetime import timedelta
+from pathlib import Path
 from secrets import randbelow
+from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
 import phonenumbers
@@ -35,12 +37,37 @@ def normalize_phone(value):
     raise ValidationError("Enter a valid phone number, including its country code.")
 
 
+class LocalPhoneOutbox:
+    def ready(self, channel):
+        return (
+            settings.DEBUG
+            and settings.CUSTOMER_DEV_PHONE_OUTBOX
+            and not settings.CUSTOMER_PHONE_BACKEND
+            and channel in CustomerAuthSettings.PhoneChannel.values
+        )
+
+    @sensitive_variables("phone", "code")
+    def send(self, *, channel, phone, code):
+        if not self.ready(channel):
+            return False
+        directory = Path(settings.CUSTOMER_PHONE_FILE_PATH)
+        directory.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=directory, suffix=".txt", delete=False
+        ) as message:
+            message.write(f"Channel: {channel}\nPhone: {phone}\nVerification code: {code}\n")
+        return True
+
+
 def phone_backend():
     if settings.CUSTOMER_PHONE_BACKEND:
         try:
             return import_string(settings.CUSTOMER_PHONE_BACKEND)()
         except ImportError:
             logger.warning("Customer phone verification backend could not be loaded.")
+            return None
+    if settings.DEBUG and settings.CUSTOMER_DEV_PHONE_OUTBOX:
+        return LocalPhoneOutbox()
     return None
 
 
@@ -112,6 +139,11 @@ def send_code(request, browser_owner, phone, channel):
         raise PhoneVerificationError(UNAVAILABLE)
     CheckoutPhoneChallenge.objects.filter(scope_key=scope, generation=generation).update(
         delivered=True
+    )
+    return (
+        "Code written to the local phone outbox."
+        if isinstance(backend, LocalPhoneOutbox)
+        else "Verification code sent."
     )
 
 

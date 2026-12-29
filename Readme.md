@@ -272,6 +272,14 @@ Overview → Customer authentication** and choose the preferred channel.
 Both guests and signed-in customers must verify their number before ordering.
 If delivery fails, shoppers can retry or choose another enabled channel.
 Phone verification requests use HTTPS in production.
+
+For local checkout testing without a provider, set
+`CUSTOMER_DEV_PHONE_OUTBOX=true` in the worktree?s `.env`, leave
+`CUSTOMER_PHONE_BACKEND` empty, and enable SMS in Customer authentication.
+Restart Django. Request a code at checkout, then open the latest `.txt`
+file in `.local/customer-phone-outbox/` and enter its code. This requires
+debug mode, loopback storefront hosts and origin, and a local database.
+
 Schedule `purge_customer_auth_throttles` to clean up expired challenges.
 
 ### Guest order tracking and claims

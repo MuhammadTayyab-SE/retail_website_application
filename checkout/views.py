@@ -14,6 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from access.customer_auth import customers
 from access.customer_phone import (
+    LocalPhoneOutbox,
     PhoneVerificationError,
     normalize_phone,
     phone_backend,
@@ -79,7 +80,8 @@ def checkout_page(request):
     browser_owner(request)
     attempt = str(uuid.uuid4())
     policy = DeliveryPolicy.objects.filter(pk=1).first()
-    channels = phone_channels(CustomerAuthSettings.objects.filter(pk=1).first(), phone_backend())
+    backend = phone_backend()
+    channels = phone_channels(CustomerAuthSettings.objects.filter(pk=1).first(), backend)
     initial = {
         "idempotency_key": attempt,
         "delivery_method": "pickup" if policy and not policy.delivery_enabled else "delivery",
@@ -153,6 +155,7 @@ def checkout_page(request):
                 if field in draft and field in initial
             },
             "phone_channels": channels,
+            "local_phone_outbox": isinstance(backend, LocalPhoneOutbox),
             "checkout_enabled": bool(
                 policy
                 and policy.enabled
@@ -306,8 +309,8 @@ def checkout_phone(request):
         phone = normalize_phone(data.get("phone"))
         owner = browser_owner(request)
         if data.get("action") == "send":
-            send_code(request, owner, phone, data.get("channel"))
-            return JsonResponse({"message": "Verification code sent."})
+            message = send_code(request, owner, phone, data.get("channel"))
+            return JsonResponse({"message": message})
         if data.get("action") == "verify" and verify_code(request, owner, phone, data.get("code")):
             return JsonResponse({"message": "Phone number verified."})
         raise PhoneVerificationError("The verification code is invalid or expired.")

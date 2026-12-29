@@ -262,8 +262,10 @@
         saved.get(item.id)?.components !== item.components ||
         saved.get(item.id)?.salePrice !== Math.round(Number(item.unit_price) * 100) ||
         saved.get(item.id)?.price !== Math.round(Number(item.regular_price) * 100)));
-      error(data.error || (changed ? 'Bundle contents or prices changed. Review the updated order before submitting.' : ''));
-      submit.disabled = form.dataset.enabled !== 'true' || data.can_place_order !== true;
+      const phoneUnavailable = form.dataset.phoneUnavailable === 'true';
+      error(data.error || (phoneUnavailable ? 'Checkout needs a phone verification channel. Please try again later.'
+        : changed ? 'Bundle contents or prices changed. Review the updated order before submitting.' : ''));
+      submit.disabled = form.dataset.enabled !== 'true' || data.can_place_order !== true || phoneUnavailable;
     } catch (failure) { if (version === quoteVersion) { error(failure.message); document.querySelector('#checkout-total-note').textContent = 'Cart prices are shown for reference. Your order must be verified before submission.'; } }
     finally { if (version === quoteVersion) quoting = false; }
   }

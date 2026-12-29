@@ -1,6 +1,8 @@
 import json
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from pathlib import Path
 from threading import Barrier
 
 from django.contrib.auth import get_user_model
@@ -75,6 +77,27 @@ class CustomerPhoneVerificationTests(TestCase):
         self.assertFalse(CheckoutPhoneChallenge.objects.exists())
         self.assertEqual(self.submit(payload).json(), confirmation.json())
         self.assertEqual(self.submit(self.payload()).status_code, 409)
+
+    def test_local_outbox_verifies_phone_and_places_a_test_order_without_a_provider(self):
+        payload = self.payload()
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            override_settings(
+                DEBUG=True,
+                CUSTOMER_PHONE_BACKEND="",
+                CUSTOMER_DEV_PHONE_OUTBOX=True,
+                CUSTOMER_PHONE_FILE_PATH=folder,
+            ),
+        ):
+            self.assertContains(self.client.get(reverse("checkout")), "Local testing:")
+            sent = self.phone("send", channel="sms")
+            self.assertContains(sent, "Code written to the local phone outbox.")
+            outbox = list(Path(folder).glob("*.txt"))
+            self.assertEqual(len(outbox), 1)
+            code = outbox[0].read_text(encoding="utf-8").splitlines()[-1].split(": ", 1)[1]
+            self.assertEqual(self.phone("verify", code=code).status_code, 200)
+            self.assertEqual(self.submit(payload).status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
 
     def test_session_account_and_delivery_fallback(self):
         TestPhoneBackend.unavailable.add("sms")

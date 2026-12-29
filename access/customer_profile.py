@@ -95,8 +95,8 @@ def phone_change(request, profile):
         owner = f"profile:{request.session.session_key}"
         if request.POST.get("action") == "send":
             try:
-                send_code(request, owner, phone, form.cleaned_data["channel"])
-                messages.info(request, "Verification code sent.")
+                message = send_code(request, owner, phone, form.cleaned_data["channel"])
+                messages.info(request, message)
             except PhoneVerificationError as problem:
                 form.add_error(None, str(problem))
         else:

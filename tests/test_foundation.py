@@ -61,6 +61,23 @@ class EnvironmentTests(TestCase):
             with self.subTest(changes=changes), self.assertRaises(ImproperlyConfigured):
                 configuration(env | changes)
 
+    def test_customer_dev_phone_outbox_is_opt_in_and_loopback_only(self):
+        self.assertFalse(configuration(self.env)["CUSTOMER_DEV_PHONE_OUTBOX"])
+        local = self.env | {
+            "DJANGO_DEBUG": "true",
+            "CUSTOMER_ACCOUNT_ORIGIN": "http://127.0.0.1:8001",
+            "CUSTOMER_DEV_PHONE_OUTBOX": "true",
+        }
+        self.assertTrue(configuration(local)["CUSTOMER_DEV_PHONE_OUTBOX"])
+        for changes in (
+            {"DJANGO_DEBUG": "false", "CUSTOMER_ACCOUNT_ORIGIN": "https://127.0.0.1"},
+            {"DJANGO_ALLOWED_HOSTS": "127.0.0.1,store.example.test"},
+            {"DB_HOST": "database.example.test"},
+            {"CUSTOMER_ACCOUNT_ORIGIN": ""},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(ImproperlyConfigured):
+                configuration(local | changes)
+
     def test_every_required_setting_rejects_missing_blank_and_placeholder(self):
         for name in self.env:
             for value in (None, " ", "replace-this"):

@@ -58,6 +58,10 @@ STATIC_URL = "static/"
 STATIC_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), "staticfiles")
 CUSTOMER_ACCOUNT_ORIGIN = _configuration["CUSTOMER_ACCOUNT_ORIGIN"]
 CUSTOMER_DEV_EMAIL_OUTBOX = _configuration["CUSTOMER_DEV_EMAIL_OUTBOX"]
+CUSTOMER_DEV_PHONE_OUTBOX = _configuration["CUSTOMER_DEV_PHONE_OUTBOX"]
+CUSTOMER_PHONE_FILE_PATH = os.path.join(
+    os.path.dirname(STATIC_ROOT), ".local", "customer-phone-outbox"
+)
 CUSTOMER_GOOGLE_CLIENT_ID = _configuration["CUSTOMER_GOOGLE_CLIENT_ID"]
 CUSTOMER_GOOGLE_CLIENT_SECRET = _configuration["CUSTOMER_GOOGLE_CLIENT_SECRET"]
 CUSTOMER_PHONE_REGION = _configuration["CUSTOMER_PHONE_REGION"]
