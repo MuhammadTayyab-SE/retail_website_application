@@ -61,6 +61,29 @@ class StorefrontTests(TestCase):
             self.client.get(reverse("public-brand-logo", args=[inactive.pk])).status_code, 404
         )
 
+    def test_catalog_directories_paginate_in_groups_of_twenty(self):
+        Category.objects.bulk_create(
+            [Category(name=f"Category {index:02}", parent=self.parent) for index in range(38)]
+        )
+        Brand.objects.bulk_create([Brand(name=f"Brand {index:02}") for index in range(41)])
+        for name, key in (("category-list", "categories"), ("storefront-brands", "brands")):
+            seen = set()
+            for number, count in enumerate((20, 20, 1), start=1):
+                with self.subTest(directory=name, page=number):
+                    page = self.client.get(reverse(name), {"page": number})
+                    self.assertContains(page, 'class="storefront-directory-tile"', count=count)
+                    self.assertContains(page, f"Page {number} of 3")
+                    if number < 3:
+                        self.assertContains(page, f'href="?page={number + 1}">Next')
+                    entries = page.context[key]
+                    ids = {
+                        entry["category"].pk if key == "categories" else entry.pk
+                        for entry in entries
+                    }
+                    self.assertTrue(seen.isdisjoint(ids))
+                    seen.update(ids)
+            self.assertEqual(len(seen), 41)
+
     def test_empty_home_and_safe_methods(self):
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)

@@ -6,4 +6,5 @@
       {% include 'catalog/storefront/directory_tile.html' with name=entry.path image=entry.category.photo image_url=photo_url filter='category' pk=entry.category.pk only %}
     {% empty %}<li>No categories are available yet.</li>{% endfor %}
   </ul>
+  {% include 'catalog/storefront/account_list_pagination.html' with page=categories nav_class='storefront-directory-pages' label='Category pages' only %}
 {% endblock %}

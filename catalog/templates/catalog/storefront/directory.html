@@ -7,6 +7,7 @@
         {% include 'catalog/storefront/directory_tile.html' with name=brand.name image=brand.logo image_url=logo_url filter='brand' pk=brand.pk only %}
       {% empty %}<li>No brands are available yet.</li>{% endfor %}
     </ul>
+    {% include 'catalog/storefront/account_list_pagination.html' with page=brands nav_class='storefront-directory-pages' label='Brand pages' only %}
   {% else %}
     {% if storefront.store_slogan %}<p>{{ storefront.store_slogan }}</p>{% endif %}
     {% if storefront.store_address %}

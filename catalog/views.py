@@ -25,6 +25,7 @@ from catalog.storefront_pages import POLICY_PAGES_BY_SLUG
 from config.admin import site
 
 HOMEPAGE_CAROUSEL_SIZE = 24
+DIRECTORY_PAGE_SIZE = 20
 
 
 def deal_navigation(request):
@@ -329,7 +330,13 @@ def category_list(request):
     return render(
         request,
         "catalog/categories.html",
-        {"categories": categories, "footer_categories": categories, "page_title": "Categories"},
+        {
+            "categories": Paginator(categories, DIRECTORY_PAGE_SIZE).get_page(
+                request.GET.get("page")
+            ),
+            "footer_categories": categories,
+            "page_title": "Categories",
+        },
     )
 
 
@@ -387,7 +394,8 @@ def product_list(request):
 def storefront_directory(request, page_title):
     context = {"page_title": page_title}
     if page_title == "Brands":
-        context["brands"] = Brand.objects.filter(is_active=True).only("name", "logo")
+        brands = Brand.objects.filter(is_active=True).only("name", "logo")
+        context["brands"] = Paginator(brands, DIRECTORY_PAGE_SIZE).get_page(request.GET.get("page"))
     else:
         context["storefront"] = StorefrontSettings.get_settings()
     return render(request, "catalog/storefront/directory.html", context)

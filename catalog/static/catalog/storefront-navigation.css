@@ -98,11 +98,33 @@ body:has(#storefront-mobile-menu[open]) { overflow: hidden; }
   overflow: hidden;
   border-radius: 8px;
   color: #146f45;
-  background: #f6f8f5;
+  background: #fff;
   font-size: 2.25rem;
   font-weight: 700;
 }
 .storefront-directory-art img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.storefront-directory-pages {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 0 24px;
+  color: #516359;
+  font-size: .875rem;
+}
+.storefront-directory-pages a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid #c5dbcd;
+  border-radius: 8px;
+  color: #164a35;
+  font-weight: 700;
+}
+.storefront-directory-pages a:hover { background: #e9f5eb; }
+.storefront-directory-pages a:focus-visible { outline: 2px solid #1b8057; outline-offset: 2px; }
 @media (max-width: 850px) {
   .storefront-policy-page .storefront-directory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
