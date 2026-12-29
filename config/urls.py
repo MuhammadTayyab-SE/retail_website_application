@@ -18,6 +18,7 @@ from catalog.views import (
     legal_page,
     product_list,
     product_photo,
+    public_brand_logo,
     public_category_photo,
     public_deal_photo,
     public_product_photo,
@@ -43,6 +44,7 @@ urlpatterns = [
         "banners/<int:pk>/<str:device>/<str:version>/", public_banner_image, name="banner-artwork"
     ),
     path("shop/", shop, name="shop"),
+    path("brands/logos/<int:pk>/", public_brand_logo, name="public-brand-logo"),
     path("brands/", storefront_directory, {"page_title": "Brands"}, name="storefront-brands"),
     path("about-us/", storefront_directory, {"page_title": "About Us"}, name="storefront-about"),
     path("contact/", storefront_directory, {"page_title": "Contact Us"}, name="storefront-contact"),

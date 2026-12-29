@@ -793,28 +793,11 @@
     }
   }, true);
 
-  const mobileMenuToggle = document.querySelector('.sidebarBtn');
-  function setMobileMenu(open) {
-    document.body.classList.toggle('snapshot-menu-open', open);
-    mobileMenuToggle?.setAttribute('aria-expanded', String(open));
-  }
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && event.target.closest('#storefront-mobile-menu, .storefront-menu-toggle')) {
-      setMobileMenu(false);
-      mobileMenuToggle?.focus();
-    }
-  });
   document.addEventListener('click', event => {
     document.querySelectorAll('.storefront-categories[open]').forEach(menu => {
       if (!menu.contains(event.target)) menu.open = false;
     });
     if (event.target.closest('.snapshot-dialog-close')) { dialog.close(); return; }
-    const mobileToggle = event.target.closest('.sidebarBtn');
-    if (mobileToggle) {
-      setMobileMenu(!document.body.classList.contains('snapshot-menu-open'));
-      return;
-    }
-    if (event.target.closest('#storefront-mobile-menu nav a')) setMobileMenu(false);
     const filter = event.target.closest('.rtsb-filter-button-item');
     if (filter) {
       if (filter.hasAttribute('data-live-catalogue')) return;

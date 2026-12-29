@@ -4,6 +4,9 @@
   <ul class="storefront-nav__links">
     <li><a href="{% url 'home' %}" data-live-catalogue{% if current_page == 'home' %} aria-current="page"{% endif %}>Home</a></li>
     <li><a href="{% url 'shop' %}" data-live-shop{% if current_page == 'shop' and not request.GET.deals and request.GET.sort != 'latest' %} aria-current="page"{% endif %}>Shop</a></li>
+    {% if mobile %}
+    <li><a href="{% url 'category-list' %}" data-live-shop{% if current_page == 'category-list' %} aria-current="page"{% endif %}>Categories</a></li>
+    {% endif %}
     <li><a href="{% url 'deals' %}" data-live-shop{% if current_page == 'deal-detail' or request.GET.deals == '1' %} aria-current="page"{% endif %}>Deals &amp; Offers</a></li>
     <li><a href="{% url 'storefront-brands' %}" data-live-shop{% if current_page == 'storefront-brands' %} aria-current="page"{% endif %}>Brands</a></li>
     <li><a href="{% url 'shop' %}?sort=latest" data-live-shop{% if current_page == 'shop' and request.GET.sort == 'latest' and not request.GET.deals %} aria-current="page"{% endif %}>New Arrivals</a></li>

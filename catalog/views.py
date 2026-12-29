@@ -312,39 +312,24 @@ def public_category_photo(request, pk):
         (entry["category"] for entry in storefront_categories() if entry["category"].pk == pk),
         None,
     )
-    if category is None or not category.photo:
+    if category is None:
         raise Http404
-    try:
-        content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(
-            category.photo.name.rsplit(".", 1)[-1].lower()
-        )
-        if not content_type:
-            raise Http404
-        response = FileResponse(category.photo.open("rb"), content_type=content_type)
-    except FileNotFoundError as exc:
-        raise Http404 from exc
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return serve_catalog_photo(category.photo)
+
+
+@require_safe
+def public_brand_logo(request, pk):
+    brand = get_object_or_404(Brand, pk=pk, is_active=True)
+    return serve_catalog_photo(brand.logo)
 
 
 @require_safe
 def category_list(request):
-    categories = list(Category.objects.all())
-    children = {}
-    for category in categories:
-        children.setdefault(category.parent_id, []).append(category)
-    visible = []
-    stack = [(category, []) for category in reversed(children.get(None, []))]
-    while stack:
-        category, ancestors = stack.pop()
-        if not category.is_active:
-            continue
-        path = [*ancestors, category.name]
-        visible.append({"category": category, "path": " / ".join(path)})
-        stack.extend((child, path) for child in reversed(children.get(category.pk, [])))
+    categories = storefront_categories()
     return render(
-        request, "catalog/categories.html", {"categories": visible, "page_title": "Categories"}
+        request,
+        "catalog/categories.html",
+        {"categories": categories, "footer_categories": categories, "page_title": "Categories"},
     )
 
 
@@ -354,16 +339,18 @@ def category_photo(request, pk):
     category = get_object_or_404(Category, pk=pk)
     if not site._registry[Category].has_view_permission(request, category):
         raise PermissionDenied
-    if not category.photo:
+    return serve_catalog_photo(category.photo)
+
+
+def serve_catalog_photo(photo):
+    if not photo:
+        raise Http404
+    extension = photo.name.rsplit(".", 1)[-1].lower()
+    content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(extension)
+    if not content_type:
         raise Http404
     try:
-        extension = category.photo.name.rsplit(".", 1)[-1].lower()
-        content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(
-            extension
-        )
-        if not content_type:
-            raise Http404
-        response = FileResponse(category.photo.open("rb"), content_type=content_type)
+        response = FileResponse(photo.open("rb"), content_type=content_type)
     except FileNotFoundError as exc:
         raise Http404 from exc
     response["X-Content-Type-Options"] = "nosniff"
@@ -372,18 +359,7 @@ def category_photo(request, pk):
 
 
 def serve_product_photo(photo):
-    try:
-        content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(
-            photo.image.name.rsplit(".", 1)[-1].lower()
-        )
-        if not content_type:
-            raise Http404
-        response = FileResponse(photo.image.open("rb"), content_type=content_type)
-    except FileNotFoundError as exc:
-        raise Http404 from exc
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return serve_catalog_photo(photo.image)
 
 
 @require_safe
@@ -411,7 +387,7 @@ def product_list(request):
 def storefront_directory(request, page_title):
     context = {"page_title": page_title}
     if page_title == "Brands":
-        context["brands"] = Brand.objects.filter(is_active=True).only("name")
+        context["brands"] = Brand.objects.filter(is_active=True).only("name", "logo")
     else:
         context["storefront"] = StorefrontSettings.get_settings()
     return render(request, "catalog/storefront/directory.html", context)

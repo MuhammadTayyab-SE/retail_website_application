@@ -254,7 +254,8 @@ function tabStorage(initial = null) {
 
 test('shared preview form handler does not intercept real checkout submission', () => {
   const source = fs.readFileSync(path.join(__dirname, '../catalog/static/catalog/home02/snapshot.js'), 'utf8');
-  const registration = source.slice(source.indexOf("  document.addEventListener('submit'"), source.indexOf('  const mobileMenuToggle'));
+  const submitStart = source.indexOf("  document.addEventListener('submit'");
+  const registration = source.slice(submitStart, source.indexOf("  document.addEventListener('click'", submitStart));
   let handler;
   vm.runInNewContext(registration, { document: { addEventListener(type, callback) { handler = callback; } } });
   let prevented = false;

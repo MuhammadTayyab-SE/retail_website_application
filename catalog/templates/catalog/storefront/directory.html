@@ -1,8 +1,10 @@
 {% extends "catalog/storefront/information_page.html" %}
 {% block page_content %}
   {% if page_title == "Brands" %}
-    <ul>
-      {% for brand in brands %}<li><a href="{% url 'shop' %}?brand={{ brand.pk }}" data-live-shop>{{ brand.name }}</a></li>
+    <ul class="storefront-directory-grid">
+      {% for brand in brands %}
+        {% url 'public-brand-logo' brand.pk as logo_url %}
+        {% include 'catalog/storefront/directory_tile.html' with name=brand.name image=brand.logo image_url=logo_url filter='brand' pk=brand.pk only %}
       {% empty %}<li>No brands are available yet.</li>{% endfor %}
     </ul>
   {% else %}

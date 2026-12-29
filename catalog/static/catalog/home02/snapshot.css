@@ -370,19 +370,6 @@
   border-radius: 5px;
   box-shadow: 0 5px 20px #0002;
 }
-.rt-slide-nav { visibility: hidden; }
-.snapshot-menu-open .rt-slide-nav {
-  display: block !important;
-  transform: translateX(0);
-  visibility: visible;
-}
-#storefront-mobile-menu .mean-bar-scroll {
-  height: auto;
-  max-height: min(420px, 75dvh);
-}
-#storefront-mobile-menu .mean-bar-scroll:has(.rt-drop-menu.show) {
-  min-height: min(380px, 75dvh);
-}
 .snapshot-product-image { width: 180px; height: 180px; object-fit: contain; }
 .homepage-category-photo { width: 22px; height: 22px; object-fit: cover; border-radius: 50%; }
 .homepage-category-initial { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid #d8d8d8; border-radius: 50%; color: #6a7280; font-size: 12px; }

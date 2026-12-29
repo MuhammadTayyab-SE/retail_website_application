@@ -7,8 +7,8 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from catalog.models import Category, ProductVariant, StorefrontSettings
-from catalog.views import public_category_photo
+from catalog.models import Brand, Category, ProductVariant, StorefrontSettings
+from catalog.views import public_brand_logo, public_category_photo
 from tests.catalog_fixtures import create_photo, create_product, create_products, new_product
 from tests.test_products import photo_file
 
@@ -28,6 +28,37 @@ class StorefrontTests(TestCase):
     def product(self, **kwargs):
         return create_product(
             **{"name": "Apples", "category": self.category, "unit": "kg", **kwargs}
+        )
+
+    def test_category_directory_links_active_category_photos_and_shop_filters(self):
+        self.category.photo = photo_file("fruit.png")
+        self.category.save(update_fields=["photo"])
+        hidden = Category.objects.create(name="Hidden display category", is_active=False)
+
+        response = self.client.get(reverse("category-list"))
+        self.assertContains(response, f"{reverse('shop')}?category={self.category.pk}")
+        self.assertContains(response, reverse("public-category-photo", args=[self.category.pk]))
+        self.assertContains(response, "Food / Fruit")
+        self.assertNotContains(response, hidden.name)
+        self.assertContains(response, '<dialog id="storefront-mobile-menu"')
+
+    def test_brand_directory_links_active_logos_and_hides_inactive_logo_urls(self):
+        brand = Brand.objects.create(name="Fresh Orchard", logo=photo_file("brand.png"))
+        inactive = Brand.objects.create(
+            name="Hidden display brand", is_active=False, logo=photo_file("hidden-brand.png")
+        )
+        logo = reverse("public-brand-logo", args=[brand.pk])
+        response = self.client.get(reverse("storefront-brands"))
+        self.assertContains(response, f"{reverse('shop')}?brand={brand.pk}")
+        self.assertContains(response, logo)
+        self.assertNotContains(response, inactive.name)
+        image = public_brand_logo(RequestFactory().get(logo), brand.pk)
+        self.addCleanup(image.file_to_stream.close)
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image["Content-Type"], "image/png")
+        self.assertEqual(image["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(
+            self.client.get(reverse("public-brand-logo", args=[inactive.pk])).status_code, 404
         )
 
     def test_empty_home_and_safe_methods(self):

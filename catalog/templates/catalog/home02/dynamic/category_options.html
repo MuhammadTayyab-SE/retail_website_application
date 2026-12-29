@@ -1,4 +1,4 @@
-<li><a href="{% url 'shop' %}" data-live-shop>All Categories</a></li>
+<li><a href="{% url 'category-list' %}" data-live-shop>Browse all categories</a></li>
 {% for entry in homepage_categories %}
 <li><a href="{% url 'shop' %}?category={{ entry.category.pk }}" data-live-shop>{{ entry.path }}</a></li>
 {% endfor %}

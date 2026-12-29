@@ -1,8 +1,9 @@
 {% extends "catalog/storefront/information_page.html" %}
 {% block page_content %}
-  <ul>
-    {% for item in categories %}
-      <li><a href="{% url 'shop' %}?category={{ item.category.pk }}" data-live-shop>{{ item.path }}</a></li>
+  <ul class="storefront-directory-grid">
+    {% for entry in categories %}
+      {% url 'public-category-photo' entry.category.pk as photo_url %}
+      {% include 'catalog/storefront/directory_tile.html' with name=entry.path image=entry.category.photo image_url=photo_url filter='category' pk=entry.category.pk only %}
     {% empty %}<li>No categories are available yet.</li>{% endfor %}
   </ul>
 {% endblock %}
