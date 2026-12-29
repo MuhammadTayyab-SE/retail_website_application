@@ -35,7 +35,14 @@ from access.customer_auth import (
 )
 from access.customer_forms import CustomerEmailForm, CustomerSignInForm, CustomerSignupForm
 from access.models import CustomerAuthSettings
-from checkout.fulfilment import ACTIVE_ORDER_STATUSES, COMPLETED_ORDER_STATUSES, ORDER_STATUSES
+from catalog.inventory import VARIANTS_WITH_STOCK
+from catalog.models import Product
+from checkout.fulfilment import (
+    ACTIVE_ORDER_STATUSES,
+    COMPLETED_ORDER_STATUSES,
+    ORDER_STATUSES,
+    STATUS_PATHS,
+)
 from checkout.models import Order, OrderItem, ShoppingListItem
 
 EMAIL_NOTICE = "If the address is eligible, we will send an email with the next step."
@@ -240,18 +247,51 @@ def reset_confirm(request, pk, token):
 @require_http_methods(["GET", "HEAD"])
 @customer_required
 def account_home(request, profile):
+    from checkout.customer_orders import order_status_label, order_timeline
+
     owned_orders = Order.objects.filter(user_id=profile.user_id)
-    orders = list(owned_orders.only("public_id", "created_at", "status", "total")[:5])
-    recent_items = (
-        OrderItem.objects.filter(
-            order__user_id=profile.user_id, order__status__in=COMPLETED_ORDER_STATUSES
-        )
-        .order_by("-order__created_at", "-pk")
-        .values_list("name", flat=True)[:12]
+    orders = list(
+        owned_orders.only(
+            "public_id", "created_at", "status", "total", "delivery_method", "policy_snapshot"
+        )[:3]
     )
-    previous_items = list(dict.fromkeys(recent_items))[:6]
-    for order in orders:
-        order.customer_status = ORDER_STATUSES.get(order.status, order.status)
+    active_orders = owned_orders.filter(status__in=ACTIVE_ORDER_STATUSES)
+    active_order = active_orders.first()
+    order_activity = []
+    if active_order:
+        current_status = (
+            "placed" if active_order.status == "delivery_review" else active_order.status
+        )
+        recorded = {event["status"]: event["time"] for event in order_timeline(active_order)}
+        order_activity = [
+            {
+                "label": ORDER_STATUSES[status],
+                "time": recorded.get(status),
+                "current": status == current_status,
+            }
+            for status in STATUS_PATHS[active_order.delivery_method]
+        ]
+    for order in orders + ([active_order] if active_order else []):
+        order.customer_status = order_status_label(order)
+    recent_product_ids = list(
+        dict.fromkeys(
+            OrderItem.objects.filter(
+                order__user_id=profile.user_id,
+                order__status__in=COMPLETED_ORDER_STATUSES,
+                product_id__isnull=False,
+            )
+            .order_by("-order__created_at", "-pk")
+            .values_list("product_id", flat=True)[:12]
+        )
+    )
+    available = {
+        product.pk: product
+        for product in Product.objects.visible()
+        .filter(pk__in=recent_product_ids)
+        .select_related("category")
+        .prefetch_related(VARIANTS_WITH_STOCK)
+    }
+    previous_products = [available[pk] for pk in recent_product_ids if pk in available][:3]
     return render(
         request,
         "catalog/storefront/account_workspace.html",
@@ -260,14 +300,16 @@ def account_home(request, profile):
             "account_navigation": True,
             "dashboard": profile,
             "orders": orders,
-            "active_order_count": owned_orders.filter(status__in=ACTIVE_ORDER_STATUSES).count(),
+            "active_order_count": active_orders.count(),
+            "active_order": active_order,
+            "order_activity": order_activity,
             "wishlist_count": ShoppingListItem.objects.filter(
                 shopping_list__customer=profile, shopping_list__is_wishlist=True
             )
             .values("product_id")
             .distinct()
             .count(),
-            "previous_items": previous_items,
+            "previous_products": previous_products,
             "default_address": profile.addresses.filter(is_default=True).first(),
         },
     )

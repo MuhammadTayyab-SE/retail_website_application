@@ -1,5 +1,14 @@
 {% extends "catalog/storefront/account_form.html" %}
 
+{% block account_heading %}
+  <header class="customer-account-heading">
+    <div><h1>{{ page_title }}</h1>{% if not shopping_list %}<p>Create and manage lists for your regular shopping.</p>{% endif %}</div>
+    {% if not shopping_list %}
+      <a class="customer-account-button" data-live-shop href="{% url 'customer:list-create' %}">{% include 'catalog/storefront/account_icon.html' with icon='plus' only %} New list</a>
+    {% endif %}
+  </header>
+{% endblock %}
+
 {% block account_content %}
   {% if shopping_list %}
     <div class="customer-account-actions">
@@ -49,11 +58,14 @@
     </div>
     {% include "catalog/storefront/account_list_pagination.html" with page=entries %}
   {% else %}
-    <p><a data-live-shop href="{% url 'customer:list-create' %}">Create shopping list</a></p>
     <div class="customer-account-cards">
       {% for entry in lists %}
         <article class="customer-account-card">
-          <h2><a data-live-shop href="{% url 'customer:list-detail' entry.pk %}">{{ entry.name }}</a></h2>
+          <div class="customer-account-card-head">
+            <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='list' only %}</span>
+            <h2 class="customer-account-grow">{{ entry.name }}</h2>
+          </div>
+          <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:list-detail' entry.pk %}">View list</a>
         </article>
       {% empty %}
         <p>You have no named shopping lists.</p>

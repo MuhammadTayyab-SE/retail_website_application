@@ -53,7 +53,7 @@ def order_status_label(order):
 
 def order_timeline(order):
     entries = [
-        {"label": "Order placed", "time": order.created_at},
+        {"label": "Order placed", "time": order.created_at, "status": "placed"},
     ]
     events = (
         AuditEvent.objects.filter(
@@ -69,7 +69,7 @@ def order_timeline(order):
             "Cash payment recorded" if action == "cash_collected" else ORDER_STATUSES.get(status)
         )
         if label:
-            entries.append({"label": label, "time": occurred_at})
+            entries.append({"label": label, "time": occurred_at, "status": status})
     return entries
 
 

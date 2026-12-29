@@ -1,0 +1,103 @@
+<section class="customer-account-welcome">
+  <div>
+    <h1>Welcome back{% if dashboard.user.first_name %}, {{ dashboard.user.first_name }}{% endif %}!</h1>
+    <p>Manage your orders, saved products and account.</p>
+  </div>
+  <a class="customer-account-button" data-live-shop href="{% url 'shop' %}">{% include 'catalog/storefront/account_icon.html' with icon='bag' only %} Continue shopping</a>
+</section>
+
+<div class="customer-account-quick-grid">
+  <a data-live-shop href="{% url 'customer:orders' %}" class="customer-account-quick">
+    <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='orders' only %}</span>
+    <span><strong>My orders</strong><small>{{ active_order_count }} active order{{ active_order_count|pluralize }}</small></span>
+  </a>
+  <a data-live-shop href="{% url 'customer:wishlist' %}" class="customer-account-quick">
+    <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='heart' only %}</span>
+    <span><strong>Wishlist</strong><small><span data-wishlist-count>{{ wishlist_count }}</span> saved products</small></span>
+  </a>
+  <a data-live-shop href="{% url 'customer:buy-again-history' %}" class="customer-account-quick">
+    <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='repeat' only %}</span>
+    <span><strong>Buy again</strong><small>Past purchases</small></span>
+  </a>
+</div>
+
+{% if active_order %}
+  <section class="customer-account-card">
+    {% url 'customer:order-detail' active_order.public_id as active_url %}
+    <div class="customer-account-card-head"><h2>Active order</h2><a data-live-shop href="{{ active_url }}">View order</a></div>
+    <div class="customer-account-order-top">
+      <div><strong>{{ active_order.number }}</strong><p>Placed {{ active_order.created_at|date:"j M Y" }} &middot; {{ active_order.get_delivery_method_display }}</p></div>
+      <span class="customer-account-badge customer-account-badge--green">{{ active_order.customer_status }}</span>
+    </div>
+    <ol class="customer-account-timeline" aria-label="Recorded order activity">
+      {% for event in order_activity %}
+        <li{% if event.current %} aria-current="step"{% endif %}{% if event.time %} class="customer-account-step-recorded"{% endif %}>
+          <span class="customer-account-tile">
+            {% if event.current %}{% include 'catalog/storefront/account_icon.html' with icon='truck' only %}
+            {% elif event.time %}{% include 'catalog/storefront/account_icon.html' with icon='check' only %}
+            {% else %}<span aria-hidden="true">&middot;</span>{% endif %}
+          </span>
+          <strong>{{ event.label }}</strong>
+          {% if event.time %}<time datetime="{{ event.time|date:'c' }}">{{ event.time|date:"j M, H:i" }}</time>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+    <div class="customer-account-order-footer">
+      <div><small>Order total</small><strong>PKR {{ active_order.total|floatformat:2 }}</strong></div>
+      <a class="customer-account-button" data-live-shop href="{{ active_url }}#order-timeline">{% include 'catalog/storefront/account_icon.html' with icon='truck' only %} Track order</a>
+    </div>
+  </section>
+{% endif %}
+
+<section class="customer-account-card">
+  <div class="customer-account-card-head"><h2>Recent orders</h2><a data-live-shop href="{% url 'customer:orders' %}">View all orders</a></div>
+  {% for order in orders %}
+    <div class="customer-account-row">
+      <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='box' only %}</span>
+      <div class="customer-account-grow">
+        <a data-live-shop href="{% url 'customer:order-detail' order.public_id %}"><strong>{{ order.number }}</strong></a>
+        <small>{{ order.created_at|date:"j M Y" }} &middot; {{ order.get_delivery_method_display }}</small>
+      </div>
+      <div class="customer-account-order-total"><strong>PKR {{ order.total|floatformat:2 }}</strong><span class="customer-account-badge">{{ order.customer_status }}</span></div>
+    </div>
+  {% empty %}
+    <p class="customer-account-empty">You have no orders yet.</p>
+  {% endfor %}
+</section>
+
+<div class="customer-account-cards">
+  <section class="customer-account-card">
+    <div class="customer-account-card-head"><h2>Default address</h2><a data-live-shop href="{% url 'customer:addresses' %}">Manage</a></div>
+    {% if default_address %}
+      <div class="customer-account-row">
+        <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='pin' only %}</span>
+        <div><strong>{{ default_address.label }}</strong><small>{{ default_address.address }}, {{ default_address.city }}</small><small>{{ default_address.first_name }} {{ default_address.last_name }}{% if default_address.phone %} &middot; {{ default_address.phone }}{% endif %}</small></div>
+      </div>
+    {% else %}
+      <p class="customer-account-empty">No saved address. <a data-live-shop href="{% url 'customer:address-add' %}">Add address</a></p>
+    {% endif %}
+  </section>
+  <section class="customer-account-card">
+    <div class="customer-account-card-head"><h2>Account verification</h2><a data-live-shop href="{% url 'customer:profile' %}">Manage</a></div>
+    <div class="customer-account-row">
+      <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='mail' only %}</span>
+      <span class="customer-account-grow">Email address</span><span class="customer-account-badge customer-account-badge--green">Verified</span>
+    </div>
+    <div class="customer-account-row">
+      <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='phone' only %}</span>
+      <span class="customer-account-grow">Phone number</span>
+      {% if dashboard.phone_verified_at %}<span class="customer-account-badge customer-account-badge--green">Verified</span>{% else %}<span class="customer-account-badge customer-account-badge--amber">Required at checkout</span>{% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="customer-account-card">
+  <div class="customer-account-card-head"><h2>Buy again</h2><a data-live-shop href="{% url 'customer:buy-again-history' %}">View more</a></div>
+  {% if previous_products %}
+    <ul class="customer-account-products">
+      {% for product in previous_products %}{% include 'catalog/shop/product.html' %}{% endfor %}
+    </ul>
+  {% else %}
+    <p class="customer-account-empty">Your completed purchases will appear here.</p>
+  {% endif %}
+</section>

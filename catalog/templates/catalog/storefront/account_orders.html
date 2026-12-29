@@ -1,42 +1,56 @@
 {% extends "catalog/storefront/account_form.html" %}
 
+{% block account_heading %}
+  <header class="customer-account-heading">
+    <div><h1>{{ page_title }}</h1><p>{% if repeat %}Quickly add previously purchased items to your cart.{% else %}View your purchases and follow your deliveries.{% endif %}</p></div>
+    {% if not repeat %}
+      <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:claim-order' %}">{% include 'catalog/storefront/account_icon.html' with icon='box' only %} Claim guest order</a>
+    {% endif %}
+  </header>
+{% endblock %}
+
 {% block account_content %}
-  {% if repeat %}
-    <p>Reorder eligible products at current prices, subject to availability.</p>
-  {% else %}
-    <p><a data-live-shop href="{% url 'customer:claim-order' %}">Claim a previous order</a></p>
-  {% endif %}
-  <form method="get" action="{% url order_list_route %}" class="customer-form customer-account-actions" data-live-form>
-    {{ filters.as_div }}
-    <button type="submit" data-live-shop>Filter orders</button>
-    {% if query %}<a data-live-shop href="{% url order_list_route %}">Clear filters</a>{% endif %}
-  </form>
-  <div class="customer-account-cards">
-    {% for order in orders %}
-      <article class="customer-account-card">
-        <h2><a data-live-shop href="{% url 'customer:order-detail' order.public_id %}">{{ order.number }}</a></h2>
-        <p>{{ order.created_at|date:"j M Y" }} · {{ order.item_count }} line{{ order.item_count|pluralize }}</p>
-        <p>{{ order.customer_status }} · {{ order.payment_status|capfirst }}</p>
-        <p><strong>PKR {{ order.total|floatformat:2 }}</strong></p>
-        <div class="customer-account-actions">
-          <a data-live-shop href="{% url 'customer:order-detail' order.public_id %}#order-timeline">Track order</a>
-          <a data-live-shop href="{% url 'checkout-receipt' order.public_id %}">Download receipt</a>
-          {% if repeat %}
-            <form method="post" action="{% url 'customer:buy-again' order.public_id %}" class="customer-form" data-live-form>
-              {% csrf_token %}<button type="submit" data-live-shop>Buy order again</button>
-            </form>
-          {% endif %}
-        </div>
-      </article>
-    {% empty %}
-      <p>No orders match your filters.</p>
-    {% endfor %}
-  </div>
-  {% if orders.has_other_pages %}
-    <nav class="customer-account-actions" aria-label="Order pages">
-      {% if orders.has_previous %}<a data-live-shop href="?{{ query }}&amp;page={{ orders.previous_page_number }}">Previous</a>{% endif %}
-      <span>Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>
-      {% if orders.has_next %}<a data-live-shop href="?{{ query }}&amp;page={{ orders.next_page_number }}">Next</a>{% endif %}
-    </nav>
-  {% endif %}
+  <section class="customer-account-card">
+    <form method="get" action="{% url order_list_route %}" class="customer-form customer-account-filters" data-live-form>
+      {{ filters.as_div }}
+      <div class="customer-account-actions customer-account-filter-actions">
+        <button type="submit" data-live-shop>Filter orders</button>
+        {% if query %}<a data-live-shop href="{% url order_list_route %}">Clear filters</a>{% endif %}
+      </div>
+    </form>
+    <div class="customer-account-order-list">
+      {% for order in orders %}
+        {% url 'customer:order-detail' order.public_id as order_url %}
+        <article class="customer-account-card">
+          <div class="customer-account-order-top">
+            <div><a data-live-shop href="{{ order_url }}"><strong>{{ order.number }}</strong></a><p>{{ order.created_at|date:"j M Y" }} &middot; {{ order.get_delivery_method_display }}</p></div>
+            <span class="customer-account-badge">{{ order.customer_status }}</span>
+          </div>
+          <dl class="customer-account-order-summary">
+            <div><dt>Items</dt><dd>{{ order.item_count }} line{{ order.item_count|pluralize }}</dd></div>
+            <div><dt>Total</dt><dd>PKR {{ order.total|floatformat:2 }}</dd></div>
+            <div><dt>Payment</dt><dd>{{ order.payment_status|capfirst }}</dd></div>
+          </dl>
+          <div class="customer-account-actions">
+            <a class="customer-account-button customer-account-button--outline" data-live-shop href="{{ order_url }}#order-timeline">{% include 'catalog/storefront/account_icon.html' with icon='truck' only %} Track order</a>
+            <a data-live-shop href="{% url 'checkout-receipt' order.public_id %}">Download receipt</a>
+            {% if repeat %}
+              <form method="post" action="{% url 'customer:buy-again' order.public_id %}" class="customer-form" data-live-form>
+                {% csrf_token %}<button type="submit" data-live-shop>Buy order again</button>
+              </form>
+            {% endif %}
+          </div>
+        </article>
+      {% empty %}
+        <p class="customer-account-empty">No orders match your filters.</p>
+      {% endfor %}
+    </div>
+    {% if orders.has_other_pages %}
+      <nav class="customer-account-actions" aria-label="Order pages">
+        {% if orders.has_previous %}<a data-live-shop href="?{{ query }}&amp;page={{ orders.previous_page_number }}">Previous</a>{% endif %}
+        <span>Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>
+        {% if orders.has_next %}<a data-live-shop href="?{{ query }}&amp;page={{ orders.next_page_number }}">Next</a>{% endif %}
+      </nav>
+    {% endif %}
+  </section>
 {% endblock %}

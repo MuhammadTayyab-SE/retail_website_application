@@ -2,14 +2,23 @@
 {% load static %}
 
 {% block extra_head %}
-  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=1">
+  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=2">
 {% endblock %}
 
 {% block page_content %}
   {% if account_navigation %}
+    <nav class="customer-account-breadcrumb" aria-label="Account breadcrumb">
+      <a href="{% url 'customer:home' %}" data-live-shop>My account</a>
+      <span aria-hidden="true">/</span><span>{% if dashboard %}Overview{% else %}{{ page_title }}{% endif %}</span>
+    </nav>
     <div class="customer-account-layout">
       {% include 'catalog/storefront/account_navigation.html' %}
       <div class="customer-account-main">
+        {% block account_heading %}
+          {% if not dashboard %}
+            <header class="customer-account-heading"><h1>{{ page_title }}</h1></header>
+          {% endif %}
+        {% endblock %}
   {% endif %}
   {% for message in messages %}<p role="status" class="customer-account-message">{{ message }}</p>{% endfor %}
   {% if notice %}<p>{{ notice }}</p>{% endif %}
