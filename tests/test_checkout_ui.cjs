@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-async function page({ payload, fail = false, pickup = false, empty = false, savedAddresses = null, phoneUnavailable = false }) {
+async function page({ payload, fail = false, pickup = false, empty = false, savedAddresses = null }) {
   function element(value = '') {
     return {
       value, dataset: {}, attributes: {}, hidden: false, disabled: false, children: [], textContent: '', listeners: {},
@@ -28,7 +28,7 @@ async function page({ payload, fail = false, pickup = false, empty = false, save
   const nodes = new Map();
   const node = selector => { if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector); };
   const form = node('#checkout-form');
-  form.dataset = { quoteUrl: '/checkout/quote/', orderUrl: '/checkout/place/', enabled: 'true', phoneUnavailable: String(phoneUnavailable) };
+  form.dataset = { quoteUrl: '/checkout/quote/', orderUrl: '/checkout/place/', enabled: 'true' };
   form.elements = {
     csrfmiddlewaretoken: element('test-token'), city: element('Lahore'), address: element('Address'),
     delivery_method: element(pickup ? 'pickup' : 'delivery'),
@@ -48,7 +48,7 @@ async function page({ payload, fail = false, pickup = false, empty = false, save
   const runtime = {
     document: {
       querySelector: selector => {
-        if (['#checkout-phone-code', '#checkout-draft-values'].includes(selector)) return null;
+        if (selector === '#checkout-draft-values') return null;
         if (selector === '#checkout-address-choice' && !savedAddresses) return null;
         return node(selector);
       },
@@ -168,8 +168,7 @@ test('choosing and clearing a saved address updates delivery fields and requotes
   assert.equal(ui.form.elements.city.value, '');
 });
 
-test('checkout explains when no phone channel is available and prevents submission', async () => {
-  const ui = await page({ payload: quote(), phoneUnavailable: true });
-  assert.equal(ui.node('#checkout-submit').disabled, true);
-  assert.match(ui.node('#checkout-feedback').textContent, /needs a phone verification channel/);
+test('checkout enables eligible orders without a phone verification control', async () => {
+  const ui = await page({ payload: quote() });
+  assert.equal(ui.node('#checkout-submit').disabled, false);
 });

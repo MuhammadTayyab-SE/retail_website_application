@@ -262,10 +262,8 @@
         saved.get(item.id)?.components !== item.components ||
         saved.get(item.id)?.salePrice !== Math.round(Number(item.unit_price) * 100) ||
         saved.get(item.id)?.price !== Math.round(Number(item.regular_price) * 100)));
-      const phoneUnavailable = form.dataset.phoneUnavailable === 'true';
-      error(data.error || (phoneUnavailable ? 'Checkout needs a phone verification channel. Please try again later.'
-        : changed ? 'Bundle contents or prices changed. Review the updated order before submitting.' : ''));
-      submit.disabled = form.dataset.enabled !== 'true' || data.can_place_order !== true || phoneUnavailable;
+      error(data.error || (changed ? 'Bundle contents or prices changed. Review the updated order before submitting.' : ''));
+      submit.disabled = form.dataset.enabled !== 'true' || data.can_place_order !== true;
     } catch (failure) { if (version === quoteVersion) { error(failure.message); document.querySelector('#checkout-total-note').textContent = 'Cart prices are shown for reference. Your order must be verified before submission.'; } }
     finally { if (version === quoteVersion) quoting = false; }
   }
@@ -286,47 +284,6 @@
     if (!placing) document.querySelector('.rtsb-cart-float-inner')?.click();
   });
   form.addEventListener('input', event => { event.target.setCustomValidity?.(''); event.target.removeAttribute('aria-invalid'); });
-  const phoneSection = document.querySelector('#checkout-phone-verification');
-  const phoneCode = document.querySelector('#checkout-phone-code');
-  if (phoneSection && phoneCode) {
-    const phone = form.elements.namedItem('phone');
-    const status = document.querySelector('#checkout-phone-status');
-    const codeRow = document.querySelector('#checkout-phone-code-row');
-    const buttons = [...phoneSection.querySelectorAll('button')];
-    phone.addEventListener('input', () => {
-      codeRow.hidden = true;
-      phoneCode.value = '';
-      status.textContent = '';
-    });
-    phoneSection.addEventListener('click', async event => {
-      const button = event.target.closest('button');
-      if (!button || !phone.reportValidity()) return;
-      const requestedPhone = phone.value;
-      const channel = button.dataset.sendCode;
-      const action = channel ? 'send' : 'verify';
-      for (const control of buttons) control.disabled = true;
-      try {
-        const data = await post(phoneSection.dataset.url, {
-          action, phone: requestedPhone, channel, code: channel ? undefined : phoneCode.value,
-        });
-        if (phone.value !== requestedPhone) return;
-        status.textContent = data.message;
-        codeRow.hidden = action === 'verify';
-        phoneCode.value = '';
-        if (action === 'send') phoneCode.focus();
-      } catch (problem) {
-        if (phone.value === requestedPhone) status.textContent = problem.message;
-      } finally {
-        for (const control of buttons) control.disabled = false;
-      }
-    });
-    phoneCode.addEventListener('keydown', event => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        document.querySelector('#checkout-verify-code').click();
-      }
-    });
-  }
   function updateFulfillment() {
     const pickup = form.elements.delivery_method.value === 'pickup';
     document.querySelectorAll('.checkout-delivery-only').forEach(section => {

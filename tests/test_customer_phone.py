@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from access.customer_phone import send_code, verify_code
-from access.models import CheckoutPhoneChallenge, CustomerAuthSettings
+from access.models import CheckoutPhoneChallenge, CustomerAuthSettings, CustomerProfile
 from checkout.models import Order
 from tests.customer_phone_fixtures import TestPhoneBackend, phone_admin_fields
 from tests.test_checkout import details, fixture
@@ -43,7 +43,7 @@ class CustomerPhoneVerificationTests(TestCase):
 
     def payload(self, client=None):
         client = client or self.client
-        self.assertContains(client.get(reverse("checkout")), "Send code by SMS")
+        self.assertNotContains(client.get(reverse("checkout")), "checkout-phone-verification")
         items = [{"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}]
         quote = client.post(
             reverse("checkout-quote"),
@@ -57,29 +57,25 @@ class CustomerPhoneVerificationTests(TestCase):
             reverse("checkout-place"), json.dumps(payload), content_type="application/json"
         )
 
-    def test_guest_order_requires_exact_verified_number_and_consumes_proof_once(self):
+    @override_settings(CUSTOMER_PHONE_BACKEND="", CUSTOMER_DEV_PHONE_OUTBOX=False)
+    def test_guest_can_place_order_without_phone_proof_but_needs_a_valid_contact_number(self):
         payload = self.payload()
-        rejected = self.submit(payload)
-        self.assertContains(rejected, "Verify your phone number", status_code=409)
+        payload["details"]["phone"] = "invalid number"
+        response = self.submit(payload)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("phone", response.json()["fields"])
         self.assertFalse(Order.objects.exists())
-        self.assertEqual(self.phone("send", channel="sms", phone="0300 1234567").status_code, 200)
-        _, destination, code = TestPhoneBackend.outbox[-1]
-        self.assertEqual(destination, PHONE)
-        self.assertNotIn(code, CheckoutPhoneChallenge.objects.get().verifier)
-        self.assertEqual(self.phone("verify", code=code).status_code, 200)
-        self.assertEqual(self.phone("verify", code=code).status_code, 400)
-        payload["details"]["phone"] = "+923011234567"
-        self.assertEqual(self.submit(payload).status_code, 409)
-        payload["details"]["phone"] = PHONE
+
+        payload["details"]["phone"] = "0300 1234567"
         confirmation = self.submit(payload)
         self.assertEqual(confirmation.status_code, 200)
-        self.assertIsNone(Order.objects.get().user)
+        order = Order.objects.get()
+        self.assertIsNone(order.user)
+        self.assertEqual(order.contact["phone"], PHONE)
         self.assertFalse(CheckoutPhoneChallenge.objects.exists())
         self.assertEqual(self.submit(payload).json(), confirmation.json())
-        self.assertEqual(self.submit(self.payload()).status_code, 409)
 
-    def test_local_outbox_verifies_phone_and_places_a_test_order_without_a_provider(self):
-        payload = self.payload()
+    def test_local_outbox_can_still_verify_a_phone(self):
         with (
             tempfile.TemporaryDirectory() as folder,
             override_settings(
@@ -89,15 +85,12 @@ class CustomerPhoneVerificationTests(TestCase):
                 CUSTOMER_PHONE_FILE_PATH=folder,
             ),
         ):
-            self.assertContains(self.client.get(reverse("checkout")), "Local testing:")
             sent = self.phone("send", channel="sms")
             self.assertContains(sent, "Code written to the local phone outbox.")
             outbox = list(Path(folder).glob("*.txt"))
             self.assertEqual(len(outbox), 1)
             code = outbox[0].read_text(encoding="utf-8").splitlines()[-1].split(": ", 1)[1]
             self.assertEqual(self.phone("verify", code=code).status_code, 200)
-            self.assertEqual(self.submit(payload).status_code, 200)
-        self.assertEqual(Order.objects.count(), 1)
 
     def test_session_account_and_delivery_fallback(self):
         TestPhoneBackend.unavailable.add("sms")
@@ -111,12 +104,19 @@ class CustomerPhoneVerificationTests(TestCase):
         self.assertEqual(self.phone("verify", code=code).status_code, 200)
         user = get_user_model().objects.create_user("customer")
         self.client.force_login(user)
-        payload = self.payload()
-        self.assertEqual(self.submit(payload).status_code, 409)
-        self.assertEqual(self.phone("send", channel="whatsapp").status_code, 200)
-        self.assertEqual(self.phone("verify", code=TestPhoneBackend.outbox[-1][2]).status_code, 200)
-        self.assertEqual(self.submit(payload).status_code, 200)
+        self.assertEqual(self.phone("verify", code=code).status_code, 400)
+
+    @override_settings(CUSTOMER_PHONE_BACKEND="", CUSTOMER_DEV_PHONE_OUTBOX=False)
+    def test_signed_in_customer_can_place_order_without_phone_proof(self):
+        user = get_user_model().objects.create_user("customer", email="customer@example.test")
+        profile = CustomerProfile.objects.create(
+            user=user, email=user.email, email_verified_at=timezone.now()
+        )
+        self.client.force_login(user)
+        self.assertEqual(self.submit(self.payload()).status_code, 200)
         self.assertEqual(Order.objects.get().user_id, user.pk)
+        self.assertFalse(CheckoutPhoneChallenge.objects.exists())
+        self.assertIsNone(profile.phone_verified_at)
 
     def test_attempt_limits_expiry_and_new_codes(self):
         self.phone("send", channel="sms")

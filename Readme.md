@@ -248,7 +248,7 @@ account with an externally hosted email must confirm the storefront's
 verification email. Google-only customers can set a local password through
 the reset email if they lose access to Google or the administrator disables it.
 
-### Checkout phone verification
+### Checkout contact numbers and account phone verification
 
 Checkout accepts international numbers and stores them in E.164 format. Set
 `CUSTOMER_PHONE_REGION` to the store's two-letter numbering region if shoppers
@@ -269,14 +269,14 @@ secrets. Exclude verification requests and responses from body logging.
 
 After checking live delivery, enable the channel or channels in **Settings
 Overview → Customer authentication** and choose the preferred channel.
-Both guests and signed-in customers must verify their number before ordering.
+Checkout requires a valid contact number from guests and signed-in customers. Verification is available separately in the customer account.
 If delivery fails, shoppers can retry or choose another enabled channel.
 Phone verification requests use HTTPS in production.
 
-For local checkout testing without a provider, set
+For local account phone verification testing without a provider, set
 `CUSTOMER_DEV_PHONE_OUTBOX=true` in the worktree?s `.env`, leave
 `CUSTOMER_PHONE_BACKEND` empty, and enable SMS in Customer authentication.
-Restart Django. Request a code at checkout, then open the latest `.txt`
+Restart Django. Request a code in the account?s phone form, then open the latest `.txt`
 file in `.local/customer-phone-outbox/` and enter its code. This requires
 debug mode, loopback storefront hosts and origin, and a local database.
 

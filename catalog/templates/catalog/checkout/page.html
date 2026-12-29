@@ -7,10 +7,10 @@
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=105">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=6">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=7">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=70"></script>
-  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=10"></script>
+  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=11"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="checkout-page">
@@ -21,7 +21,7 @@
     <div id="checkout-feedback" role="alert" tabindex="-1" hidden></div>
     <div class="checkout-delivery-progress" id="checkout-delivery-progress" hidden><p id="checkout-delivery-progress-label"></p><progress id="checkout-delivery-progress-bar" max="100" value="0" aria-labelledby="checkout-delivery-progress-label"></progress></div>
     {% if not checkout_enabled %}<p class="checkout-policy-notice" role="status">Checkout is not available until delivery rules are configured. You can review your details below.</p>{% endif %}
-    <form id="checkout-form" method="post" class="checkout-layout" data-checkout-form data-quote-url="{% url 'checkout-quote' %}" data-order-url="{% url 'checkout-place' %}" data-draft-url="{% url 'checkout-draft' %}" data-enabled="{{ checkout_enabled|yesno:'true,false' }}" data-phone-unavailable="{{ phone_channels|yesno:'false,true' }}">
+    <form id="checkout-form" method="post" class="checkout-layout" data-checkout-form data-quote-url="{% url 'checkout-quote' %}" data-order-url="{% url 'checkout-place' %}" data-draft-url="{% url 'checkout-draft' %}" data-enabled="{{ checkout_enabled|yesno:'true,false' }}">
       {% csrf_token %}
       {{ form.idempotency_key }}
       {{ draft_fields|json_script:"checkout-draft-values" }}
@@ -32,24 +32,6 @@
           <div class="checkout-fields">
             <div><label for="{{ form.email.id_for_label }}">Email address <span aria-hidden="true">*</span></label>{{ form.email }}{{ form.email.errors }}</div>
             <div><label for="{{ form.phone.id_for_label }}">Phone number <span aria-hidden="true">*</span></label>{{ form.phone }}{{ form.phone.errors }}</div>
-            <div class="checkout-field-wide" id="checkout-phone-verification" data-url="{% url 'checkout-phone' %}">
-              {% if phone_channels %}
-                {% if local_phone_outbox %}<p>Local testing: find your code in the phone outbox.</p>{% endif %}
-                <div class="checkout-phone-actions">
-                  {% for channel in phone_channels %}
-                    <button type="button" data-send-code="{{ channel }}" data-live-shop>{% if local_phone_outbox %}Write {{ channel.label }} code to local outbox{% else %}Send code by {{ channel.label }}{% endif %}</button>
-                  {% endfor %}
-                </div>
-                <div id="checkout-phone-code-row" hidden>
-                  <label for="checkout-phone-code">Verification code</label>
-                  <input type="text" id="checkout-phone-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
-                  <button type="button" id="checkout-verify-code" data-live-shop>Verify code</button>
-                </div>
-              {% else %}
-                <p>Phone verification is required to place an order. No verification channel is currently available.</p>
-              {% endif %}
-              <p id="checkout-phone-status" role="status"></p>
-            </div>
           </div>
         </section>
         <section class="checkout-section" aria-labelledby="checkout-address-title">

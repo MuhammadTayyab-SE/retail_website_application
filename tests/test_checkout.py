@@ -32,7 +32,6 @@ from checkout.services import (
     quote_snapshot,
 )
 from tests.catalog_fixtures import create_product, set_variant_stock
-from tests.customer_phone_fixtures import verified_checkout_phone
 
 
 def fixture(*, stock=5):
@@ -108,9 +107,6 @@ class CheckoutTests(TestCase):
 
     def place(self, payload, client=None):
         client = client or self.client
-        phone = payload.get("details", {}).get("phone")
-        if phone == details()["phone"]:
-            verified_checkout_phone(client, phone)
         return client.post(
             reverse("checkout-place"), data=json.dumps(payload), content_type="application/json"
         )

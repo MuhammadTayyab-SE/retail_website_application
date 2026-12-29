@@ -14,15 +14,12 @@ from django.views.decorators.http import require_GET, require_POST
 
 from access.customer_auth import customers
 from access.customer_phone import (
-    LocalPhoneOutbox,
     PhoneVerificationError,
     normalize_phone,
-    phone_backend,
-    phone_channels,
     send_code,
     verify_code,
 )
-from access.models import CustomerAuthSettings, CustomerProfile
+from access.models import CustomerProfile
 from catalog.inventory import quantity_text
 from catalog.views import storefront_categories
 from checkout.forms import CheckoutForm
@@ -80,8 +77,6 @@ def checkout_page(request):
     browser_owner(request)
     attempt = str(uuid.uuid4())
     policy = DeliveryPolicy.objects.filter(pk=1).first()
-    backend = phone_backend()
-    channels = phone_channels(CustomerAuthSettings.objects.filter(pk=1).first(), backend)
     initial = {
         "idempotency_key": attempt,
         "delivery_method": "pickup" if policy and not policy.delivery_enabled else "delivery",
@@ -154,8 +149,6 @@ def checkout_page(request):
                 for field in CHECKOUT_DRAFT_FIELDS
                 if field in draft and field in initial
             },
-            "phone_channels": channels,
-            "local_phone_outbox": isinstance(backend, LocalPhoneOutbox),
             "checkout_enabled": bool(
                 policy
                 and policy.enabled
@@ -280,7 +273,6 @@ def checkout_place(request):
                 request.user,
                 browser_owner(request),
                 accepted_quote,
-                require_verified_phone=True,
             )
             if profile and values["save_address"] and order.delivery_method == "delivery":
                 profile = CustomerProfile.objects.select_for_update().get(pk=profile.pk)

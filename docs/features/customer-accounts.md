@@ -38,7 +38,7 @@ No approved item-level return/refund implementation was found on the checked rep
 
 - Keep Django's user as the authentication and order ownership key. Add a customer-only profile in the existing access app with database-enforced canonical email uniqueness. Customer login will resolve the profile and use Django password checks and session APIs. Worker usernames and emails are independent. Exclude customer profiles from Worker management and keep customer access out of staff login.
 - Keep order and item records intact. Add no customer backfill from order contacts and treat legacy ownership as unverified. Preserve the existing status codes and checkout pricing, bundle and stock rules. Use explicit, order-specific proof for guest tracking and claims.
-- Keep email verification and checkout phone verification mandatory at their owning entry points. Block enabling providers without valid runtime configuration and keep test transports isolated. Email transport, SMS and WhatsApp provider selection or activation, Google credentials and redirect registration are rollout dependencies. Confirm customer return module availability and retention policy before dependent work.
+- Keep email verification mandatory for customer accounts. Phone verification is separate from checkout, which requires a valid contact number. Block enabling providers without valid runtime configuration and keep test transports isolated. Email transport, SMS and WhatsApp provider selection or activation, Google credentials and redirect registration are rollout dependencies. Confirm customer return module availability and retention policy before dependent work.
 - Initial ticket touches access models, the Retail Admin registration and worker isolation, one additive PostgreSQL migration, and targeted identity/permission tests. Introduce verification, external identities and provider settings when their workflows are implemented.
 - Use one active ticket, a draft PR targeting development, independent PM review and QA on the exact SHA, and owner-approved merge. GitHub issue #14 is the historical MVP order-access ticket. The following work covers the additional customer account requirements. No ticket is Done before its approved merge.
 
@@ -90,12 +90,12 @@ provider. Signed-token tests exercised the real validation library with a
 synthetic key. Apply migration 0005 and register the retailer's Google OAuth
 callback before enabling live sign-in. Independent PM review and QA are pending.
 
-### [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) - Verify checkout phone numbers using SMS and WhatsApp
+### [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) - Verify phone numbers using SMS and WhatsApp
 
 **In QA**. Dependencies are ACCOUNT-02.
 
 - Add bounded runtime channel configuration, E.164 normalization, expiring protected OTPs and atomic consumption with resend, attempts and abuse limits.
-- Bind proof to the exact number and account or guest session. Enforce it in existing order creation for both shopper types and fail closed on delivery outage.
+- Bind proof to the exact number and account or guest session. The existing verification workflow remains separate from order creation for both shopper types.
 - Test both channels and fallback, replay, concurrent verification, changed numbers and checkout/guest/COD regressions.
 
 Developer verification passed 438 Django tests, 31 JavaScript tests, migration
