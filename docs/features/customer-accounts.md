@@ -146,7 +146,9 @@ and migration drift checks. Chrome completed the guest tracking and email
 confirmation flow at 1440, 768, and 390 px using the test email backend.
 Concurrent claim tests verified a single ownership assignment and audit entry.
 Checkout migration 0008 and the existing email worker are required.
-Independent PM review and QA are pending.
+The account portal follow-up checks the intended verified account on both
+confirmation methods and directs successful claimants to their newly owned order.
+Independent PM review and QA are paused.
 
 ### [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) - Add owned carts and Buy Again
 

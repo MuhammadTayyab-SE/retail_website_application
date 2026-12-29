@@ -35,7 +35,11 @@ INVALID = "This order confirmation link is invalid or expired. Request a new lin
 
 
 class OrderReferenceForm(forms.Form):
-    reference = forms.CharField(label="Order reference", max_length=16)
+    reference = forms.CharField(
+        label="Order reference",
+        max_length=16,
+        widget=forms.TextInput(attrs={"placeholder": "SHR-", "autocapitalize": "characters"}),
+    )
 
     def clean_reference(self):
         reference = self.cleaned_data["reference"].upper()
@@ -152,8 +156,11 @@ def claim_order(request, profile):
         "Send confirmation link",
         form,
         account_navigation=True,
-        notice="Verify the email and phone used during checkout. Contact the store if the "
-        "order used different details.",
+        notice=(
+            "Enter the reference on your receipt. The order email must match your verified "
+            "account email. If the receipt has a phone number, verify that same number on "
+            "your account. The store can help if the details differ."
+        ),
     )
 
 
@@ -167,6 +174,13 @@ def valid_order_challenge(challenge, order):
     )
 
 
+def order_claimant(request, challenge, *, lock=False):
+    profiles = customers().filter(
+        pk=challenge.claimant_id, user=request.user, email_verified_at__isnull=False
+    )
+    return (profiles.select_for_update(of=("self",)) if lock else profiles).first()
+
+
 @account_page
 @require_http_methods(["GET", "POST"])
 def confirm_order_access(request, token):
@@ -177,11 +191,21 @@ def confirm_order_access(request, token):
         return account_form(request, title, notice=INVALID)
     if request.method == "GET":
         challenge = OrderAccessChallenge.objects.select_related("order").filter(pk=pk).first()
-        if challenge and valid_order_challenge(challenge, challenge.order):
-            if challenge.claimant_id and not request.user.is_authenticated:
+        if not challenge or not valid_order_challenge(challenge, challenge.order):
+            return account_form(request, title, notice=INVALID)
+        if challenge.claimant_id:
+            if not request.user.is_authenticated:
                 return redirect_to_login(request.path, reverse("customer:login"))
-            return account_form(request, title, "Confirm order access", confirm=True)
-        return account_form(request, title, notice=INVALID)
+            if not eligible_claim(challenge.order, order_claimant(request, challenge)):
+                return account_form(request, title, notice=INVALID)
+            return account_form(
+                request,
+                "Confirm guest order claim",
+                "Add order to My Orders",
+                confirm=True,
+                account_navigation=True,
+            )
+        return account_form(request, title, "Confirm order access", confirm=True)
 
     with transaction.atomic():
         challenge = OrderAccessChallenge.objects.select_for_update().filter(pk=pk).first()
@@ -191,16 +215,8 @@ def confirm_order_access(request, token):
         if challenge.claimant_id:
             if not request.user.is_authenticated:
                 return redirect_to_login(request.path, reverse("customer:login"))
-            profile = (
-                customers()
-                .select_for_update(of=("self",))
-                .filter(
-                    pk=challenge.claimant_id,
-                    user=request.user,
-                )
-                .first()
-            )
-            if profile and profile.email_verified_at and order.user_id == profile.user_id:
+            profile = order_claimant(request, challenge, lock=True)
+            if profile and challenge.consumed_at and order.user_id == profile.user_id:
                 return redirect("customer:order-detail", public_id=order.public_id)
             if not profile or not eligible_claim(order, profile):
                 return account_form(request, title, notice=INVALID)
@@ -216,7 +232,9 @@ def confirm_order_access(request, token):
                 "checkout.order",
                 order.pk,
                 details={"customer": profile.pk, "method": "verified_order_email"},
+                request=request,
             )
+            messages.success(request, "The guest order is now in My Orders.")
             return redirect("customer:order-detail", public_id=order.public_id)
         request.session.cycle_key()
         request.session["verified_guest_order"] = {

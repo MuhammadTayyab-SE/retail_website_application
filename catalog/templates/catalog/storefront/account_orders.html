@@ -4,7 +4,7 @@
   <header class="customer-account-heading">
     <div><h1>{{ page_title }}</h1><p>{% if repeat %}Quickly add previously purchased items to your cart.{% else %}View your purchases and follow your deliveries.{% endif %}</p></div>
     {% if not repeat %}
-      <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:claim-order' %}">{% include 'catalog/storefront/account_icon.html' with icon='box' only %} Claim guest order</a>
+      <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:claim-order' %}">{% include 'catalog/storefront/account_icon.html' with icon='box' only %} Claim a guest order</a>
     {% endif %}
   </header>
 {% endblock %}

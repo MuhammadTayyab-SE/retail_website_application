@@ -108,7 +108,15 @@ class GuestOrderAccessTests(TestCase):
         link = self.email_link()
         other = Client()
         other.force_login(self.customer("other", "other@example.test", PHONE).user)
+        self.assertContains(other.get(link, secure=True), "invalid or expired")
         self.assertContains(other.post(link, secure=True), "invalid or expired")
+        confirmation = self.client.get(link, secure=True)
+        self.assertContains(confirmation, "Add order to My Orders")
+        self.assertNotContains(confirmation, self.order.number)
+        self.assertNotContains(confirmation, "Private address")
+        self.assertNotContains(
+            self.client.get(reverse("customer:orders"), secure=True), self.order.number
+        )
         original_contact, original_address = self.order.contact, self.order.address
         detail = reverse("customer:order-detail", args=[self.order.public_id])
         self.assertRedirects(
@@ -118,11 +126,38 @@ class GuestOrderAccessTests(TestCase):
         self.assertEqual(self.order.user_id, profile.user_id)
         self.assertEqual(self.order.contact, original_contact)
         self.assertEqual(self.order.address, original_address)
+        self.assertContains(
+            self.client.get(reverse("customer:orders"), secure=True), self.order.number
+        )
         self.assertRedirects(
             self.client.post(link, secure=True), detail, fetch_redirect_response=False
         )
-        self.assertEqual(AuditEvent.objects.filter(action="customer_claimed_order").count(), 1)
+        event = AuditEvent.objects.get(action="customer_claimed_order")
+        self.assertEqual(event.actor_id, profile.user_id)
         self.assertContains(other.post(link, secure=True), "invalid or expired")
+
+    def test_confirmation_rechecks_verified_phone_and_ownership_before_assignment(self):
+        profile = self.customer("shopper", EMAIL, PHONE)
+        self.client.force_login(profile.user)
+        route = reverse("customer:claim-order")
+        self.client.post(route, {"reference": self.order.number}, secure=True)
+        link = self.email_link()
+
+        profile.phone_verified_at = None
+        profile.save(update_fields=["phone_verified_at"])
+        self.assertContains(self.client.get(link, secure=True), "invalid or expired")
+        self.assertContains(self.client.post(link, secure=True), "invalid or expired")
+        self.assertFalse(OrderAccessChallenge.objects.get().consumed_at)
+
+        profile.phone_verified_at = timezone.now()
+        profile.save(update_fields=["phone_verified_at"])
+        other = self.customer("other", "other@example.test", PHONE)
+        self.order.user = other.user
+        self.order.save(update_fields=["user"])
+        self.assertContains(self.client.post(link, secure=True), "invalid or expired")
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.user_id, other.user_id)
+        self.assertFalse(AuditEvent.objects.filter(action="customer_claimed_order").exists())
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"], CUSTOMER_ACCOUNT_ORIGIN="https://testserver")
