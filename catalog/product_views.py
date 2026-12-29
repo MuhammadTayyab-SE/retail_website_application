@@ -115,6 +115,7 @@ def similar_products(request, pk):
         Product.objects.visible(category_ids=scope)
         .exclude(pk=pk)
         .filter(Exists(buyable_variants.filter(product_id=OuterRef("pk"))))
+        .select_related("category")
         .alias(category_rank=Case(When(category_id=category_id, then=0), default=1))
         .order_by("category_rank", "name", "pk")
         .prefetch_related(Prefetch("variants", queryset=card_variants))[:8]

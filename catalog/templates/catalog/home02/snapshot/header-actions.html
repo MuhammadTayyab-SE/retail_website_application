@@ -1,6 +1,18 @@
+<a class="item-icon storefront-header-wishlist" href="{% url 'storefront-wishlist' %}" aria-label="Wishlist" data-live-shop>
+  <i class="far fa-heart" aria-hidden="true"></i>
+  <span class="storefront-wishlist-badge" data-wishlist-count aria-hidden="true" hidden></span>
+  <span class="storefront-tool-label">Wishlist</span>
+</a>
+<button type="button" class="item-icon rt-cart-float-inner rtsb-cart-float-menu storefront-header-cart" aria-label="Open basket" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
+  <span class="rt-cart-icon" aria-hidden="true">
+    <i class="icon-zilly-cart"></i>
+    <span class="cart-number-wrapper"><span class="rtsb-cart-icon-num">0</span></span>
+  </span>
+  <span class="storefront-tool-label">Cart</span>
+</button>
 {% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
   <details class="storefront-account-menu">
-    <summary class="item-icon storefront-header-account" aria-label="Customer account"><i class="icon-zilly-user" aria-hidden="true"></i></summary>
+    <summary class="item-icon storefront-header-account" aria-label="Customer account"><i class="icon-zilly-user" aria-hidden="true"></i><span class="storefront-tool-label">Account</span></summary>
     <nav aria-label="Customer account menu">
       <a data-live-shop href="{% url 'customer:home' %}">Dashboard</a>
       <a data-live-shop href="{% url 'customer:orders' %}">My orders</a>
@@ -17,11 +29,6 @@
 {% else %}
   <a class="item-icon storefront-header-account" href="{% url 'customer:login' %}" aria-label="Customer account" data-live-shop>
     <i class="icon-zilly-user" aria-hidden="true"></i>
+    <span class="storefront-tool-label">Sign in</span>
   </a>
 {% endif %}
-<button type="button" class="item-icon rt-cart-float-inner rtsb-cart-float-menu storefront-header-cart" aria-label="Open basket" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
-  <span class="rt-cart-icon" aria-hidden="true">
-    <i class="icon-zilly-cart"></i>
-    <span class="cart-number-wrapper"><span class="rtsb-cart-icon-num">0</span></span>
-  </span>
-</button>

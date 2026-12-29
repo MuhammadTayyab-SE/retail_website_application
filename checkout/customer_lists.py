@@ -5,14 +5,18 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Prefetch
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from access.customer_views import account_form, account_page, customer_required
-from catalog.inventory import quantity_text
+from catalog.inventory import VARIANTS_WITH_STOCK, quantity_text
 from catalog.models import Product, ProductVariant
 from checkout.customer_cart import add_to_cart
 from checkout.models import CustomerCart
+from checkout.services import CheckoutError
+from checkout.views import request_json
 
 
 class ListNameForm(forms.Form):
@@ -72,11 +76,75 @@ def default_wishlist(profile):
     return profile.shopping_lists.get_or_create(is_wishlist=True, defaults={"name": "Wishlist"})[0]
 
 
-@account_page
 @require_GET
+@never_cache
+def storefront_wishlist(request):
+    return render(request, "catalog/storefront/wishlist.html", {"page_title": "My wishlist"})
+
+
+@require_GET
+@never_cache
+def wishlist_products(request):
+    raw = request.GET.get("ids", "").split(",")
+    if len(raw) > 100 or any(
+        not item.isascii() or not item.isdecimal() or len(item) > 18 for item in raw
+    ):
+        return JsonResponse({"error": "Invalid wishlist products."}, status=400)
+    ids = list(dict.fromkeys(map(int, raw)))
+    products = (
+        Product.objects.visible()
+        .filter(pk__in=ids)
+        .select_related("category")
+        .prefetch_related(VARIANTS_WITH_STOCK)
+    )
+    by_id = {product.pk: product for product in products}
+    return render(
+        request,
+        "catalog/storefront/wishlist-products.html",
+        {
+            "saved_products": [(pk, by_id.get(pk)) for pk in ids],
+        },
+    )
+
+
+@account_page
+@require_http_methods(["GET", "POST"])
 @customer_required
-def wishlist(request, profile):
-    return redirect("customer:list-detail", pk=default_wishlist(profile).pk)
+def wishlist_state(request, profile):
+    if request.method == "POST":
+        try:
+            data = request_json(request)
+            additions = data.get("add", [])
+            removals = data.get("remove", [])
+            for ids in (additions, removals):
+                if (
+                    not isinstance(ids, list)
+                    or len(ids) > 100
+                    or any(type(pk) is not int or not 0 < pk < 10**18 for pk in ids)
+                ):
+                    raise CheckoutError("Invalid wishlist products.")
+        except CheckoutError as error:
+            return JsonResponse({"error": str(error)}, status=400)
+        with transaction.atomic():
+            wishlist = profile.shopping_lists.select_for_update().get(
+                pk=default_wishlist(profile).pk
+            )
+            wishlist.items.filter(product_id__in=removals).delete()
+            existing = set(
+                wishlist.items.filter(product_id__in=additions).values_list("product_id", flat=True)
+            )
+            available = Product.objects.visible().filter(pk__in=set(additions) - existing)
+            wishlist.items.bulk_create(
+                [
+                    wishlist.items.model(shopping_list=wishlist, product=product)
+                    for product in available
+                ],
+                ignore_conflicts=True,
+            )
+    products = profile.shopping_lists.filter(is_wishlist=True).values_list(
+        "items__product_id", flat=True
+    )
+    return JsonResponse({"products": sorted({pk for pk in products if pk is not None})})
 
 
 @account_page

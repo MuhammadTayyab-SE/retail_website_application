@@ -1,0 +1,21 @@
+<div class="storefront-utility">
+  <div class="container storefront-utility__inner">
+    <details class="storefront-utility__menu">
+      <summary><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Delivery location <i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+      <div class="storefront-utility__panel">
+        <a href="{% url 'checkout' %}#checkout-address-title" data-live-shop>Check your delivery address</a>
+      </div>
+    </details>
+    <div class="storefront-utility__links">
+      <a href="{% url 'track-order' %}" data-live-shop>Track Order</a>
+      <details class="storefront-utility__menu">
+        <summary>Help Center</summary>
+        <div class="storefront-utility__panel">
+          {% if storefront.store_phone %}<a href="tel:{{ storefront.store_phone|cut:' ' }}" data-live-shop>{{ storefront.store_phone }}</a>{% endif %}
+          <a href="{% url 'legal-page' 'delivery-terms' %}" data-live-shop>Delivery terms</a>
+          <a href="{% url 'legal-page' 'returns-and-exchanges' %}" data-live-shop>Returns &amp; exchanges</a>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>

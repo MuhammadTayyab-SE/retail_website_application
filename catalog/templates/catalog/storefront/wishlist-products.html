@@ -1,0 +1,12 @@
+{% for pk, product in saved_products %}
+  <article class="shop-product product type-product"{% if product %} data-id="live-{{ pk }}:{{ product.display_variant.pk }}"{% endif %}>
+    {% if product %}
+      {% include 'catalog/storefront/product-card.html' %}
+    {% else %}
+      <div class="storefront-product-card">
+        <div class="storefront-product-card__body"><h3>Unavailable product</h3><p>This product is no longer listed.</p></div>
+      </div>
+    {% endif %}
+    <button type="button" class="storefront-wishlist-remove" data-wish-remove="{{ pk }}">Remove{% if product %} {{ product.name }}{% endif %}</button>
+  </article>
+{% endfor %}

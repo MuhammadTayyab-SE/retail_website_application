@@ -1,10 +1,9 @@
 {% load static storefront %}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Order {{ order.number }} - Shera Store</title>{% include 'catalog/home02/snapshot/footer_styles.html' %}<link rel="stylesheet" href="{% static 'catalog/checkout/receipt.css' %}?v=8"></head>
-<body>
-<div id="page">
-<main class="receipt-page"><div class="receipt-container">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Order {{ order.number }} - Shera Store</title>{% include 'catalog/home02/snapshot/footer_styles.html' %}<link rel="stylesheet" href="{% static 'catalog/checkout/receipt.css' %}?v=8"><script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script><script defer src="{% static 'catalog/home02/snapshot.js' %}?v=69"></script></head>
+{% include 'catalog/home02/snapshot/header.html' %}
+<main class="receipt-page" id="content"><div class="receipt-container">
   <nav class="receipt-top-nav" aria-label="Receipt navigation">{% if account_order %}<a href="{% url 'customer:orders' %}">&larr; My orders</a>{% else %}<a href="{% url 'shop' %}">&larr; Continue shopping</a>{% endif %}<span>Shera Store order receipt</span></nav>
   <article class="receipt-card" aria-labelledby="receipt-title">
     <header class="receipt-banner"><div><p class="receipt-status">{{ receipt.status }}</p><h1 id="receipt-title">{% if account_order %}Order details{% else %}Thank you for your order.{% endif %}</h1><p>{{ receipt.date }}</p></div><div class="receipt-reference"><span>Order reference</span><strong>{{ order.number }}</strong></div></header>
@@ -39,4 +38,6 @@
 </div></main>
 {% storefront_footer %}
 </div>
+{% include 'catalog/home02/snapshot/overlays.html' %}
+<div id="snapshot-status" role="status" aria-live="polite" hidden></div>
 </body></html>

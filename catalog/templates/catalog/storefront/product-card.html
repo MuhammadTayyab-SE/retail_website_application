@@ -1,0 +1,25 @@
+{% url 'product-detail' product.pk as default_detail_url %}
+{% with detail_url=product_detail_url|default:default_detail_url variant=product.display_variant %}
+<div class="storefront-product-card">
+  <div class="storefront-product-card__media">
+    <a href="{{ detail_url }}" data-product-page class="storefront-product-card__photo" aria-label="View {{ product.name }}">
+      {% with photo=variant.primary_photo %}
+        {% if photo %}<img src="{% url 'public-product-photo' photo.pk %}" alt="{{ photo.alt_text|default:product.name }}" width="400" height="332" loading="lazy">
+        {% else %}<span class="homepage-photo-placeholder">No photo available</span>{% endif %}
+      {% endwith %}
+    </a>
+    {% if not variant.available_stock %}<span class="storefront-product-card__stock">Out of stock</span>
+    {% elif variant.is_on_sale %}{% include 'catalog/home02/dynamic/discount-ticket.html' with corner_badge=True %}{% endif %}
+    {% include 'catalog/storefront/wishlist-button.html' %}
+  </div>
+  <div class="storefront-product-card__body">
+    <span class="storefront-product-card__category">{{ product.category.name }}</span>
+    <h3 class="product-title"><a href="{{ detail_url }}" data-product-page>{{ product.name }}</a></h3>
+    {% if show_sku %}<span class="storefront-product-card__unit">{{ variant.sku }}</span>{% endif %}
+    <span class="storefront-product-card__unit">{% if variant.package_content %}{{ variant.package_content }}{% else %}{{ variant.get_inventory_unit_display }}{% endif %}</span>
+    <div class="product-price">{% include 'catalog/home02/dynamic/price.html' with corner_badge=True %}</div>
+    <p class="homepage-stock">{% if variant.available_stock %}In stock{% else %}Currently unavailable{% endif %}</p>
+    {% include 'catalog/home02/dynamic/card-actions.html' %}
+  </div>
+</div>
+{% endwith %}

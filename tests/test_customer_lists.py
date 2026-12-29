@@ -42,8 +42,10 @@ class CustomerListTests(TestCase):
 
     def test_wishlist_is_unique_and_duplicate_items_update_instead_of_multiplying(self):
         route = reverse("customer:wishlist")
-        self.assertEqual(self.client.get(route, secure=True).status_code, 302)
-        self.client.get(route, secure=True)
+        self.assertContains(self.client.get(route, secure=True), "My wishlist")
+        self.client.post(
+            reverse("customer:wishlist-state"), {}, content_type="application/json", secure=True
+        )
         wishlist = self.profile.shopping_lists.get(is_wishlist=True)
         self.save(wishlist)
         self.save(wishlist)
@@ -59,6 +61,29 @@ class CustomerListTests(TestCase):
             reverse("customer:list-create"), {"name": "WEEKLY GROCERIES"}, secure=True
         )
         self.assertContains(duplicate, "already have a shopping list")
+
+    def test_storefront_wishlist_merges_and_removes_product_ids(self):
+        url = reverse("customer:wishlist-state")
+        product_id = self.product.pk
+        guest = Client()
+        self.assertContains(guest.get(reverse("storefront-wishlist")), "My wishlist")
+        self.assertContains(
+            guest.get(reverse("wishlist-products"), {"ids": product_id}),
+            f'data-wish-product="{product_id}"',
+        )
+        self.assertEqual(guest.get(url, secure=True).status_code, 302)
+        for _ in range(2):
+            response = self.client.post(
+                url, {"add": [product_id, product_id]}, content_type="application/json", secure=True
+            )
+            self.assertEqual(response.json()["products"], [product_id])
+        wishlist = self.profile.shopping_lists.get(is_wishlist=True)
+        self.assertEqual(wishlist.items.count(), 1)
+        response = self.client.post(
+            url, {"remove": [product_id]}, content_type="application/json", secure=True
+        )
+        self.assertEqual(response.json()["products"], [])
+        self.assertFalse(wishlist.items.exists())
 
     def test_list_and_entry_actions_require_ownership(self):
         shopping_list = self.named_list("Private list")

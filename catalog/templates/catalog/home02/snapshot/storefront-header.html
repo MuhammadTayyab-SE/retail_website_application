@@ -1,6 +1,12 @@
-{% load static %}
+{% load static storefront %}
+{% storefront_header_categories as homepage_categories %}
+<link rel="stylesheet" href="{% static 'catalog/storefront-integration.css' %}?v=1">
+<script defer src="{% static 'catalog/wishlist.js' %}?v=1"></script>
 <div id="page" class="site">
   <a class="skip-link screen-reader-text" href="#content">Skip to content</a>
+  {% storefront_utility %}
+  <div id="storefront-wishlist-state"{% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %} data-url="{% url 'customer:wishlist-state' %}" data-csrf="{{ csrf_token }}"{% endif %} hidden></div>
+<p id="storefront-wishlist-status" class="storefront-wishlist-status" role="status" hidden></p>
   <header id="masthead" class="site-header">
     <div id="header-3" class="header-area">
       <div class="header-menu header-top" id="header-middlebar">

@@ -46,10 +46,10 @@ class Home02QARegressionTests(SimpleTestCase):
                 self.assertIn('action="/shop/"', html)
                 self.assertIn('src="/static/catalog/shera-store-logo.png"', html)
                 self.assertIn('alt="Shera Store"', html)
+                self.assertIn('href="/wishlist/"', html)
                 for placeholder in (
                     "/my-account/",
                     "/compare/",
-                    "/wishlist/",
                     "/contact/",
                     "/about-us/",
                     "Hotline Number",
@@ -157,8 +157,8 @@ class Home02QARegressionTests(SimpleTestCase):
         self.assertNotIn("swiper-button-prev", carousel_html)
         self.assertNotIn("rtsb-single-cat", carousel_html)
         badge, prices = carousel_html.split("retail-price-line--wrap", 1)
-        self.assertIn("retail-discount-ticket--corner", badge)
-        self.assertIn("-25%", badge)
+        self.assertIn("storefront-product-card__stock", badge)
+        self.assertNotIn("retail-discount-ticket--corner", badge)
         self.assertNotIn("retail-discount-ticket", prices)
         self.assertLess(prices.index("PKR 75.00"), prices.index("PKR 100.00"))
         self.assertIn("Out of stock", carousel_html)
@@ -166,7 +166,7 @@ class Home02QARegressionTests(SimpleTestCase):
 
         heading, desktop_prices = desktop_html.split("retail-price-line--wrap", 1)
         self.assertNotIn("rtsb-single-cat", heading)
-        self.assertIn("retail-discount-ticket--corner", heading)
+        self.assertIn("storefront-product-card__stock", heading)
         self.assertNotIn("retail-discount-ticket", desktop_prices)
         self.assertLess(desktop_prices.index("PKR 75.00"), desktop_prices.index("PKR 100.00"))
 

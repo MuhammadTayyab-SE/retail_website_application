@@ -342,7 +342,9 @@ def category_list(request):
         path = [*ancestors, category.name]
         visible.append({"category": category, "path": " / ".join(path)})
         stack.extend((child, path) for child in reversed(children.get(category.pk, [])))
-    return render(request, "catalog/categories.html", {"categories": visible})
+    return render(
+        request, "catalog/categories.html", {"categories": visible, "page_title": "Categories"}
+    )
 
 
 @require_safe
@@ -399,7 +401,9 @@ def product_list(request):
     products = (
         Product.objects.visible().select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
     )
-    return render(request, "catalog/products.html", {"products": products})
+    return render(
+        request, "catalog/products.html", {"products": products, "page_title": "Products"}
+    )
 
 
 @require_safe

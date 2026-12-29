@@ -1,25 +1,8 @@
-{% load static storefront %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Categories</title>
-  {% include 'catalog/home02/snapshot/footer_styles.html' %}
-</head>
-<body>
-<div id="page">
-  <main>
-    <h1>Categories</h1>
-    <ul>
-      {% for item in categories %}
-      <li>{{ item.path }}</li>
-      {% empty %}
-      <li>No categories are available yet.</li>
-      {% endfor %}
-    </ul>
-  </main>
-  {% storefront_footer %}
-</div>
-</body>
-</html>
+{% extends "catalog/storefront/information_page.html" %}
+{% block page_content %}
+  <ul>
+    {% for item in categories %}
+      <li><a href="{% url 'shop' %}?category={{ item.category.pk }}" data-live-shop>{{ item.path }}</a></li>
+    {% empty %}<li>No categories are available yet.</li>{% endfor %}
+  </ul>
+{% endblock %}

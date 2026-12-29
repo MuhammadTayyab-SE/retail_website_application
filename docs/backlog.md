@@ -148,6 +148,21 @@ independent QA. All eight tickets are P1. BANNER-08 is in Backlog while QA is pa
 
 ## Customer Account Management
 
+### [STOREFRONT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/109) — Shared masthead and utility bar
+
+- Add delivery location, order tracking and help to the shared storefront header. Keep the current navigation and drawer wiring.
+- Verify desktop, tablet and mobile mastheads across the homepage, catalog and account/checkout layouts.
+
+### [STOREFRONT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/110) — Shared product cards
+
+- Depends on STOREFRONT-01. Use the supplied storyboard card layout across product collections, including recommendations and filtered shop pages.
+- Preserve banners, Trending, variant URLs, stock states and existing cart pricing.
+
+### [STOREFRONT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/111) — Wishlist on the storefront
+
+- Depends on STOREFRONT-02 and ACCOUNT-09. Save as a guest, merge into the private account wishlist on login, and synchronize all hearts and header counts.
+- Verify duplicate protection, out-of-stock saves, removal, and add-to-cart from the dedicated wishlist.
+
 See the [discovery report and acceptance criteria](features/customer-accounts.md).
 
 | Ticket | Title | State | Dependencies |
