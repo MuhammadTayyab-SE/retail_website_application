@@ -140,7 +140,7 @@ class Home02QARegressionTests(SimpleTestCase):
                     )
                     self.assertIn("Show all products", results)
 
-    def test_sale_carousel_uses_sale_cards_and_preserves_shop_link(self):
+    def test_sale_spotlight_uses_the_first_product_and_preserves_shop_link(self):
         path = "catalog/home02/snapshot/sale-and-top-rated.html"
         product = {
             "pk": 11,
@@ -154,27 +154,28 @@ class Home02QARegressionTests(SimpleTestCase):
                 "available_stock": 0,
             },
         }
-        html = render_to_string(path, {"homepage_sale_products": [product]})
-        _, sale_html = html.split('id="homepage-sale-carousel"', 1)
-        carousel_html, desktop_html = sale_html.split("homepage-sale-grid", 1)
+        other = {
+            **product,
+            "pk": 21,
+            "name": "Sale pear",
+            "display_variant": {**product["display_variant"], "pk": 22, "available_stock": 1},
+        }
+        html = render_to_string(path, {"homepage_sale_products": [product, other]})
         self.assertIn('href="/shop/?sale=sale" data-live-shop>See More', html)
-        self.assertEqual(carousel_html.count("swiper-slide"), 1)
-        self.assertNotIn("swiper-button-next", carousel_html)
-        self.assertNotIn("swiper-button-prev", carousel_html)
-        self.assertNotIn("rtsb-single-cat", carousel_html)
-        badge, prices = carousel_html.split("retail-price-line--wrap", 1)
+        before_grid, grid = html.split('class="homepage-spotlight-grid"', 1)
+        _, spotlight = before_grid.split('class="homepage-spotlight-product"', 1)
+        self.assertIn('data-id="live-11:12"', spotlight)
+        self.assertIn('data-id="live-21:22"', grid)
+        self.assertEqual(html.count('data-id="live-11:12"'), 1)
+        self.assertNotIn("swiper-button-next", html)
+        self.assertNotIn("swiper-button-prev", html)
+        badge, prices = spotlight.split("retail-price-line--wrap", 1)
         self.assertIn("storefront-product-card__stock", badge)
-        self.assertNotIn("retail-discount-ticket--corner", badge)
         self.assertNotIn("retail-discount-ticket", prices)
         self.assertLess(prices.index("PKR 75.00"), prices.index("PKR 100.00"))
-        self.assertIn("Out of stock", carousel_html)
-        self.assertNotIn("Add to cart", carousel_html)
-
-        heading, desktop_prices = desktop_html.split("retail-price-line--wrap", 1)
-        self.assertNotIn("rtsb-single-cat", heading)
-        self.assertIn("storefront-product-card__stock", heading)
-        self.assertNotIn("retail-discount-ticket", desktop_prices)
-        self.assertLess(desktop_prices.index("PKR 75.00"), desktop_prices.index("PKR 100.00"))
+        self.assertIn("Out of stock", spotlight)
+        self.assertNotIn("Add to cart", spotlight)
+        self.assertIn("Add to cart", grid)
 
 
 class DiscountTicketTemplateTests(SimpleTestCase):

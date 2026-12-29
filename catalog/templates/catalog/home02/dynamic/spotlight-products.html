@@ -1,0 +1,24 @@
+{% if items %}
+  <div class="homepage-spotlight-layout">
+    <div class="homepage-spotlight-product">
+      {% if bundles %}
+        {% include 'catalog/home02/dynamic/featured-card.html' with bundle=items.0 %}
+      {% else %}
+        {% include 'catalog/home02/dynamic/product.html' with product=items.0 variant='spotlight' %}
+      {% endif %}
+    </div>
+    {% if items|length > 1 %}
+      <div class="homepage-spotlight-grid">
+        {% for item in items|slice:"1:" %}
+          {% if bundles %}
+            {% include 'catalog/home02/dynamic/featured-card.html' with bundle=item %}
+          {% else %}
+            {% include 'catalog/home02/dynamic/product.html' with product=item variant='sale' %}
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+{% else %}
+  <p class="homepage-empty">There are no active sale products.</p>
+{% endif %}
