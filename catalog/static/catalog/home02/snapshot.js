@@ -851,7 +851,7 @@
           quantity: bundleCount?.valueAsNumber ?? 1,
           components: control.dataset.components,
           description: control.dataset.cartDescription || '',
-          image: (dealCard?.querySelector('.homepage-deal-image img, .deal-thumbnails button:first-child img') || dealCard?.querySelector('.deal-main-photo'))?.src || '',
+          image: (dealCard?.querySelector('.storefront-product-card__photo img, .homepage-deal-image img, .deal-thumbnails button:first-child img') || dealCard?.querySelector('.deal-main-photo'))?.src || '',
           price: cartPriceCents(control.dataset.cartPrice),
           salePrice: cartPriceCents(control.dataset.cartSalePrice),
           stock: control.dataset.cartStock == null ? null : Number(control.dataset.cartStock),

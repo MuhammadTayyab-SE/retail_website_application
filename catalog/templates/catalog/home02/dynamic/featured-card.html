@@ -1,23 +1,28 @@
 {% if bundle %}
-  <div class="homepage-featured-card homepage-deal-card{% if featured %} homepage-featured-deal-card{% endif %}" data-deal-id="{{ bundle.pk }}">
-    {% if bundle.discount_percentage %}
-      {% include 'catalog/home02/dynamic/discount-ticket.html' with discount=bundle.discount_percentage corner_badge=True %}
-    {% endif %}
-    {% url 'deal-detail' bundle.slug as bundle_url %}
-    <a class="homepage-featured-photo homepage-deal-image" href="{{ bundle_url }}" data-live-catalogue aria-label="View {{ bundle.name }}">
-      {% with photo=bundle.primary_photo %}
-        {% if photo %}<img src="{% url 'deal-photo' photo.pk %}" alt="{{ photo.alt_text|default:bundle.name }}" width="200" height="160" loading="lazy">
-        {% else %}<span class="homepage-featured-no-photo">No photo available</span>{% endif %}
-      {% endwith %}
-    </a>
-    <div class="homepage-deal-content">
-      <div class="homepage-featured-price"><div class="price-wrapper">{% include 'catalog/home02/dynamic/price.html' with corner_badge=True %}</div></div>
-      <h3 class="product-title homepage-featured-title"><a href="{{ bundle_url }}" data-live-catalogue title="{{ bundle.name }}">{{ bundle.name }}</a></h3>
-      <p class="homepage-featured-stock homepage-deal-items"><span class="homepage-deal-item-count">{{ bundle.items.count }} item{{ bundle.items.count|pluralize }} &middot; </span>{% if bundle.available_bundle_quantity %}In stock{% else %}Out of stock{% endif %}</p>
-      <p class="deal-saving">Save PKR {{ bundle.savings|floatformat:2 }}</p>
+  {% url 'deal-detail' bundle.slug as bundle_url %}
+  <article class="storefront-product-card homepage-deal-card{% if not bundle.available_bundle_quantity %} outofstock{% endif %}" data-deal-id="{{ bundle.pk }}">
+    <div class="storefront-product-card__media">
+      <a class="storefront-product-card__photo" href="{{ bundle_url }}" data-live-catalogue aria-label="View {{ bundle.name }}">
+        {% with photo=bundle.primary_photo %}
+          {% if photo %}<img src="{% url 'deal-photo' photo.pk %}" alt="{{ photo.alt_text|default:bundle.name }}" width="400" height="332" loading="lazy">
+          {% else %}<span class="homepage-photo-placeholder">No photo available</span>{% endif %}
+        {% endwith %}
+      </a>
+      {% if not bundle.available_bundle_quantity %}<span class="storefront-product-card__stock">Out of stock</span>
+      {% elif bundle.discount_percentage %}{% include 'catalog/home02/dynamic/discount-ticket.html' with discount=bundle.discount_percentage corner_badge=True %}{% endif %}
+    </div>
+    <div class="storefront-product-card__body">
+      <span class="storefront-product-card__category">Bundle deal</span>
+      <h3 class="product-title"><a href="{{ bundle_url }}" data-live-catalogue>{{ bundle.name }}</a></h3>
+      <span class="storefront-product-card__unit">{{ bundle.items.count }} item{{ bundle.items.count|pluralize }}</span>
+      <div class="product-price">{% include 'catalog/home02/dynamic/price.html' with corner_badge=True %}</div>
+      <p class="homepage-stock">
+        {% if bundle.available_bundle_quantity %}In stock{% else %}Currently unavailable{% endif %}
+        {% if bundle.savings %}<span class="storefront-product-card__unit">&middot; Save PKR {{ bundle.savings|floatformat:2 }}</span>{% endif %}
+      </p>
       <div class="homepage-card-actions">{% include 'catalog/home02/dynamic/deal-cart-button.html' with deal=bundle carousel=True %}</div>
     </div>
-  </div>
+  </article>
 {% else %}
   {% include 'catalog/storefront/product-card.html' %}
 {% endif %}

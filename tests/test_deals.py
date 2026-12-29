@@ -210,11 +210,11 @@ class DealTests(TestCase):
         self.assertContains(home, 'id="deal-of-the-week-title"')
         self.assertContains(home, 'aria-label="28.57% off"')
         self.assertContains(home, "Save PKR 60.00")
-        self.assertContains(home, 'class="homepage-featured-card homepage-deal-card')
+        self.assertContains(home, 'class="storefront-product-card homepage-deal-card')
         self.assertContains(home, '<ins><span class="woocommerce-Price-amount amount">PKR 150.00')
         self.assertContains(home, f'data-cart-id="deal-{self.deal.pk}"', count=1)
         self.assertContains(home, reverse("shop") + "?deals=1")
-        self.assertContains(home, "homepage-featured-deal-card")
+        self.assertContains(home, "homepage-deals-grid")
 
     def test_homepage_limit_featured_and_disabled_navigation(self):
         other = Deal.objects.create(

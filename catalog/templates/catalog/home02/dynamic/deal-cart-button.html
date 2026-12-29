@@ -9,5 +9,6 @@
   data-cart-description="{{ deal.description }}"
   aria-label="Add {{ deal.name }} bundle to cart"
   {% if deal.available_bundle_quantity <= 0 %}disabled{% endif %}>
+  {% if carousel and deal.available_bundle_quantity %}{% include 'catalog/storefront/outline-icon.html' with icon='plus' only %}{% endif %}
   <span>{% if not deal.available_bundle_quantity %}Out of stock{% elif carousel %}Add to cart{% else %}Add bundle to cart{% endif %}</span>
 </button>
