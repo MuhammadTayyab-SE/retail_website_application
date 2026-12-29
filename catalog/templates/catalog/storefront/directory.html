@@ -1,4 +1,18 @@
 {% extends "catalog/storefront/information_page.html" %}
+{% block extra_head %}
+  {{ block.super }}
+  {% if page_title == "About Us" or page_title == "Contact Us" %}
+    <style>
+      #page.site {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+      #page.site > .storefront-policy-page { flex: 1 0 auto; }
+    </style>
+  {% endif %}
+{% endblock %}
 {% block page_content %}
   {% if page_title == "Brands" %}
     <ul class="storefront-directory-grid">
