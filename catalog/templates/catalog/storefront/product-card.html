@@ -14,11 +14,11 @@
   </div>
   <div class="storefront-product-card__body">
     <span class="storefront-product-card__category">{{ product.category.name }}</span>
-    <h3 class="product-title"><a href="{{ detail_url }}" data-product-page>{{ product.name }}</a></h3>
-    {% if show_sku %}<span class="storefront-product-card__unit">{{ variant.sku }}</span>{% endif %}
-    <span class="storefront-product-card__unit">{% if variant.package_content %}{{ variant.package_content }}{% else %}{{ variant.get_inventory_unit_display }}{% endif %}</span>
+    <h3 class="product-title"><a href="{{ detail_url }}" data-product-page title="{{ product.name }}">{{ product.name }}</a></h3>
+    {% firstof variant.package_content variant.get_inventory_unit_display as specification %}
+    <span class="storefront-product-card__unit" title="{{ specification }}{% if show_sku %} &middot; {{ variant.sku }}{% endif %}">{{ specification }}{% if show_sku %} &middot; {{ variant.sku }}{% endif %}</span>
     <div class="product-price">{% include 'catalog/home02/dynamic/price.html' with corner_badge=True %}</div>
-    <p class="homepage-stock">{% if variant.available_stock %}In stock{% else %}Currently unavailable{% endif %}</p>
+    <p class="homepage-stock">{% if variant.available_stock %}In stock{% else %}Out of stock{% endif %}</p>
     {% include 'catalog/home02/dynamic/card-actions.html' %}
   </div>
 </div>

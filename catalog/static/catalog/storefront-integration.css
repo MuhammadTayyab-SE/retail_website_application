@@ -145,12 +145,30 @@
 }
 .storefront-product-card:hover { border-color: #b2cdb6; box-shadow: 0 6px 22px #203c2810; }
 .storefront-product-card__media {
-  position: relative; margin: 9px; border-radius: 9px; aspect-ratio: 1.26; overflow: hidden; background: #fff;
+  position: relative;
+  flex: 0 0 auto;
+  block-size: clamp(104px, 11vw, 128px);
+  margin: 7px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #fff;
 }
-.storefront-product-card__photo { display: grid; place-items: center; width: 100%; height: 100%; }
-.storefront-product-card .storefront-product-card__photo img {
-  display: block; width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 0; object-fit: contain;
+.storefront-product-card__photo { position: absolute; inset: 0; display: grid; place-items: center; }
+.woocommerce .storefront-product-card .storefront-product-card__photo img,
+body.woocommerce ul.products li.product .storefront-product-card .storefront-product-card__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  object-fit: contain;
+  object-position: center;
 }
+.storefront-product-card .storefront-product-card__photo .homepage-photo-placeholder { min-height: 0; }
 .storefront-product-card__stock, .storefront-product-card__media .retail-discount-ticket--corner {
   position: absolute; inset: 8px auto auto 8px;
 }
@@ -158,18 +176,76 @@
   background: #19834b; border-radius: 5px; color: #fff; font-size: 11px;
 }
 .storefront-product-card__stock { padding: .2rem .4rem; background: #eceeea; border-radius: .3rem; font-size: .7rem; font-weight: 650; }
-.storefront-product-card__body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 5px 14px 14px; }
+.storefront-product-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 10px 10px;
+}
 .storefront-product-card__body :is(h3, p, .product-price) { margin: 0; }
-.woocommerce .storefront-product-card .product-price .price { color: #164a35; font-size: 1.2rem; font-weight: 800; }
-.woocommerce .storefront-product-card .product-price .price del { color: #69766d; font-size: .8rem; font-weight: 400; }
-.woocommerce .storefront-product-card .product-title { font-size: 1rem; font-weight: 720; line-height: 1.35; overflow-wrap: anywhere; }
-.storefront-product-card__category, .storefront-product-card__unit { color: #596b60; font-size: .8rem; }
-.storefront-product-card__category { font-size: .66rem; letter-spacing: .45px; text-transform: uppercase; font-weight: 700; }
-.storefront-product-card__body .homepage-stock { color: #146f45; font-size: .75rem; }
+.woocommerce .storefront-product-card .product-price .retail-price-line--wrap {
+  height: auto;
+  min-block-size: 2.125rem;
+  align-items: baseline;
+  align-content: start;
+  gap: 0 6px;
+}
+.woocommerce .storefront-product-card .product-price .price,
+body.woocommerce ul.products li.product .storefront-product-card .product-price .price {
+  display: contents;
+  color: #164a35;
+  font-size: .9375rem;
+  font-weight: 700;
+  line-height: 1.0625rem;
+}
+.woocommerce .storefront-product-card .product-price .price :is(.amount, ins, del) { line-height: 1.0625rem; }
+.woocommerce .storefront-product-card .product-price .price ins {
+  margin: 0;
+  color: inherit;
+  background: transparent;
+  text-decoration: none;
+}
+.woocommerce .storefront-product-card .product-price .price del {
+  margin: 0;
+  color: #69766d;
+  font-size: .75rem;
+  font-weight: 400;
+  opacity: 1;
+}
+.woocommerce .storefront-product-card .product-title,
+body.woocommerce ul.products li.product .storefront-product-card .product-title {
+  margin: 0;
+  padding: 0;
+  color: #202b25;
+  font-size: .9375rem;
+  font-weight: 720;
+  line-height: 1.1875rem;
+}
+.woocommerce .storefront-product-card .product-title a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+.woocommerce .storefront-product-card .product-title a:hover { color: #19834b; }
+.storefront-product-card__body :is(.storefront-product-card__category, .storefront-product-card__unit, .homepage-stock) {
+  min-block-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #69766d;
+  font-size: .75rem;
+  line-height: 1rem;
+}
+.storefront-product-card__category { font-weight: 650; }
+.storefront-product-card__body .homepage-stock { color: #146f45; }
 .outofstock .storefront-product-card__body .homepage-stock { color: #69766d; }
 .storefront-product-card .homepage-card-actions { margin-block-start: auto; padding-top: .2rem; }
 .woocommerce .storefront-product-card .homepage-card-actions .homepage-card-cart {
-  gap: 7px; padding-inline: 6px; border: 1px solid #cae1d0; border-radius: 7px;
+  gap: 7px; min-height: 40px; padding-inline: 6px; border: 1px solid #cae1d0; border-radius: 7px;
   background: #edf6ed; color: #146f45; font-size: .875rem; font-weight: 700;
 }
 .woocommerce .storefront-product-card .homepage-card-actions a.homepage-card-cart:hover { background: #dceee0; }
@@ -219,9 +295,9 @@ button.storefront-wish-button--detail { border-radius: 8px; padding: .55rem .85r
   #meanmenu .storefront-header-cart .storefront-tool-label--cart small { display: none; }
   #meanmenu .storefront-header-cart .storefront-tool-label--cart b { font-size: .72rem; }
   button.storefront-wish-button:not(.storefront-wish-button--detail) { width: 34px; height: 34px; }
-  .storefront-product-card__media { aspect-ratio: 1.05; margin: 6px; }
-  .storefront-product-card__body { gap: 5px; padding: 5px 10px 11px; }
-  .woocommerce .storefront-product-card .product-title { font-size: .875rem; }
-  .woocommerce .storefront-product-card .product-price .price { font-size: 1.05rem; }
+  .storefront-product-card__media { margin: 6px; }
+  .storefront-product-card__body { padding-inline: 8px; }
+  .woocommerce .storefront-product-card .product-title,
+  body.woocommerce ul.products li.product .storefront-product-card .product-title { font-size: .875rem; }
   .woocommerce .storefront-product-card .homepage-card-actions .homepage-card-cart { font-size: .8125rem; }
 }

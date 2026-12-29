@@ -13,13 +13,14 @@
     </div>
     <div class="storefront-product-card__body">
       <span class="storefront-product-card__category">Bundle deal</span>
-      <h3 class="product-title"><a href="{{ bundle_url }}" data-live-catalogue>{{ bundle.name }}</a></h3>
-      <span class="storefront-product-card__unit">{{ bundle.items.count }} item{{ bundle.items.count|pluralize }}</span>
+      <h3 class="product-title"><a href="{{ bundle_url }}" data-live-catalogue title="{{ bundle.name }}">{{ bundle.name }}</a></h3>
+      {% with count=bundle.items.count %}
+        <span class="storefront-product-card__unit" title="{{ count }} item{{ count|pluralize }}{% if bundle.savings %} &middot; Save PKR {{ bundle.savings|floatformat:2 }}{% endif %}">
+          {{ count }} item{{ count|pluralize }}{% if bundle.savings %} &middot; Save PKR {{ bundle.savings|floatformat:2 }}{% endif %}
+        </span>
+      {% endwith %}
       <div class="product-price">{% include 'catalog/home02/dynamic/price.html' with corner_badge=True %}</div>
-      <p class="homepage-stock">
-        {% if bundle.available_bundle_quantity %}In stock{% else %}Currently unavailable{% endif %}
-        {% if bundle.savings %}<span class="storefront-product-card__unit">&middot; Save PKR {{ bundle.savings|floatformat:2 }}</span>{% endif %}
-      </p>
+      <p class="homepage-stock">{% if bundle.available_bundle_quantity %}In stock{% else %}Out of stock{% endif %}</p>
       <div class="homepage-card-actions">{% include 'catalog/home02/dynamic/deal-cart-button.html' with deal=bundle carousel=True %}</div>
     </div>
   </article>
