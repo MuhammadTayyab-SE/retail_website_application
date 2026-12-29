@@ -1,0 +1,21 @@
+{% extends "catalog/storefront/information_page.html" %}
+{% block page_content %}
+  {% if page_title == "Brands" %}
+    <ul>
+      {% for brand in brands %}<li><a href="{% url 'shop' %}?brand={{ brand.pk }}" data-live-shop>{{ brand.name }}</a></li>
+      {% empty %}<li>No brands are available yet.</li>{% endfor %}
+    </ul>
+  {% else %}
+    {% if storefront.store_slogan %}<p>{{ storefront.store_slogan }}</p>{% endif %}
+    {% if storefront.store_address %}
+      <p>{% if storefront.google_maps_url %}<a href="{{ storefront.google_maps_url }}" data-live-shop>{{ storefront.store_address }}</a>{% else %}{{ storefront.store_address }}{% endif %}</p>
+    {% endif %}
+    {% if storefront.store_phone %}<p><a href="tel:{{ storefront.store_phone|cut:' ' }}" data-live-shop>{{ storefront.store_phone }}</a></p>{% endif %}
+    {% if page_title == "About Us" %}
+      <p><a href="{% url 'shop' %}" data-live-shop>Shop Shera Store</a></p>
+    {% else %}
+      <p><a href="{% url 'track-order' %}" data-live-shop>Track Order</a></p>
+      <p><a href="{% url 'legal-page' 'delivery-terms' %}" data-live-shop>Delivery Terms</a></p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

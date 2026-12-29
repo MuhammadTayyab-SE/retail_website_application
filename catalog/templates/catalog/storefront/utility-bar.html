@@ -6,6 +6,7 @@
         <a href="{% url 'checkout' %}#checkout-address-title" data-live-shop>Check your delivery address</a>
       </div>
     </details>
+    {% if storefront.store_slogan %}<span class="storefront-utility__slogan">{{ storefront.store_slogan }}</span>{% endif %}
     <div class="storefront-utility__links">
       <a href="{% url 'track-order' %}" data-live-shop>Track Order</a>
       <details class="storefront-utility__menu">

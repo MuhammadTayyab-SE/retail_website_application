@@ -1,8 +1,8 @@
 {% load static %}
 <div id="rtsb-cart-float-menu" class="rtsb-cart-float-menu  right_center style2 rtsb-flying-cart">
-                <div class="rtsb-cart-float-inner" role="button" tabindex="0" aria-label="Open basket" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
+                <div class="rtsb-cart-float-inner" role="button" tabindex="0" aria-label="Open cart" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
                     <span class="cart-icon">
-                        <span class="cart-icon-svg"></span>
+                        {% include 'catalog/home02/snapshot/cart-icon.html' %}
                         <span class="cart-number-wrapper">
                             <span class="rtsb-cart-icon-num">
                                                             </span>
@@ -13,7 +13,7 @@
             </div>
 <dialog id="homepage-cart-drawer" aria-labelledby="homepage-cart-title"{% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %} data-owned-cart-url="{% url 'customer:cart' %}" data-cart-csrf="{{ csrf_token }}"{% endif %}>
   <header class="homepage-cart-header">
-    <span class="homepage-cart-bag" aria-hidden="true"><i class="icon-zilly-cart"></i><span class="rtsb-cart-icon-num">0</span></span>
+    <span class="homepage-cart-bag" aria-hidden="true">{% include 'catalog/home02/snapshot/cart-icon.html' %}<span class="rtsb-cart-icon-num">0</span></span>
     <h2 id="homepage-cart-title">Cart Item</h2>
     <button type="button" class="homepage-cart-clear" disabled>Clear All</button>
     <button type="button" class="homepage-cart-close" aria-label="Close basket"><i class="eicon-close" aria-hidden="true"></i></button>

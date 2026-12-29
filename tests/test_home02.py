@@ -34,24 +34,30 @@ class Home02QARegressionTests(SimpleTestCase):
         self.assertEqual(home.split('<div id="page"', 1)[1], shop.split('<div id="page"', 1)[1])
         self.assertIn('id="dropdownMenuButton1-query"', shop)
 
-    def test_storefront_headers_keep_shopping_links_and_remove_demo_destinations(self):
+    def test_storefront_headers_use_live_navigation_and_cart_tools(self):
         for template in ("catalog/home02/snapshot/header.html", "catalog/shop/header.html"):
             with self.subTest(template=template):
                 html = render_to_string(template)
                 self.assertEqual(html.count('href="/" data-live-catalogue>Home</a>'), 2)
                 self.assertEqual(html.count('href="/shop/" data-live-shop>Shop</a>'), 2)
-                self.assertEqual(html.count('href="/#deal-of-the-week"'), 0)
-                self.assertEqual(html.count('aria-label="Open basket"'), 2)
+                self.assertEqual(html.count('aria-label="Open cart"'), 2)
+                self.assertEqual(html.count("data-header-cart-total"), 2)
+                self.assertEqual(html.count('aria-label="Shera Store home"'), 2)
+                for destination in (
+                    "/deals/",
+                    "/brands/",
+                    "/shop/?sort=latest",
+                    "/about-us/",
+                    "/contact/",
+                ):
+                    self.assertIn(f'href="{destination}" data-live-shop', html)
                 self.assertEqual(html.count('aria-label="Customer account"'), 2)
                 self.assertIn('action="/shop/"', html)
-                self.assertIn('src="/static/catalog/shera-store-logo.png"', html)
-                self.assertIn('alt="Shera Store"', html)
+                self.assertIn('placeholder="Search groceries, brands and more"', html)
                 self.assertIn('href="/wishlist/"', html)
                 for placeholder in (
                     "/my-account/",
                     "/compare/",
-                    "/contact/",
-                    "/about-us/",
                     "Hotline Number",
                     "info@example.invalid",
                     "tophead-social",
@@ -72,7 +78,7 @@ class Home02QARegressionTests(SimpleTestCase):
         header = render_to_string(
             "catalog/home02/snapshot/header.html", {"homepage_categories": [entry]}
         )
-        self.assertIn(f'{href} data-live-shop data-search-category="21"', header)
+        self.assertIn(f"{href} data-live-shop", header)
         self.assertIn(f'action="{reverse("shop")}" role="search"', header)
         self.assertIn('aria-label="Store products" data-shop-filters', header)
 

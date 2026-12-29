@@ -10,6 +10,7 @@ from catalog.banner_placements import CATEGORY_RAIL
 from catalog.banners import resolve_banners
 from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import (
+    Brand,
     Category,
     Deal,
     DealPhoto,
@@ -404,6 +405,16 @@ def product_list(request):
     return render(
         request, "catalog/products.html", {"products": products, "page_title": "Products"}
     )
+
+
+@require_safe
+def storefront_directory(request, page_title):
+    context = {"page_title": page_title}
+    if page_title == "Brands":
+        context["brands"] = Brand.objects.filter(is_active=True).only("name")
+    else:
+        context["storefront"] = StorefrontSettings.get_settings()
+    return render(request, "catalog/storefront/directory.html", context)
 
 
 @require_safe

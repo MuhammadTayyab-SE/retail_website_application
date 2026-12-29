@@ -1,9 +1,17 @@
 {% with current_page=request.resolver_match.url_name %}
-<nav class="menu-main-menu-container" aria-label="Store navigation">
-  <ul class="menu">
-    <li class="menu-item menu-item-home{% if current_page == 'home' %} current-menu-item{% endif %}"><a href="{% url 'home' %}" data-live-catalogue{% if current_page == 'home' %} aria-current="page"{% endif %}>Home</a></li>
-    <li class="menu-item{% if current_page == 'shop' %} current-menu-item{% endif %}"><a href="{% url 'shop' %}" data-live-shop{% if current_page == 'shop' %} aria-current="page"{% endif %}>Shop</a></li>
-    {% if mobile and deal_navigation_label %}<li class="menu-item"><a href="{% url 'home' %}#deal-of-the-week" data-live-catalogue>{{ deal_navigation_label }}</a></li>{% endif %}
+<nav class="storefront-nav" aria-label="Store navigation">
+  {% if not mobile %}{% include 'catalog/home02/snapshot/header-categories.html' %}{% endif %}
+  <ul class="storefront-nav__links">
+    <li><a href="{% url 'home' %}" data-live-catalogue{% if current_page == 'home' %} aria-current="page"{% endif %}>Home</a></li>
+    <li><a href="{% url 'shop' %}" data-live-shop{% if current_page == 'shop' and not request.GET.deals and request.GET.sort != 'latest' %} aria-current="page"{% endif %}>Shop</a></li>
+    <li><a href="{% url 'deals' %}" data-live-shop{% if current_page == 'deal-detail' or request.GET.deals == '1' %} aria-current="page"{% endif %}>Deals &amp; Offers</a></li>
+    <li><a href="{% url 'storefront-brands' %}" data-live-shop{% if current_page == 'storefront-brands' %} aria-current="page"{% endif %}>Brands</a></li>
+    <li><a href="{% url 'shop' %}?sort=latest" data-live-shop{% if current_page == 'shop' and request.GET.sort == 'latest' and not request.GET.deals %} aria-current="page"{% endif %}>New Arrivals</a></li>
+    <li><a href="{% url 'storefront-about' %}" data-live-shop{% if current_page == 'storefront-about' %} aria-current="page"{% endif %}>About Us</a></li>
+    <li><a href="{% url 'storefront-contact' %}" data-live-shop{% if current_page == 'storefront-contact' %} aria-current="page"{% endif %}>Contact Us</a></li>
   </ul>
+  <a class="storefront-nav__weekly" {% if deal_navigation_label %}href="{% url 'home' %}#deal-of-the-week" data-live-catalogue{% else %}href="{% url 'deals' %}" data-live-shop{% endif %}>
+    <i class="fas fa-tag" aria-hidden="true"></i> {{ deal_navigation_label|default:"Weekly Specials" }}
+  </a>
 </nav>
 {% endwith %}

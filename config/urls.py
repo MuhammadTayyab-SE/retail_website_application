@@ -21,6 +21,7 @@ from catalog.views import (
     public_category_photo,
     public_deal_photo,
     public_product_photo,
+    storefront_directory,
 )
 from checkout import customer_lists, order_access
 from checkout import views as checkout_views
@@ -42,6 +43,9 @@ urlpatterns = [
         "banners/<int:pk>/<str:device>/<str:version>/", public_banner_image, name="banner-artwork"
     ),
     path("shop/", shop, name="shop"),
+    path("brands/", storefront_directory, {"page_title": "Brands"}, name="storefront-brands"),
+    path("about-us/", storefront_directory, {"page_title": "About Us"}, name="storefront-about"),
+    path("contact/", storefront_directory, {"page_title": "Contact Us"}, name="storefront-contact"),
     path("wishlist/", customer_lists.storefront_wishlist, name="storefront-wishlist"),
     path("wishlist/products/", customer_lists.wishlist_products, name="wishlist-products"),
     path("account/", include("access.customer_urls")),

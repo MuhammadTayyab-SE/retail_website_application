@@ -150,13 +150,13 @@ independent QA. All eight tickets are P1. BANNER-08 is in Backlog while QA is pa
 
 ### [STOREFRONT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/109) — Shared masthead and utility bar
 
-- Add delivery location, order tracking and help to the shared storefront header. Keep the current navigation and drawer wiring.
+- Match the prototype logo, search, utility bar and navigation. Show the live cart subtotal in the header, with both cart controls opening the existing drawer.
 - Verify desktop, tablet and mobile mastheads across the homepage, catalog and account/checkout layouts.
 
 ### [STOREFRONT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/110) — Shared product cards
 
 - Depends on STOREFRONT-01. Use the supplied storyboard card layout across product collections, including recommendations and filtered shop pages.
-- Preserve banners, Trending, variant URLs, stock states and existing cart pricing.
+- Use larger product photos on white backgrounds. Preserve promotional banners, Trending, Best Selling, Top Rated, variant URLs, stock states and existing cart pricing.
 
 ### [STOREFRONT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/111) — Wishlist on the storefront
 

@@ -87,7 +87,9 @@ def shop(request):
     else:
         if values["q"]:
             products = products.filter(
-                Q(name__icontains=values["q"]) | Q(variants__sku__icontains=values["q"])
+                Q(name__icontains=values["q"])
+                | Q(variants__sku__icontains=values["q"])
+                | Q(brand__is_active=True, brand__name__icontains=values["q"])
             )
         products = apply_catalog_targeting(products, values, categories)
         if values["unit"]:
