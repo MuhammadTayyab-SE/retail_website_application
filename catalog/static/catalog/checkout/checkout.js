@@ -11,6 +11,69 @@
   let lastQuotedCart = '';
   let quoteToken = '';
   const knownStock = new Map();
+  const draftFields = new Set([
+    'email', 'phone', 'first_name', 'last_name', 'address', 'landmark', 'city',
+    'postal_code', 'notes', 'delivery_method', 'save_address', 'address_label',
+  ]);
+  const draft = JSON.parse(document.querySelector('#checkout-draft-values')?.textContent || '{}');
+  const addressChoice = document.querySelector('#checkout-address-choice');
+  const saveAddress = form.elements.save_address;
+  let draftTimer;
+  let draftPromise = Promise.resolve();
+  function saveDraft() {
+    clearTimeout(draftTimer);
+    const details = {...draft};
+    if (addressChoice) details.selected_address = addressChoice.value;
+    draftPromise = draftPromise.catch(() => {}).then(() => post(form.dataset.draftUrl, details));
+    return draftPromise;
+  }
+  function scheduleDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => { void saveDraft().catch(() => {}); }, 350);
+  }
+  function rememberField(event) {
+    const field = event.target;
+    if (!draftFields.has(field.name)) return;
+    draft[field.name] = field.type === 'checkbox' ? field.checked : field.value;
+    scheduleDraft();
+  }
+  if (form.dataset.draftUrl) {
+    form.addEventListener('input', rememberField);
+    form.addEventListener('change', rememberField);
+    document.querySelector('#checkout-sign-in')?.addEventListener('click', async event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const url = event.currentTarget.href;
+      try {
+        await saveDraft();
+        window.location.assign(url);
+      } catch (failure) {
+        error(failure.message || 'Checkout details could not be saved. Try signing in again.', true);
+      }
+    });
+  }
+  if (addressChoice) {
+    const addresses = JSON.parse(document.querySelector('#checkout-saved-addresses').textContent);
+    addressChoice.addEventListener('change', () => {
+      const selected = addresses.find(address => address.id === addressChoice.value);
+      for (const field of ['address', 'landmark', 'city', 'postal_code', 'notes']) {
+        form.elements[field].value = selected?.[field] ?? '';
+        draft[field] = form.elements[field].value;
+      }
+      saveAddress.checked = false;
+      draft.save_address = false;
+      updateAddressLabel();
+      scheduleDraft();
+      quote();
+    });
+  }
+  function updateAddressLabel() {
+    if (!saveAddress) return;
+    const showLabel = saveAddress.checked && form.elements.delivery_method.value !== 'pickup';
+    document.querySelector('#checkout-address-label').hidden = !showLabel;
+    form.elements.address_label.required = showLabel;
+  }
+  saveAddress?.addEventListener('change', updateAddressLabel);
   function cartRecords() {
     try {
       const records = globalThis.retailBasketRecords?.()
@@ -270,6 +333,7 @@
     });
     form.elements.address.required = !pickup;
     form.elements.city.required = !pickup;
+    updateAddressLabel();
   }
   document.querySelectorAll('[name="delivery_method"]').forEach(option => {
     option.addEventListener('change', () => { updateFulfillment(); quote(); });
@@ -285,6 +349,8 @@
     submit.disabled = true;
     submit.textContent = 'Placing order…';
     try {
+      clearTimeout(draftTimer);
+      await draftPromise.catch(() => {});
       const data = await post(form.dataset.orderUrl, { items, quote_token: quoteToken, details: Object.fromEntries(new FormData(form)) });
       try {
         const purchased = new Map(items.map(item => [item.id, item.quantity]));

@@ -506,6 +506,7 @@
   });
 
   function showDialog(heading, description) {
+    if (!dialog) return;
     title.textContent = heading;
     message.textContent = description;
     dialog.querySelectorAll('.snapshot-product-image').forEach(image => image.remove());
@@ -950,5 +951,5 @@
     }
   });
 
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog?.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 })();

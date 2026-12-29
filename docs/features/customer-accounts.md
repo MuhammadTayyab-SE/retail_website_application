@@ -14,6 +14,26 @@ Reviewed the supplied implementation prompt, applicable repository and role inst
 | CA-09, notifications and admin | Retail Admin has workers, roles, audit history and orders. Workers currently reads all Django users. Customer management, deletion requests, notification outbox and channel preferences are missing. |
 | Customer returns and refunds | Carrier return is separate from item-level customer returns. This branch has no customer return/refund model or eligibility service to integrate. Reuse the approved module once available. |
 
+## Customer account portal follow-up
+
+This assessment applies to `feature/customer-email-auth`. The Shera Store Customer Account HTML governs the account layout and interactions. Keep the shared storefront and use customer-owned Django records.
+
+| Ticket | Depends on | Acceptance criteria |
+| --- | --- | --- |
+| ACCOUNT-05A Account workspace | ACCOUNT-05 | Group available account links in a desktop sidebar and collapsible mobile menu. Show bounded dashboard data, verification status, and links to the relevant account pages. Keep the storefront header and footer. |
+| ACCOUNT-05B Checkout draft and saved addresses | ACCOUNT-05A, ACCOUNT-04 | Restore manually edited checkout fields across review and sign-in. Use profile and default address values for missing fields. Let customers choose, enter or optionally save an address. Preserve phone, pickup, pricing and inventory validation. |
+| ACCOUNT-09A Account wishlist integration | ACCOUNT-05A, ACCOUNT-09, STOREFRONT-03 | Render the synchronized wishlist inside the account shell. Preserve the guest flow and existing successful-merge and retry behavior. |
+| ACCOUNT-06A Orders and Buy Again entry points | ACCOUNT-05A, ACCOUNT-06, ACCOUNT-07, ACCOUNT-08 | Search and filter owned orders, reach tracking and receipts, and use the existing cart service for repeat orders and selected lines. |
+| ACCOUNT-10 Customer returns | ACCOUNT-06A | Integrate approved item eligibility, reason and evidence requirements, partial decisions and refunds. See the blocked dependency below. |
+| ACCOUNT-11 Reviews | ACCOUNT-10, ACCOUNT-06A | Enforce verified and return-adjusted purchase eligibility, one review per product, and moderation before public display. |
+| ACCOUNT-12 Notifications | ACCOUNT-06A, ACCOUNT-10 | Show order and return events in an owner-scoped inbox with read state and add configured, retryable external delivery. |
+| ACCOUNT-13 Security and admin | ACCOUNT-05A, ACCOUNT-10 | Reauth for sensitive actions. Provide deletion request review and withdrawal, preserve commercial records, and use existing admin permissions. |
+| ACCOUNT-14 Regression and final review | All applicable tickets | Produce browser and automated regression evidence. Independent QA remains paused at the owner's request. |
+
+The implemented portal changes cover ACCOUNT-05A, ACCOUNT-05B, ACCOUNT-09A and ACCOUNT-06A. Targeted developer checks covered profile and address forms, draft precedence across guest sign-in, optional address saving, address snapshot integrity, order filters and timelines, Buy Again entry points, wishlist permissions, Google authentication and checkout verification. Independent QA remains paused.
+
+No approved item-level return/refund implementation was found on the checked repository branches. The existing carrier flow restores inventory when the store receives a shipment back. ACCOUNT-10 still needs the approved return module and its commercial rules. Reviews, return notifications, customer deletion handling and their admin workflows remain dependent on that work.
+
 ## Implementation constraints
 
 - Keep Django's user as the authentication and order ownership key. Add a customer-only profile in the existing access app with database-enforced canonical email uniqueness. Customer login will resolve the profile and use Django password checks and session APIs. Worker usernames and emails are independent. Exclude customer profiles from Worker management and keep customer access out of staff login.

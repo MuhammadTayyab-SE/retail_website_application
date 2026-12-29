@@ -1,11 +1,15 @@
 {% extends "catalog/storefront/account_form.html" %}
 
 {% block account_content %}
-  <p><a data-live-shop href="{% url 'customer:claim-order' %}">Claim a previous order</a></p>
-  <form method="get" action="{% url 'customer:orders' %}" class="customer-form customer-account-actions" data-live-form>
+  {% if repeat %}
+    <p>Reorder eligible products at current prices, subject to availability.</p>
+  {% else %}
+    <p><a data-live-shop href="{% url 'customer:claim-order' %}">Claim a previous order</a></p>
+  {% endif %}
+  <form method="get" action="{% url order_list_route %}" class="customer-form customer-account-actions" data-live-form>
     {{ filters.as_div }}
     <button type="submit" data-live-shop>Filter orders</button>
-    {% if query %}<a data-live-shop href="{% url 'customer:orders' %}">Clear filters</a>{% endif %}
+    {% if query %}<a data-live-shop href="{% url order_list_route %}">Clear filters</a>{% endif %}
   </form>
   <div class="customer-account-cards">
     {% for order in orders %}
@@ -14,7 +18,15 @@
         <p>{{ order.created_at|date:"j M Y" }} · {{ order.item_count }} line{{ order.item_count|pluralize }}</p>
         <p>{{ order.customer_status }} · {{ order.payment_status|capfirst }}</p>
         <p><strong>PKR {{ order.total|floatformat:2 }}</strong></p>
-        <a data-live-shop href="{% url 'checkout-receipt' order.public_id %}">Download receipt</a>
+        <div class="customer-account-actions">
+          <a data-live-shop href="{% url 'customer:order-detail' order.public_id %}#order-timeline">Track order</a>
+          <a data-live-shop href="{% url 'checkout-receipt' order.public_id %}">Download receipt</a>
+          {% if repeat %}
+            <form method="post" action="{% url 'customer:buy-again' order.public_id %}" class="customer-form" data-live-form>
+              {% csrf_token %}<button type="submit" data-live-shop>Buy order again</button>
+            </form>
+          {% endif %}
+        </div>
       </article>
     {% empty %}
       <p>No orders match your filters.</p>

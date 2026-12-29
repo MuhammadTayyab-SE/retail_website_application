@@ -60,6 +60,7 @@ urlpatterns = [
         name="confirm-order-access",
     ),
     path("checkout/", checkout_views.checkout_page, name="checkout"),
+    path("checkout/draft/", checkout_views.checkout_draft, name="checkout-draft"),
     path("checkout/quote/", checkout_views.checkout_quote, name="checkout-quote"),
     path("checkout/place/", checkout_views.checkout_place, name="checkout-place"),
     path("checkout/phone/", checkout_views.checkout_phone, name="checkout-phone"),

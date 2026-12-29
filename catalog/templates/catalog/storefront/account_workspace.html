@@ -10,6 +10,20 @@
     {{ block.super }}
   {% elif dashboard %}
     {% if dashboard.user.get_full_name %}<p>Welcome, {{ dashboard.user.get_full_name }}.</p>{% endif %}
+    <div class="customer-account-cards customer-account-metrics">
+      <section class="customer-account-card">
+        <h2><a data-live-shop href="{% url 'customer:orders' %}">Active orders</a></h2>
+        <strong>{{ active_order_count }}</strong>
+      </section>
+      <section class="customer-account-card">
+        <h2><a data-live-shop href="{% url 'customer:wishlist' %}">Wishlist items</a></h2>
+        <strong data-wishlist-count>{{ wishlist_count }}</strong>
+      </section>
+      <section class="customer-account-card">
+        <h2><a data-live-shop href="{% url 'customer:profile' %}">Contact verification</a></h2>
+        <p>Email verified<br>Phone {% if dashboard.phone_verified_at %}verified{% else %}unverified{% endif %}</p>
+      </section>
+    </div>
     <p>{{ dashboard.email }} · <a data-live-shop href="{% url 'customer:profile' %}">Personal information</a></p>
     <div class="customer-account-cards">
       <section class="customer-account-card">
@@ -31,6 +45,14 @@
         <a data-live-shop href="{% url 'customer:addresses' %}">Manage addresses</a>
       </section>
     </div>
+    <section class="customer-account-card customer-account-previous">
+      <h2>Previously purchased</h2>
+      <ul>
+        {% for name in previous_items %}<li>{{ name }}</li>
+        {% empty %}<li>Your completed purchases will appear here.</li>{% endfor %}
+      </ul>
+      <a data-live-shop href="{% url 'customer:buy-again-history' %}">Buy Again</a>
+    </section>
   {% elif address_list %}
     <p><a data-live-shop href="{% url 'customer:address-add' %}">Add address</a></p>
     <div class="customer-account-cards">

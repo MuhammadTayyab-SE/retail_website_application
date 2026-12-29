@@ -82,6 +82,17 @@ def storefront_wishlist(request):
     return render(request, "catalog/storefront/wishlist.html", {"page_title": "My wishlist"})
 
 
+@account_page
+@require_GET
+@customer_required
+def account_wishlist(request, profile):
+    return render(
+        request,
+        "catalog/storefront/account_wishlist.html",
+        {"page_title": "My wishlist", "account_navigation": True},
+    )
+
+
 @require_GET
 @never_cache
 def wishlist_products(request):

@@ -80,6 +80,38 @@ class CustomerWorkspaceTests(TestCase):
         self.client.post(reverse("customer:address-delete", args=[office.pk]), secure=True)
         self.assertTrue(self.profile.addresses.get(pk=home.pk).is_default)
 
+    def test_guest_checkout_draft_survives_sign_in_without_overwriting_explicit_values(self):
+        default = self.add_address("Home")
+        guest = Client()
+        checkout = reverse("checkout")
+        guest.get(checkout, secure=True)
+        response = guest.post(
+            reverse("checkout-draft"),
+            {
+                "first_name": "Guest recipient",
+                "landmark": "",
+                "phone": "+923001234567",
+                "code": "123456",
+            },
+            content_type="application/json",
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        sign_in = guest.post(
+            reverse("customer:login"),
+            {"email": self.profile.email, "password": self.password, "next": checkout},
+            secure=True,
+        )
+        self.assertRedirects(sign_in, checkout, fetch_redirect_response=False)
+        form = guest.get(checkout, secure=True).context["form"]
+        self.assertEqual(form.initial["first_name"], "Guest recipient")
+        self.assertEqual(form.initial["landmark"], "")
+        self.assertEqual(form.initial["phone"], "+923001234567")
+        self.assertEqual(form.initial["email"], self.profile.email)
+        self.assertEqual(form.initial["address"], default.address)
+        self.assertNotIn("code", guest.session["checkout_draft"])
+        self.assertNotIn("first_name", Client().get(checkout, secure=True).context["form"].initial)
+
     def test_email_change_is_password_protected_verified_once_and_notifies_old_contact(self):
         url = reverse("customer:email-change")
         response = self.client.post(

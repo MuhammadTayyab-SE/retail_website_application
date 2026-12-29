@@ -1,59 +1,17 @@
 {% extends "catalog/storefront/information_page.html" %}
+{% load static %}
 
 {% block extra_head %}
-  <style>
-    .customer-form { max-width: 32rem; }
-    .customer-form > div { margin-block: 0 1rem; }
-    .customer-form label { display: block; font-weight: 600; }
-    .customer-form :is(input:not([type="hidden"], [type="checkbox"]), select, textarea) {
-      width: 100%;
-      padding: .65rem .8rem;
-      border: 1px solid #aebdb4;
-      border-radius: 6px;
-    }
-    .customer-form button {
-      background: #1b8057;
-      color: #fff;
-      border: 0;
-      border-radius: 6px;
-      padding: .65rem 1.15rem;
-    }
-    .customer-form .errorlist { color: #a12020; }
-    .customer-form .helptext { display: block; }
-    .customer-account-nav, .customer-account-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .5rem 1rem;
-    }
-    .customer-account-nav { margin-block: 0 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #d9e2dc; }
-    .customer-account-nav [aria-current="page"] { font-weight: 700; }
-    .customer-account-nav form, .customer-account-actions form { margin: 0; }
-    .customer-account-cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-      gap: 1rem;
-    }
-    .customer-account-card { padding: 1rem; border: 1px solid #d9e2dc; border-radius: 8px; overflow-wrap: anywhere; }
-  </style>
+  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=1">
 {% endblock %}
 
 {% block page_content %}
   {% if account_navigation %}
-    <nav class="customer-account-nav" aria-label="My account">
-      <a data-live-shop href="{% url 'customer:home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Dashboard</a>
-      <a data-live-shop href="{% url 'customer:orders' %}"{% if request.resolver_match.url_name == 'orders' %} aria-current="page"{% endif %}>My orders</a>
-      <a data-live-shop href="{% url 'customer:profile' %}"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>Personal information</a>
-      <a data-live-shop href="{% url 'customer:addresses' %}"{% if request.resolver_match.url_name == 'addresses' %} aria-current="page"{% endif %}>My addresses</a>
-      <a data-live-shop href="{% url 'customer:wishlist' %}"{% if shopping_list.is_wishlist %} aria-current="page"{% endif %}>Wishlist</a>
-      <a data-live-shop href="{% url 'customer:lists' %}"{% if request.resolver_match.url_name == 'lists' %} aria-current="page"{% endif %}>Shopping lists</a>
-      <a data-live-shop href="{% url 'customer:security' %}"{% if request.resolver_match.url_name == 'security' %} aria-current="page"{% endif %}>Security</a>
-      <form method="post" action="{% url 'customer:logout' %}" class="customer-form" data-live-form>
-        {% csrf_token %}<button type="submit" data-live-shop>Sign out</button>
-      </form>
-    </nav>
+    <div class="customer-account-layout">
+      {% include 'catalog/storefront/account_navigation.html' %}
+      <div class="customer-account-main">
   {% endif %}
-  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  {% for message in messages %}<p role="status" class="customer-account-message">{{ message }}</p>{% endfor %}
   {% if notice %}<p>{{ notice }}</p>{% endif %}
   {% block account_content %}
   {% if form or confirm %}
@@ -83,4 +41,5 @@
     {% if not account_navigation %}<p><a data-live-shop href="{% url 'customer:login' %}">Sign in</a></p>{% endif %}
   {% endif %}
   {% endblock %}
+  {% if account_navigation %}</div></div>{% endif %}
 {% endblock %}

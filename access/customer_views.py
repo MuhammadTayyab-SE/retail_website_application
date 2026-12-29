@@ -35,8 +35,8 @@ from access.customer_auth import (
 )
 from access.customer_forms import CustomerEmailForm, CustomerSignInForm, CustomerSignupForm
 from access.models import CustomerAuthSettings
-from checkout.fulfilment import ORDER_STATUSES
-from checkout.models import Order
+from checkout.fulfilment import ACTIVE_ORDER_STATUSES, COMPLETED_ORDER_STATUSES, ORDER_STATUSES
+from checkout.models import Order, OrderItem, ShoppingListItem
 
 EMAIL_NOTICE = "If the address is eligible, we will send an email with the next step."
 DELIVERY_UNAVAILABLE = "Email is temporarily unavailable. Please try again later."
@@ -240,11 +240,16 @@ def reset_confirm(request, pk, token):
 @require_http_methods(["GET", "HEAD"])
 @customer_required
 def account_home(request, profile):
-    orders = list(
-        Order.objects.filter(user_id=profile.user_id).only(
-            "id", "public_id", "created_at", "status", "total"
-        )[:5]
+    owned_orders = Order.objects.filter(user_id=profile.user_id)
+    orders = list(owned_orders.only("public_id", "created_at", "status", "total")[:5])
+    recent_items = (
+        OrderItem.objects.filter(
+            order__user_id=profile.user_id, order__status__in=COMPLETED_ORDER_STATUSES
+        )
+        .order_by("-order__created_at", "-pk")
+        .values_list("name", flat=True)[:12]
     )
+    previous_items = list(dict.fromkeys(recent_items))[:6]
     for order in orders:
         order.customer_status = ORDER_STATUSES.get(order.status, order.status)
     return render(
@@ -255,6 +260,14 @@ def account_home(request, profile):
             "account_navigation": True,
             "dashboard": profile,
             "orders": orders,
+            "active_order_count": owned_orders.filter(status__in=ACTIVE_ORDER_STATUSES).count(),
+            "wishlist_count": ShoppingListItem.objects.filter(
+                shopping_list__customer=profile, shopping_list__is_wishlist=True
+            )
+            .values("product_id")
+            .distinct()
+            .count(),
+            "previous_items": previous_items,
             "default_address": profile.addresses.filter(is_default=True).first(),
         },
     )

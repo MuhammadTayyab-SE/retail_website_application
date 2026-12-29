@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-async function page({ payload, fail = false, pickup = false, empty = false }) {
+async function page({ payload, fail = false, pickup = false, empty = false, savedAddresses = null }) {
   function element(value = '') {
     return {
       value, dataset: {}, attributes: {}, hidden: false, disabled: false, children: [], textContent: '', listeners: {},
@@ -33,6 +33,12 @@ async function page({ payload, fail = false, pickup = false, empty = false }) {
     csrfmiddlewaretoken: element('test-token'), city: element('Lahore'), address: element('Address'),
     delivery_method: element(pickup ? 'pickup' : 'delivery'),
   };
+  if (savedAddresses) {
+    for (const name of ['landmark', 'postal_code', 'notes', 'save_address', 'address_label']) {
+      form.elements[name] = element();
+    }
+    node('#checkout-saved-addresses').textContent = JSON.stringify(savedAddresses);
+  }
   const deliverySection = element();
   deliverySection.querySelectorAll = () => [form.elements.city, form.elements.address];
   let request;
@@ -41,7 +47,11 @@ async function page({ payload, fail = false, pickup = false, empty = false }) {
   const edits = [];
   const runtime = {
     document: {
-      querySelector: selector => selector === '#checkout-phone-code' ? null : node(selector),
+      querySelector: selector => {
+        if (['#checkout-phone-code', '#checkout-draft-values'].includes(selector)) return null;
+        if (selector === '#checkout-address-choice' && !savedAddresses) return null;
+        return node(selector);
+      },
       createElement: element,
       querySelectorAll: selector => selector === '.checkout-delivery-only' ? [deliverySection] : [],
       addEventListener() {},
@@ -49,6 +59,9 @@ async function page({ payload, fail = false, pickup = false, empty = false }) {
     },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     sessionStorage: { getItem() { return JSON.stringify(records); } },
+    clearTimeout() {},
+    setTimeout() {},
+
     fetch: async (url, options) => {
       request = JSON.parse(options.body);
       if (fail) throw Error('Network unavailable');
@@ -137,4 +150,20 @@ test('stock limit disables increase and eligible shipping is labelled Free', asy
   assert.equal(ui.edits.length, 0);
   assert.equal(ui.node('#checkout-delivery-fee').textContent, 'Free');
   assert.equal(ui.node('#checkout-tax-row').hidden, true);
+});
+
+test('choosing and clearing a saved address updates delivery fields and requotes', async () => {
+  const ui = await page({ payload: quote(), savedAddresses: [
+    { id: '7', address: 'Office street', city: 'Karachi', postal_code: '75500' },
+  ] });
+  const picker = ui.node('#checkout-address-choice');
+  picker.value = '7';
+  picker.listeners.change();
+  assert.equal(ui.form.elements.address.value, 'Office street');
+  assert.equal(ui.form.elements.city.value, 'Karachi');
+  assert.equal(ui.form.elements.postal_code.value, '75500');
+  picker.value = '';
+  picker.listeners.change();
+  assert.equal(ui.form.elements.address.value, '');
+  assert.equal(ui.form.elements.city.value, '');
 });

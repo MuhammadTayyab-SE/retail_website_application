@@ -1,0 +1,42 @@
+{% with current=request.resolver_match.url_name %}
+<aside class="customer-account-sidebar">
+  <details class="customer-account-menu" open>
+    <summary>Account menu</summary>
+    <nav aria-label="My account">
+      <div class="customer-account-identity">
+        <strong>{{ user.get_full_name|default:user.customer_profile.email }}</strong>
+        <small>Customer account</small>
+      </div>
+      <h2 id="account-overview">Overview</h2>
+      <ul aria-labelledby="account-overview">
+        <li><a data-live-shop href="{% url 'customer:home' %}"{% if current == 'home' %} aria-current="page"{% endif %}>Dashboard</a></li>
+        <li><a data-live-shop href="{% url 'customer:orders' %}"{% if current == 'orders' or current == 'order-detail' or current == 'order-cancel' or current == 'claim-order' %} aria-current="page"{% endif %}>My Orders</a></li>
+        <li><a data-live-shop href="{% url 'customer:buy-again-history' %}"{% if current == 'buy-again-history' %} aria-current="page"{% endif %}>Buy Again</a></li>
+      </ul>
+      <h2 id="account-shopping">My shopping</h2>
+      <ul aria-labelledby="account-shopping">
+        <li><a data-live-shop href="{% url 'customer:wishlist' %}"{% if current == 'wishlist' %} aria-current="page"{% endif %}>Wishlist</a></li>
+        <li><a data-live-shop href="{% url 'customer:lists' %}"{% if current == 'lists' or current == 'list-detail' %} aria-current="page"{% endif %}>Shopping Lists</a></li>
+        <li><a data-live-shop href="{% url 'customer:addresses' %}"{% if current == 'addresses' or current == 'address-add' or current == 'address-edit' or current == 'address-delete' %} aria-current="page"{% endif %}>Saved Addresses</a></li>
+      </ul>
+      <h2 id="account-settings">Account settings</h2>
+      <ul aria-labelledby="account-settings">
+        <li><a data-live-shop href="{% url 'customer:profile' %}"{% if current == 'profile' or current == 'phone-change' %} aria-current="page"{% endif %}>Personal Information</a></li>
+        <li><a data-live-shop href="{% url 'customer:security' %}"{% if current == 'security' or current == 'password-change' or current == 'email-change' %} aria-current="page"{% endif %}>Security</a></li>
+      </ul>
+      <form method="post" action="{% url 'customer:logout' %}" data-live-form class="customer-form">
+        {% csrf_token %}<button type="submit" data-live-shop>Sign Out</button>
+      </form>
+    </nav>
+  </details>
+</aside>
+<script>
+  (() => {
+    const menu = document.querySelector('.customer-account-menu');
+    const compact = matchMedia('(max-width: 768px)');
+    const sync = () => { menu.open = !compact.matches; };
+    compact.addEventListener('change', sync);
+    sync();
+  })();
+</script>
+{% endwith %}

@@ -30,3 +30,7 @@ PRE_DISPATCH_CANCELLATION_STATUSES = frozenset(
         "ready_for_pickup",
     }
 )
+
+
+COMPLETED_ORDER_STATUSES = frozenset({"delivered", "collected", "complete"})
+ACTIVE_ORDER_STATUSES = PRE_DISPATCH_CANCELLATION_STATUSES | {"shipped"}

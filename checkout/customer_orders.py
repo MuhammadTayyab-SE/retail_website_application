@@ -2,20 +2,26 @@ from django import forms
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import CharField, Count, Exists, OuterRef, Q, Value
+from django.db.models.functions import Cast, Replace
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
 from access.audit import record
 from access.customer_views import account_form, account_page, customer_required
 from access.models import AuditEvent
-from checkout.fulfilment import ORDER_STATUSES, PRE_DISPATCH_CANCELLATION_STATUSES
-from checkout.models import Order
+from checkout.fulfilment import (
+    COMPLETED_ORDER_STATUSES,
+    ORDER_STATUSES,
+    PRE_DISPATCH_CANCELLATION_STATUSES,
+)
+from checkout.models import Order, OrderItem
 from checkout.receipts import receipt_details
 from checkout.services import CheckoutError, restore_cancelled_order_inventory
 
 
 class OrderFilters(forms.Form):
+    q = forms.CharField(label="Order number, product or SKU", required=False, max_length=100)
     status = forms.ChoiceField(
         required=False, choices=[("", "All statuses"), *ORDER_STATUSES.items()]
     )
@@ -74,11 +80,26 @@ def customer_can_cancel(order):
 @account_page
 @require_GET
 @customer_required
-def order_history(request, profile):
+def order_history(request, profile, *, repeat=False):
     orders = Order.objects.filter(user_id=profile.user_id)
+    if repeat:
+        orders = orders.filter(status__in=COMPLETED_ORDER_STATUSES)
     form = OrderFilters(request.GET)
     if form.is_valid():
         data = form.cleaned_data
+        if data["q"]:
+            query = data["q"]
+            reference = query.upper().removeprefix("SHR-").replace("-", "")
+            items = OrderItem.objects.filter(order_id=OuterRef("pk")).filter(
+                Q(name__icontains=query) | Q(sku__icontains=query)
+            )
+            matching = Q(Exists(items))
+            if reference:
+                orders = orders.alias(
+                    reference=Replace(Cast("public_id", CharField()), Value("-"), Value(""))
+                )
+                matching |= Q(reference__istartswith=reference)
+            orders = orders.filter(matching)
         if data["status"]:
             orders = orders.filter(status=data["status"])
         if data["start"]:
@@ -95,7 +116,9 @@ def order_history(request, profile):
         request,
         "catalog/storefront/account_orders.html",
         {
-            "page_title": "My orders",
+            "page_title": "Buy Again" if repeat else "My Orders",
+            "order_list_route": "customer:buy-again-history" if repeat else "customer:orders",
+            "repeat": repeat,
             "account_navigation": True,
             "filters": form,
             "orders": page,
@@ -113,8 +136,10 @@ def order_detail(request, profile, public_id):
     )
     return render(
         request,
-        "catalog/checkout/confirmation.html",
+        "catalog/storefront/account_order_detail.html",
         {
+            "page_title": order.number,
+            "account_navigation": True,
             "order": order,
             "receipt": receipt_details(order),
             "account_order": True,

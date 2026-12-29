@@ -78,6 +78,19 @@ class CustomerOrderHistoryTests(TestCase):
             self.client.get(url, {"status": "delivered"}, secure=True), self.order.number
         )
 
+    def test_history_search_and_buy_again_page_use_owned_order_snapshots(self):
+        history = reverse("customer:orders")
+        for query in (self.order.number, self.variant.sku, self.product.name):
+            self.assertContains(
+                self.client.get(history, {"q": query}, secure=True), self.order.number
+            )
+        repeat = reverse("customer:buy-again-history")
+        self.assertNotContains(self.client.get(repeat, secure=True), self.order.number)
+        self.order.status = "delivered"
+        self.order.save(update_fields=["status"])
+        self.assertContains(self.client.get(repeat, secure=True), self.order.number)
+        self.assertContains(self.client.get(repeat, secure=True), "Buy order again")
+
     def test_timeline_uses_recorded_events_and_item_snapshots(self):
         original_item = self.order.items.get()
         self.order.status = "shipped"

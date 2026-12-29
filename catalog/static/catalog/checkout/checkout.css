@@ -136,3 +136,6 @@
 #checkout-feedback { margin-bottom: 22px; padding: 16px; border: 1px solid #e8b8b8; border-radius: 6px; background: #fff2f2; color: #972727; }
 @media (max-width: 1024px) { .checkout-layout { grid-template-columns: minmax(0, 1fr); } .checkout-summary { position: static; } }
 @media (max-width: 575px) { .checkout-page { padding: 20px 0 40px; } .checkout-section, .checkout-summary { padding: 20px 16px; } .checkout-heading { align-items: start; } .checkout-heading h1 { font-size: 28px; } .checkout-back { max-width: 95px; text-align: right; } .checkout-progress { gap: 16px; } .checkout-progress li { gap: 5px; font-size: 11px; } .checkout-fields { grid-template-columns: minmax(0, 1fr); } .checkout-order-item { gap: 8px; grid-template-columns: 44px minmax(0, 1fr) auto; } .checkout-order-item img { width: 44px; height: 56px; } }
+
+.checkout-fields label.checkout-save-address { display: flex; align-items: center; gap: .5rem; }
+.checkout-fields .checkout-save-address input { width: auto; min-height: 0; margin: 0; accent-color: #19815b; }

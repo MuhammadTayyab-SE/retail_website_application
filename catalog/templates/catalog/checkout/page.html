@@ -7,10 +7,10 @@
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=105">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=6">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=70"></script>
-  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=8"></script>
+  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=9"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="checkout-page">
@@ -21,13 +21,14 @@
     <div id="checkout-feedback" role="alert" tabindex="-1" hidden></div>
     <div class="checkout-delivery-progress" id="checkout-delivery-progress" hidden><p id="checkout-delivery-progress-label"></p><progress id="checkout-delivery-progress-bar" max="100" value="0" aria-labelledby="checkout-delivery-progress-label"></progress></div>
     {% if not checkout_enabled %}<p class="checkout-policy-notice" role="status">Checkout is not available until delivery rules are configured. You can review your details below.</p>{% endif %}
-    <form id="checkout-form" method="post" class="checkout-layout" data-checkout-form data-quote-url="{% url 'checkout-quote' %}" data-order-url="{% url 'checkout-place' %}" data-enabled="{{ checkout_enabled|yesno:'true,false' }}">
+    <form id="checkout-form" method="post" class="checkout-layout" data-checkout-form data-quote-url="{% url 'checkout-quote' %}" data-order-url="{% url 'checkout-place' %}" data-draft-url="{% url 'checkout-draft' %}" data-enabled="{{ checkout_enabled|yesno:'true,false' }}">
       {% csrf_token %}
       {{ form.idempotency_key }}
+      {{ draft_fields|json_script:"checkout-draft-values" }}
       <div class="checkout-sections">
         <section class="checkout-section" aria-labelledby="checkout-contact-title">
           <h2 id="checkout-contact-title"><span>1</span> Contact information</h2>
-          {% if not checkout_customer %}<p>Checking out as a guest? An account is optional. <a data-live-shop href="{% url 'customer:login' %}?next={% url 'checkout' %}">Sign in</a></p>{% endif %}
+          {% if not checkout_customer %}<p>Checking out as a guest? An account is optional. <a data-live-shop id="checkout-sign-in" href="{% url 'customer:login' %}?next={% url 'checkout' %}">Sign in</a></p>{% endif %}
           <div class="checkout-fields">
             <div><label for="{{ form.email.id_for_label }}">Email address <span aria-hidden="true">*</span></label>{{ form.email }}{{ form.email.errors }}</div>
             <div><label for="{{ form.phone.id_for_label }}">Phone number <span aria-hidden="true">*</span></label>{{ form.phone }}{{ form.phone.errors }}</div>
@@ -52,7 +53,20 @@
         </section>
         <section class="checkout-section" aria-labelledby="checkout-address-title">
           <h2 id="checkout-address-title"><span>2</span> Delivery address</h2>
-          {% if checkout_customer %}<p><a data-live-shop href="{% url 'customer:addresses' %}">Use a saved address</a></p>{% endif %}
+          {% if checkout_customer %}
+            {{ saved_addresses|json_script:"checkout-saved-addresses" }}
+            <div class="checkout-fields checkout-delivery-only">
+              <div class="checkout-field-wide">
+                <label for="checkout-address-choice">Saved address</label>
+                <select id="checkout-address-choice">
+                  <option value="">Enter a new address</option>
+                  {% for address in saved_addresses %}
+                    <option value="{{ address.id }}"{% if address.id == selected_address %} selected{% endif %}>{{ address.label }}{% if address.is_default %} (default){% endif %}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          {% endif %}
           <div class="checkout-fields">
             <div><label for="{{ form.first_name.id_for_label }}">First name <span aria-hidden="true">*</span></label>{{ form.first_name }}{{ form.first_name.errors }}</div>
             <div><label for="{{ form.last_name.id_for_label }}">Last name <span aria-hidden="true">*</span></label>{{ form.last_name }}{{ form.last_name.errors }}</div>
@@ -61,6 +75,12 @@
             <div class="checkout-delivery-only"><label for="{{ form.city.id_for_label }}">City <span aria-hidden="true">*</span></label>{{ form.city }}{{ form.city.errors }}</div>
             <div class="checkout-delivery-only"><label for="{{ form.postal_code.id_for_label }}">Postal code <small>(optional)</small></label>{{ form.postal_code }}{{ form.postal_code.errors }}</div>
             <div class="checkout-field-wide"><label for="{{ form.notes.id_for_label }}">Delivery instructions <small>(optional)</small></label>{{ form.notes }}{{ form.notes.errors }}</div>
+            {% if checkout_customer %}
+              <div class="checkout-field-wide checkout-delivery-only">
+                <label class="checkout-save-address">{{ form.save_address }} {{ form.save_address.label }}</label>
+                <div id="checkout-address-label" hidden>{{ form.address_label.as_field_group }}</div>
+              </div>
+            {% endif %}
           </div>
         </section>
         <section class="checkout-section" aria-labelledby="checkout-delivery-title">

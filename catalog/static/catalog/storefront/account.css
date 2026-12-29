@@ -1,0 +1,117 @@
+.customer-form { max-width: 32rem; }
+.customer-form > div { margin-block: 0 1rem; }
+.customer-form label { display: block; font-weight: 600; }
+.customer-form :is(input:not([type="hidden"], [type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .8rem;
+  border: 1px solid #aebdb4;
+  border-radius: 6px;
+}
+.customer-form button {
+  background: #1b8057;
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: .65rem 1.15rem;
+}
+.customer-form .errorlist { color: #a12020; }
+.customer-form .helptext { display: block; }
+.storefront-policy-page article:has(> .customer-account-layout) { max-width: none; }
+.customer-account-layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+.customer-account-sidebar, .customer-account-main {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #d9e2dc;
+  border-radius: 14px;
+}
+.customer-account-main { padding: clamp(.75rem, 2.4vw, 1.5rem); overflow-wrap: anywhere; }
+.customer-account-menu { padding: .8rem; }
+.customer-account-menu summary { display: none; font-weight: 700; cursor: pointer; }
+.customer-account-identity {
+  display: grid;
+  padding: .4rem .55rem .8rem;
+  border-bottom: 1px solid #d9e2dc;
+  overflow-wrap: anywhere;
+}
+.customer-account-menu h2 {
+  margin: 1rem .55rem .2rem;
+  color: #576c61;
+  font-size: .72rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.customer-account-menu ul { margin: 0; padding: 0; list-style: none; }
+.customer-account-menu a {
+  display: block;
+  padding: .5rem .55rem;
+  border-radius: 7px;
+  color: #253a30;
+}
+.customer-account-menu a:is([aria-current="page"], :hover) { color: #164a35; background: #e9f5eb; }
+.customer-account-menu form { margin-top: 1rem; }
+.customer-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+}
+.customer-account-actions form { margin: 0; }
+.customer-account-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+.storefront-policy-page .customer-account-card {
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid #d9e2dc;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.customer-account-metrics, .customer-account-previous { margin-block: 1rem; }
+.customer-account-card h2 { font-size: 1.125rem; }
+.customer-account-message {
+  padding: .65rem 1rem;
+  background: #e9f5eb;
+  color: #164a35;
+  border-radius: 8px;
+}
+@media (max-width: 768px) {
+  .customer-account-layout { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .customer-account-menu summary { display: list-item; }
+  .customer-account-main .receipt-table-scroll > .receipt-table { min-width: 0; }
+  .customer-account-main .receipt-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .customer-account-main .receipt-table :is(tbody, tr) { display: block; }
+  .customer-account-main .receipt-table tbody tr { padding: .5rem; border-bottom: 1px solid #e7ece8; }
+  .customer-account-main .receipt-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: .5rem;
+    width: auto;
+    padding: .3rem;
+    border: 0;
+  }
+  .customer-account-main .receipt-table tbody td:first-child { display: block; }
+  .customer-account-main .receipt-table td[data-label]::before { content: attr(data-label); }
+}
+@media (max-width: 600px) {
+  .storefront-wishlist-status {
+    inset-inline: 1rem;
+    width: fit-content;
+    margin-inline: auto;
+    text-align: center;
+  }
+}
