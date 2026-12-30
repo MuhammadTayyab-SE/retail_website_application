@@ -374,3 +374,21 @@
 }
 .customer-account-order-summary .customer-account-order-coupon { grid-column: 1 / -1; }
 .customer-account-order-coupon dd { color: #1c6f42; }
+
+.customer-list-picker > div, .customer-list-picker details > div { margin-block: 0 1rem; }
+.customer-account-main .customer-form .customer-list-choice {
+  display: flex; justify-content: flex-start; width: 100%; min-height: 60px; margin-bottom: 10px; padding: 8px 14px;
+  border-color: #bdd5c9; background: #fff; color: var(--account-ink); font-size: 16px; text-align: start; gap: 12px;
+}
+.customer-list-choice .customer-account-grow {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; overflow-wrap: anywhere;
+}
+.customer-list-choice > .customer-account-icon { flex-shrink: 0; color: var(--account-green); }
+.customer-account-main .customer-form .customer-list-choice:is(:hover, :focus-visible) { background: var(--account-mint); color: var(--account-deep); }
+.customer-list-picker summary::after { content: "\25BE"; margin-inline-start: 6px; }
+.customer-list-new { margin-top: 18px; }
+.customer-list-new > div { display: flex; gap: 10px; }
+.customer-form .customer-list-new input { flex: 1; }
+.customer-list-new button { flex-shrink: 0; }
+.customer-list-picker summary { min-height: 44px; padding-block: 10px; color: var(--account-green); font-weight: 650; cursor: pointer; }
+@media (max-width: 480px) { .customer-list-new > div { flex-direction: column; } }

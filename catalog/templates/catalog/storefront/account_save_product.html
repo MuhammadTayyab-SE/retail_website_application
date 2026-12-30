@@ -1,0 +1,35 @@
+{% extends "catalog/storefront/account_form.html" %}
+
+{% block account_heading %}
+  <header class="customer-account-heading">
+    <div><h1>{{ page_title }}</h1><p>Choose a list for <strong>{{ product.name }}</strong>.</p></div>
+  </header>
+{% endblock %}
+
+{% block account_content %}
+  <form method="post" class="customer-form customer-list-picker" data-live-form>
+    {% csrf_token %}
+    {# The first submit button handles Enter, so it must not pick a list. #}
+    <button type="submit" data-live-shop hidden></button>
+    {{ form.non_field_errors }}
+    {{ form.shopping_list.errors }}
+    {% for list in shopping_lists %}
+      <button type="submit" class="customer-list-choice" name="shopping_list" value="{{ list.pk }}" data-live-shop>
+        <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='list' only %}</span>
+        <span class="customer-account-grow"><span>{{ list.name }}</span>{% if list.has_product %} <span class="customer-account-badge customer-account-badge--green">Already saved</span>{% endif %}</span>
+        {% include 'catalog/storefront/account_icon.html' with icon='plus' only %}
+      </button>
+    {% endfor %}
+    <div class="customer-list-new">
+      <label for="{{ form.new_list.id_for_label }}">{% if shopping_lists %}Or create a new list{% else %}Create your first list{% endif %}</label>
+      {{ form.new_list.errors }}
+      <div>{{ form.new_list }}<button type="submit" data-live-shop>Create and save</button></div>
+    </div>
+    <details{% if form.variant.errors or form.quantity.errors %} open{% endif %}>
+      <summary>Option and quantity (optional)</summary>
+      <div>{{ form.variant.as_field_group }}</div>
+      <div>{{ form.quantity.as_field_group }}</div>
+    </details>
+  </form>
+  <p><a href="{% url 'product-detail' product.pk %}" data-live-shop>Back to {{ product.name }}</a></p>
+{% endblock %}

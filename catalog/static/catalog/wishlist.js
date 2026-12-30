@@ -34,8 +34,6 @@
       button.setAttribute('aria-pressed', String(isSaved));
       button.setAttribute('aria-label', label + ': ' + button.dataset.wishName);
       button.title = label;
-      const text = button.querySelector('[data-wish-label]');
-      if (text) text.textContent = isSaved ? 'Saved to wishlist' : label;
     });
     if (root !== document) return;
     document.querySelectorAll('[data-wishlist-count]').forEach(count => {

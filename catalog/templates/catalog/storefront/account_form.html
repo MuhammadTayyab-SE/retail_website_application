@@ -5,7 +5,7 @@
 {% block page_heading %}{% if request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'signup' %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block extra_head %}
-  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=10">
   {% if account_navigation %}<script defer src="{% static 'catalog/storefront/account-menu.js' %}?v=1"></script>{% endif %}
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
   <style>

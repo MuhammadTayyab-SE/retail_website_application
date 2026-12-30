@@ -5,7 +5,7 @@
     {% else %}
       <div class="storefront-product-card">
         <div class="storefront-product-card__media">
-          {% include 'catalog/storefront/wishlist-button.html' with wish_product_id=pk wish_product_name="Unavailable product" wishlist_card=True only %}
+          {% include 'catalog/storefront/product-image-actions.html' with wish_product_id=pk wish_product_name="Unavailable product" wishlist_card=True only %}
         </div>
         <div class="storefront-product-card__body">
           <h3 class="product-title" title="Unavailable product">Unavailable product</h3>

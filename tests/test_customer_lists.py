@@ -96,6 +96,55 @@ class CustomerListTests(TestCase):
         self.assertEqual(response.json()["products"], [])
         self.assertFalse(wishlist.items.exists())
 
+    def test_product_images_offer_lists_only_to_signed_in_customers(self):
+        save_url = reverse("customer:save-product", args=[self.product.pk])
+        staff = Client()
+        staff.force_login(get_user_model().objects.create_user("clerk", is_staff=True))
+        pages = (
+            reverse("shop"),
+            reverse("product-detail", args=[self.product.pk]),
+            reverse("wishlist-products") + f"?ids={self.product.pk}",
+        )
+        for page in pages:
+            with self.subTest(page=page):
+                self.assertContains(
+                    self.client.get(page, secure=True), f'href="{save_url}"', count=1
+                )
+                for visitor in (Client(), staff):
+                    response = visitor.get(page, secure=True)
+                    self.assertNotContains(response, save_url)
+                    self.assertContains(response, f'data-wish-product="{self.product.pk}"', count=1)
+
+    def test_list_picker_saves_in_one_press_and_marks_lists_that_have_the_product(self):
+        route = reverse("customer:save-product", args=[self.product.pk])
+        weekly = self.named_list("Weekly groceries")
+        page = self.client.get(route, secure=True)
+        self.assertContains(page, f'name="shopping_list" value="{weekly.pk}"', count=1)
+        self.assertNotContains(page, "Already saved")
+        self.assertFalse(self.profile.shopping_lists.filter(is_wishlist=True).exists())
+        self.assertEqual(page.context["form"].initial["variant"], self.variant)
+        self.save(weekly, variant=self.variant)
+        self.assertEqual(weekly.items.get().quantity, 1)
+        self.assertContains(self.client.get(route, secure=True), "Already saved", count=1)
+
+    def test_list_picker_can_create_a_list_and_reuses_an_existing_name(self):
+        route = reverse("customer:save-product", args=[self.product.pk])
+        for name in ("Party", "PARTY"):
+            response = self.client.post(route, {"new_list": name}, secure=True)
+            party = self.profile.shopping_lists.get(name="Party")
+            self.assertRedirects(
+                response,
+                reverse("customer:list-detail", args=[party.pk]),
+                fetch_redirect_response=False,
+            )
+        self.assertEqual(party.items.count(), 1)
+        for data, error in (
+            ({}, "Choose a list or enter a name for a new one."),
+            ({"new_list": "Wishlist"}, "Choose a name other than Wishlist."),
+        ):
+            self.assertContains(self.client.post(route, data, secure=True), error)
+        self.assertEqual(self.profile.shopping_lists.count(), 1)
+
     def test_list_and_entry_actions_require_ownership(self):
         shopping_list = self.named_list("Private list")
         self.save(shopping_list, variant=self.variant, quantity="1")

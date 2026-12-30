@@ -19,7 +19,7 @@ from access.customer_views import (
 from catalog.inventory import VARIANTS_WITH_STOCK, quantity_text
 from catalog.models import Product, ProductVariant
 from checkout.customer_cart import add_to_cart
-from checkout.models import CustomerCart
+from checkout.models import CustomerCart, ShoppingListItem
 from checkout.services import CheckoutError
 from checkout.views import request_json
 
@@ -69,12 +69,22 @@ class SelectionForm(forms.Form):
 
 
 class SaveProductForm(SelectionForm):
-    shopping_list = forms.ModelChoiceField(queryset=None, label="Shopping list")
-    field_order = ("shopping_list", "variant", "quantity")
+    shopping_list = forms.ModelChoiceField(queryset=None, required=False)
+    new_list = forms.CharField(max_length=80, required=False, label="New list name")
 
     def __init__(self, *args, profile, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["shopping_list"].queryset = profile.shopping_lists.all()
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("shopping_list") and not self.errors.keys() & {"shopping_list", "new_list"}:
+            name = data.get("new_list", "")
+            if not name:
+                self.add_error(None, "Choose a list or enter a name for a new one.")
+            elif name.casefold() == "wishlist":
+                self.add_error("new_list", "Choose a name other than Wishlist.")
+        return data
 
 
 def default_wishlist(profile):
@@ -279,19 +289,27 @@ def list_delete(request, profile, pk):
 @customer_required
 def save_product(request, profile, product_id):
     product = get_object_or_404(Product.objects.visible(), pk=product_id)
-    selected = default_wishlist(profile)
+    options = product.variants.filter(is_active=True)[:2]
     form = SaveProductForm(
         request.POST if request.method == "POST" else None,
         profile=profile,
         product=product,
-        initial={"shopping_list": selected},
+        # A product with one option needs no choice before it can go in the cart.
+        initial={"variant": options[0] if len(options) == 1 else None},
     )
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         with transaction.atomic():
-            target = get_object_or_404(
-                profile.shopping_lists.select_for_update(), pk=data["shopping_list"].pk
-            )
+            owned = profile.shopping_lists.select_for_update()
+            if data["shopping_list"]:
+                target = get_object_or_404(owned, pk=data["shopping_list"].pk)
+            else:
+                # Locking the profile keeps a double tap from creating the list twice.
+                type(profile).objects.select_for_update().get(pk=profile.pk)
+                name = data["new_list"]
+                target = owned.filter(name__iexact=name).first() or profile.shopping_lists.create(
+                    name=name
+                )
             target.items.update_or_create(
                 product=product,
                 variant=data["variant"],
@@ -299,8 +317,19 @@ def save_product(request, profile, product_id):
             )
         messages.success(request, f"{product.name} was saved to {target.name}.")
         return redirect("customer:list-detail", pk=target.pk)
-    return account_form(
-        request, "Save product", "Save product", form, notice=product.name, account_navigation=True
+    saved = ShoppingListItem.objects.filter(shopping_list=OuterRef("pk"), product=product)
+    return render(
+        request,
+        "catalog/storefront/account_save_product.html",
+        {
+            "page_title": "Add to a list",
+            "account_navigation": True,
+            "form": form,
+            "product": product,
+            "shopping_lists": profile.shopping_lists.filter(is_wishlist=False).annotate(
+                has_product=Exists(saved)
+            ),
+        },
     )
 
 
