@@ -1,8 +1,9 @@
 <ol class="customer-account-timeline" aria-label="Fulfillment steps">
   {% for step in steps %}
-    <li{% if step.state == 'current' %} aria-current="step"{% endif %}{% if step.state == 'completed' %} class="customer-account-step-recorded"{% endif %}>
+    <li{% if step.state == 'current' %} aria-current="step"{% endif %}{% if step.state == 'completed' %} class="customer-account-step-recorded"{% elif step.state == 'exception' %} class="customer-account-step-exception"{% endif %}>
       <span class="customer-account-tile" aria-hidden="true">
         {% if step.state == 'completed' %}{% include 'catalog/storefront/account_icon.html' with icon='check' only %}
+        {% elif step.state == 'exception' %}&times;
         {% elif step.state == 'current' %}{{ forloop.counter }}
         {% else %}&middot;{% endif %}
       </span>

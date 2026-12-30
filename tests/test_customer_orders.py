@@ -261,18 +261,46 @@ class CustomerOrderHistoryTests(TestCase):
                 self.order.refresh_from_db()
                 self.assertEqual(self.order.status, next_status)
 
-    def test_terminal_pickup_and_cancelled_orders_have_no_current_step(self):
-        self.order.delivery_method = "pickup"
-        for status, expected in (("collected", "completed"), ("cancelled", "not_reached")):
-            with self.subTest(status=status):
+    def test_successful_fulfillment_completes_every_milestone(self):
+        for method, status in (("pickup", "collected"), ("delivery", "delivered")):
+            with self.subTest(method=method):
+                self.order.delivery_method = method
                 self.order.status = status
                 self.order.save(update_fields=["delivery_method", "status"])
                 response = self.client.get(self.detail_url(), secure=True)
-                steps = {step["status"]: step for step in response.context["order_progress"]}
+                steps = response.context["order_progress"]
+                self.assertEqual(steps[-1]["status"], status)
+                self.assertTrue(all(step["state"] == "completed" for step in steps))
+                self.assertIsNone(steps[-1]["time"])
                 self.assertNotContains(response, 'aria-current="step"')
-                self.assertNotIn("shipped", steps)
-                self.assertEqual(steps["collected"]["state"], expected)
-                self.assertEqual(steps["placed"]["state"], "completed")
+
+    def test_cancellation_from_dispatch_ends_with_a_cross_after_completed_steps(self):
+        self.order.status = "cancelled"
+        self.order.save(update_fields=["status"])
+        record(
+            "status_change",
+            "checkout.order",
+            self.order.pk,
+            details={"from": "shipped", "to": "cancelled"},
+        )
+        response = self.client.get(self.detail_url(), secure=True)
+        steps = response.context["order_progress"]
+        self.assertEqual(
+            [step["status"] for step in steps],
+            [
+                "placed",
+                "confirmed",
+                "processing",
+                "ready_for_dispatch",
+                "shipped",
+                "cancelled",
+            ],
+        )
+        self.assertTrue(all(step["state"] == "completed" for step in steps[:-1]))
+        self.assertEqual(steps[-1]["state"], "exception")
+        self.assertIsNotNone(steps[-1]["time"])
+        self.assertContains(response, 'class="customer-account-step-exception"')
+        self.assertNotContains(response, 'aria-current="step"')
 
     def test_cancellation_restores_inventory_once_and_respects_status_and_payment(self):
         self.order.payment_status = "paid"

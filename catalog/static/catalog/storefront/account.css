@@ -134,6 +134,13 @@
   z-index: 1; width: 30px; height: 30px; border-radius: 50%; background: #edf1ee; color: var(--account-muted);
 }
 .customer-account-timeline .customer-account-step-recorded .customer-account-tile { background: var(--account-mint); color: var(--account-green); }
+.customer-account-timeline .customer-account-step-recorded { color: var(--account-green); }
+.customer-account-timeline .customer-account-step-recorded::before,
+.customer-account-timeline .customer-account-step-exception::before { background: var(--account-green); }
+.customer-account-timeline .customer-account-step-exception { color: #a1262c; }
+.customer-account-timeline .customer-account-step-exception .customer-account-tile {
+  background: #a1262c; color: #fff; font-size: 20px; line-height: 1;
+}
 .customer-account-timeline [aria-current="step"] .customer-account-tile { background: var(--account-green); color: #fff; }
 .customer-account-timeline [aria-current="step"] strong { color: var(--account-deep); }
 .customer-account-main > .customer-form {

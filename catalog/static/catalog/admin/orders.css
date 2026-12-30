@@ -104,9 +104,13 @@
 .orders-progress li:first-child::before { left:50%; }
 .orders-progress li:last-child::before { right:50%; }
 .orders-progress li > span { position:relative; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#eef2f7; border:3px solid #fff; font-size:11px; font-weight:650; }
-.orders-progress .is-current,.orders-progress .is-done { color:var(--accent); }
-.orders-progress .is-current > span,.orders-progress .is-done > span { background:var(--accent); color:#fff; }
-.orders-progress .is-done::before { background:var(--accent); }
+.orders-progress .is-current { color:var(--accent); }
+.orders-progress .is-current > span { background:var(--accent); color:#fff; }
+.orders-progress .is-done { color:#08765a; }
+.orders-progress .is-done > span,.orders-progress .is-done::before { background:#08765a; color:#fff; }
+.orders-progress .is-exception { color:#a1262c; }
+.orders-progress .is-exception > span { background:#a1262c; color:#fff; font-size:20px; }
+.orders-progress .is-exception::before { background:#08765a; }
 .orders-status-form,.orders-payment-form,.orders-note-form { display:grid; gap:12px; }
 .orders-status-form select,.orders-status-form textarea,.orders-note-form textarea { width:100%; }
 .orders-status-form fieldset { display:grid; gap:10px; margin:0; padding:13px; border:1px solid var(--border); border-radius:8px; }

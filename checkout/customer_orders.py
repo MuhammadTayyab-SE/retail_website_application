@@ -98,21 +98,33 @@ def order_timeline(order):
             action__in=("status_change", "cash_collected"),
         )
         .order_by("-occurred_at", "-pk")
-        .values_list("action", "occurred_at", "details__to")[:50]
+        .values_list("action", "occurred_at", "details__to", "details__from")[:50]
     )
-    for action, occurred_at, status in reversed(events):
+    for action, occurred_at, status, previous_status in reversed(events):
         label = (
             "Cash payment recorded" if action == "cash_collected" else ORDER_STATUSES.get(status)
         )
         if label:
-            entries.append({"label": label, "time": occurred_at, "status": status})
+            entries.append(
+                {
+                    "label": label,
+                    "time": occurred_at,
+                    "status": status,
+                    "previous_status": previous_status,
+                }
+            )
     return entries
 
 
 def tracking_steps(order, timeline=None):
     if timeline is None:
         timeline = order_timeline(order)
-    return fulfillment_steps(order, {entry["status"]: entry["time"] for entry in timeline})
+    status_entries = {entry["status"]: entry for entry in timeline}
+    return fulfillment_steps(
+        order,
+        {status: entry["time"] for status, entry in status_entries.items()},
+        status_entries.get(order.status, {}).get("previous_status"),
+    )
 
 
 def customer_can_cancel(order):

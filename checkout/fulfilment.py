@@ -38,29 +38,46 @@ FAILED_ORDER_STATUSES = frozenset({"failed", "pickup_failed"})
 ACTIVE_ORDER_STATUSES = PRE_DISPATCH_CANCELLATION_STATUSES | FAILED_ORDER_STATUSES | {"shipped"}
 
 
-def fulfillment_steps(order, recorded_times):
+def fulfillment_steps(order, recorded_times, previous_status=None):
     path = STATUS_PATHS.get(order.delivery_method, STATUS_PATHS["delivery"])
     status = order.status
-    if status == "returned" and order.delivery_method == "delivery":
+    is_return = status == "returned" and order.delivery_method == "delivery"
+    is_exception = status in FAILED_ORDER_STATUSES | {"cancelled", "rejected"}
+    if is_return:
         path = [*path[:-1], "returned"]
+    elif is_exception:
+        last_reached = {
+            "failed": "shipped",
+            "pickup_failed": "ready_for_pickup",
+            "delivery_review": "placed",
+        }
+        milestone = last_reached.get(previous_status, previous_status)
+        if milestone not in path:
+            milestone = last_reached.get(status)
+        if milestone not in path:
+            milestone = next((step for step in reversed(path) if step in recorded_times), "placed")
+        path = [*path[: path.index(milestone) + 1], status]
+
     stopped = status not in path and status not in {"delivery_review", "complete"}
-    reached = path[-1] if status == "complete" else status
+    finished = is_return or is_exception or status in COMPLETED_ORDER_STATUSES
     current = {
         "placed": "confirmed",
         "delivery_review": "confirmed",
         "confirmed": "processing",
     }.get(status, status)
-    if stopped or status in COMPLETED_ORDER_STATUSES or status == "returned":
+    if stopped or finished:
         current = None
 
     steps = []
     for step in path:
         time = order.created_at if step == "placed" else recorded_times.get(step)
-        if step == current:
+        if is_exception and step == status:
+            state = "exception"
+        elif step == current:
             state = "current"
-        elif step == "placed" or step in recorded_times or step == reached:
+        elif finished or step == "placed" or step in recorded_times or step == status:
             state = "completed"
-        elif stopped or status == "returned":
+        elif stopped:
             state = "not_reached"
         else:
             state = "pending"

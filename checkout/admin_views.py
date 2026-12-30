@@ -611,6 +611,14 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
                 for event in reversed(events)
                 if event.action == "status_change"
             },
+            next(
+                (
+                    event.details.get("from")
+                    for event in events
+                    if event.action == "status_change" and event.details.get("to") == order.status
+                ),
+                None,
+            ),
         ),
     }
 

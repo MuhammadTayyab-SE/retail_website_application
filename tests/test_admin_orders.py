@@ -328,6 +328,13 @@ class AdminOrdersTests(TestCase):
                 detail = self.client.get(self.detail)
                 form = detail.context["status_form"]
                 self.assertContains(detail, label)
+                steps = detail.context["progress"]
+                self.assertEqual(steps[-2]["status"], start)
+                self.assertEqual(steps[-1]["status"], failed)
+                self.assertEqual(steps[-1]["state"], "exception")
+                self.assertTrue(all(step["state"] == "completed" for step in steps[:-1]))
+                self.assertContains(detail, 'class="is-exception"')
+                self.assertContains(detail, '<span aria-hidden="true">&times;</span>')
                 self.assertIn((start, retry_label), form.fields["status"].choices)
                 self.assertEqual(
                     self.update_status(
