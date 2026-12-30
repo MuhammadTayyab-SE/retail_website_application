@@ -45,7 +45,17 @@
 .customer-account-sidebar, .customer-account-card, .customer-account-quick {
   background: #fff; border: 1px solid var(--account-line); border-radius: 13px;
 }
-.customer-account-sidebar { position: sticky; top: 163px; min-width: 0; }
+.customer-account-sidebar {
+  /* 207px sticky store header plus a 16px gap. */
+  --account-menu-top: 223px;
+  position: sticky; top: var(--account-menu-top); min-width: 0;
+  max-height: calc(100dvh - var(--account-menu-top) - 16px);
+  overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin;
+}
+@media (max-width: 1199px) {
+  /* The compact header scrolls away with the page. */
+  .customer-account-sidebar { --account-menu-top: 16px; }
+}
 .customer-account-main { min-width: 0; overflow-wrap: anywhere; display: grid; gap: 18px; }
 .customer-account-row small, .customer-account-quick small {
   display: block; color: var(--account-muted); font-size: 12px;
