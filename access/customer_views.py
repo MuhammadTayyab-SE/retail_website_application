@@ -16,6 +16,7 @@ from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
@@ -47,6 +48,7 @@ from checkout.fulfilment import (
     COMPLETED_ORDER_STATUSES,
 )
 from checkout.models import Order, OrderItem, ShoppingListItem
+from config.dashboard import STORE_TIMEZONE
 
 EMAIL_NOTICE = "If the address is eligible, we will send an email with the next step."
 DELIVERY_UNAVAILABLE = "Email is temporarily unavailable. Please try again later."
@@ -65,7 +67,9 @@ def account_page(view):
         elif not settings.DEBUG and not settings.CUSTOMER_ACCOUNT_ORIGIN:
             response = HttpResponse("Customer accounts are temporarily unavailable.", status=503)
         else:
-            response = view(request, *args, **kwargs)
+            # Order dates and date filters must follow the store's day, not UTC.
+            with timezone.override(STORE_TIMEZONE):
+                response = view(request, *args, **kwargs)
         response["Referrer-Policy"] = "strict-origin"
         return response
 
