@@ -64,6 +64,20 @@ class Home02QARegressionTests(SimpleTestCase):
                 ):
                     self.assertNotIn(placeholder, html)
 
+    def test_mobile_menu_links_to_all_categories_below_shop(self):
+        html = render_to_string("catalog/home02/snapshot/header.html")
+        self.assertIn('<svg viewBox="0 0 24 24" aria-hidden="true">', html)
+        self.assertIn('aria-label="Open store menu"', html)
+        self.assertIn('<path d="M4 6h16M4 12h16M4 18h16"/></svg>', html)
+        self.assertNotIn("</svg> Menu", html)
+        self.assertNotIn("storefront-mobile-categories", html)
+        mobile_nav = html.split('id="storefront-mobile-menu"', 1)[1]
+        self.assertIn('href="/categories/" data-live-shop>Categories</a>', mobile_nav)
+        self.assertLess(mobile_nav.index(">Shop</a>"), mobile_nav.index(">Categories</a>"))
+        self.assertLess(
+            mobile_nav.index(">Categories</a>"), mobile_nav.index(">Deals &amp; Offers</a>")
+        )
+
     def test_category_cards_and_header_options_link_to_shop_by_category_id(self):
         category = Category(pk=21, name="Food & pantry")
         entry = {"category": category, "path": category.name, "product_count": 2}

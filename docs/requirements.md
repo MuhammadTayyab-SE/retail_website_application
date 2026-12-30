@@ -82,8 +82,8 @@ Run and test everything locally. Production hosting, server OS, rollout, backup 
 ## Customer Account Management
 
 The Customer Account Management brief approves verified email/password and Google
-accounts, phone verification before both customer and guest checkout, explicit
-proof for guest order tracking and claims, Buy Again, private shopping lists and
+accounts, optional registration phones and valid E.164 checkout contact numbers,
+order-specific email proof for guest order tracking and claims, Buy Again, private shopping lists and
 wishlist, verified-purchaser reviews, deletion requests, and configurable
 authentication. See the [implementation backlog and discovery](features/customer-accounts.md)
 for acceptance and dependencies.

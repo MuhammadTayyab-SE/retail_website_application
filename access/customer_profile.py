@@ -23,16 +23,8 @@ from access.customer_forms import (
     CustomerPhoneForm,
     CustomerSignInForm,
 )
-from access.customer_phone import (
-    PhoneVerificationError,
-    consume_checkout_phone,
-    phone_backend,
-    phone_channels,
-    send_code,
-    verify_code,
-)
 from access.customer_views import account_form, account_page, customer_required
-from access.models import CustomerAuthSettings, CustomerProfile
+from access.models import CustomerProfile
 
 
 def workspace(request, title, **context):
@@ -83,33 +75,16 @@ def security(request, profile):
 @customer_required
 @sensitive_variables()
 def phone_change(request, profile):
-    configuration = CustomerAuthSettings.objects.filter(pk=1).first()
-    channels = phone_channels(configuration, phone_backend())
     form = CustomerPhoneForm(
         request.POST if request.method == "POST" else None,
         initial={"phone": profile.phone},
     )
-    form.fields["channel"].choices = [(channel, channel.label) for channel in channels]
     if request.method == "POST" and form.is_valid():
         phone = form.cleaned_data["phone"]
-        owner = f"profile:{request.session.session_key}"
-        if request.POST.get("action") == "send":
-            try:
-                message = send_code(request, owner, phone, form.cleaned_data["channel"])
-                messages.info(request, message)
-            except PhoneVerificationError as problem:
-                form.add_error(None, str(problem))
-        else:
-            with transaction.atomic():
-                if verify_code(request, owner, phone, form.cleaned_data["code"]):
-                    consume_checkout_phone(owner, request.user, phone)
-                    CustomerProfile.objects.filter(pk=profile.pk).update(
-                        phone=phone, phone_verified_at=timezone.now()
-                    )
-                    messages.success(request, "Your phone number was verified and saved.")
-                    return redirect("customer:profile")
-            form.add_error("code", "The verification code is invalid or expired.")
-    return workspace(request, "Change phone number", phone_form=form, phone_channels=channels)
+        profile.update_contact_phone(phone)
+        messages.success(request, "Your phone number was saved.")
+        return redirect("customer:profile")
+    return workspace(request, "Change phone number", phone_form=form)
 
 
 @account_page

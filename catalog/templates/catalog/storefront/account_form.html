@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_head %}
-  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=3">
 {% endblock %}
 
 {% block page_content %}
@@ -12,7 +12,7 @@
       <span aria-hidden="true">/</span><span>{% if dashboard %}Overview{% else %}{{ page_title }}{% endif %}</span>
     </nav>
     <div class="customer-account-layout">
-      {% include 'catalog/storefront/account_navigation.html' %}
+      <aside class="customer-account-sidebar">{% include 'catalog/storefront/account_navigation.html' %}</aside>
       <div class="customer-account-main">
         {% block account_heading %}
           {% if not dashboard %}

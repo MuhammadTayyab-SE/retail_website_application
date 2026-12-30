@@ -47,6 +47,14 @@ class CustomerProfile(models.Model):
     def __str__(self):
         return self.user.get_full_name() or f"Customer {self.pk}"
 
+    def update_contact_phone(self, phone):
+        return (
+            type(self)
+            .objects.filter(pk=self.pk)
+            .exclude(phone=phone)
+            .update(phone=phone, phone_verified_at=None)
+        )
+
     def clean(self):
         super().clean()
         self.email = self.email.strip().lower()
@@ -94,6 +102,7 @@ class CustomerAuthSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     registration_enabled = models.BooleanField(default=False)
     google_enabled = models.BooleanField(default=False)
+    default_phone_country = models.CharField(max_length=2, default="PK")
     sms_enabled = models.BooleanField(default=False)
     whatsapp_enabled = models.BooleanField(default=False)
     preferred_phone_channel = models.CharField(

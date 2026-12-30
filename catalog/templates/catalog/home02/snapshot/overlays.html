@@ -1,4 +1,5 @@
 {% load static %}
+{% if request.resolver_match.namespace != "customer" %}
 <div id="rtsb-cart-float-menu" class="rtsb-cart-float-menu  right_center style2 rtsb-flying-cart">
                 <div class="rtsb-cart-float-inner" role="button" tabindex="0" aria-label="Open cart" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
                     <span class="cart-icon">
@@ -11,6 +12,7 @@
                     </span>
                 </div>
             </div>
+{% endif %}
 <dialog id="homepage-cart-drawer" aria-labelledby="homepage-cart-title"{% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %} data-owned-cart-url="{% url 'customer:cart' %}" data-cart-csrf="{{ csrf_token }}"{% endif %}>
   <header class="homepage-cart-header">
     <span class="homepage-cart-bag" aria-hidden="true">{% include 'catalog/home02/snapshot/cart-icon.html' %}<span class="rtsb-cart-icon-num">0</span></span>

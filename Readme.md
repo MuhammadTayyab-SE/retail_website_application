@@ -248,39 +248,15 @@ account with an externally hosted email must confirm the storefront's
 verification email. Google-only customers can set a local password through
 the reset email if they lose access to Google or the administrator disables it.
 
-### Checkout contact numbers and account phone verification
+### Customer contact numbers
 
-Checkout accepts international numbers and stores them in E.164 format. Set
-`CUSTOMER_PHONE_REGION` to the store's two-letter numbering region if shoppers
-should be able to enter local numbers without a country code.
-
-Run `uv sync --frozen` in the worktree after pulling the checkout changes. The
-locked `phonenumberslite` package provides the `phonenumbers` import. Run Django
-with `uv run --frozen python manage.py` or the worktree's `.venv` interpreter.
-
-Apply access migration 0006. A production SMS/WhatsApp provider still needs to
-be selected and configured. Set `CUSTOMER_PHONE_BACKEND` to the import path of
-the retailer's configured backend class. The class implements
-`ready(channel)` for local configuration readiness and
-`send(channel=..., phone=..., code=...)` for delivery. The two channel
-identifiers are `sms` and `whatsapp`. Return true only on confirmed acceptance
-by the delivery service. Keep calls time-bounded and credentials in deployment
-secrets. Exclude verification requests and responses from body logging.
-
-After checking live delivery, enable the channel or channels in **Settings
-Overview → Customer authentication** and choose the preferred channel.
-Checkout requires a valid contact number from guests and signed-in customers. Verification is available separately in the customer account.
-If delivery fails, shoppers can retry or choose another enabled channel.
-Phone verification requests use HTTPS in production.
-
-For local account phone verification testing without a provider, set
-`CUSTOMER_DEV_PHONE_OUTBOX=true` in the worktree?s `.env`, leave
-`CUSTOMER_PHONE_BACKEND` empty, and enable SMS in Customer authentication.
-Restart Django. Request a code in the account?s phone form, then open the latest `.txt`
-file in `.local/customer-phone-outbox/` and enter its code. This requires
-debug mode, loopback storefront hosts and origin, and a local database.
-
-Schedule `purge_customer_auth_throttles` to clean up expired challenges.
+Run `uv sync --frozen` and apply migrations before serving the updated forms.
+The locked `phonenumberslite` package supplies international numbering metadata.
+Set **Default phone country** in **Settings Overview ? Customer authentication**.
+It starts at Pakistan. Existing international numbers keep their numbering country.
+Registration phone entry is optional. Checkout requires a valid contact number.
+The application stores valid submitted numbers in E.164 format. Editing a number
+does not modify historical order contacts. Existing verification history is retained.
 
 ### Guest order tracking and claims
 
@@ -292,7 +268,7 @@ removes expired order challenges.
 Guest tracking shows current status and recorded activity after confirmation.
 To claim a previous guest order, customers confirm the link sent to the address
 on that order and sign in with matching verified contact details. If contact
-details differ or the original email is missing, the store must handle the
+email addresses differ or the original email is missing, the store must handle the
 request through support.
 
 ### Saved carts and Buy Again

@@ -6,7 +6,6 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.core import signing
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -23,7 +22,6 @@ from access.customer_auth import (
     send_customer_email,
 )
 from access.customer_forms import CustomerEmailForm
-from access.customer_phone import normalize_phone
 from access.customer_views import account_form, account_page, customer_required
 from checkout.customer_orders import order_status_label, order_timeline
 from checkout.models import Order, OrderAccessChallenge
@@ -58,15 +56,9 @@ def order_contact_email(order):
 
 
 def eligible_claim(order, profile):
-    if not profile or not profile.email_verified_at or order_contact_email(order) != profile.email:
-        return False
-    phone = order.contact.get("phone")
-    if not phone:
-        return True
-    try:
-        return bool(profile.phone_verified_at and profile.phone == normalize_phone(phone))
-    except ValidationError:
-        return False
+    return bool(
+        profile and profile.email_verified_at and order_contact_email(order) == profile.email
+    )
 
 
 def queue_order_access(request, reference, email, *, claimant=None):
@@ -158,8 +150,7 @@ def claim_order(request, profile):
         account_navigation=True,
         notice=(
             "Enter the reference on your receipt. The order email must match your verified "
-            "account email. If the receipt has a phone number, verify that same number on "
-            "your account. The store can help if the details differ."
+            "account email. We'll send a confirmation link to the order contact address."
         ),
     )
 

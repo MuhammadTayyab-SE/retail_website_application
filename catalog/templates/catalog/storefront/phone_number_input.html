@@ -1,0 +1,15 @@
+<div class="international-phone" data-phone-input data-validate-url="{% url 'validate-contact-phone' %}">
+  <details class="international-phone__country">
+    <summary aria-label="Phone country, {{ phone_region }} +{{ calling_code }}"><span aria-hidden="true">{{ phone_region }} +{{ calling_code }}</span></summary>
+    <div class="international-phone__choices">
+      <input type="search" aria-label="Search countries" placeholder="Search by country or code" data-phone-search hidden>
+      <select name="{{ widget.name }}_region" size="7" aria-label="Phone country">
+        {% for region, code, example in phone_countries %}
+          <option value="{{ region }}" data-code="{{ code }}" data-example="{{ example }}"{% if phone_region == region %} selected{% endif %}>{{ region }} ({{ code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+  </details>
+  {% include 'django/forms/widgets/input.html' %}
+  <small class="international-phone__feedback" aria-live="polite" hidden></small>
+</div>

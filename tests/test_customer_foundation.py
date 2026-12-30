@@ -83,3 +83,19 @@ class CustomerFoundationTests(TestCase):
         )
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.email, "shopper@example.test")
+
+    def test_only_super_admin_can_edit_customer_contact_phone(self):
+        url = reverse("admin:access_customerprofile_contact_phone", args=[self.profile.pk])
+        self.role.permissions.add(Permission.objects.get(codename="view_customerprofile"))
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(
+            self.client.post(url, {"phone": "03231234567", "phone_region": "PK"}).status_code, 403
+        )
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(url), 'name="phone_region"')
+        result = self.client.post(url, {"phone": "0323-1234567", "phone_region": "PK"})
+        self.assertEqual(result.status_code, 302)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.phone, "+923231234567")
+        self.assertIsNone(self.profile.phone_verified_at)

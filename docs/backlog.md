@@ -170,7 +170,7 @@ See the [discovery report and acceptance criteria](features/customer-accounts.md
 | [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) | Add the customer identity foundation and admin directory | In QA | Discovery |
 | [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) | Configure customer authentication and verified email flows | In QA | [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) |
 | [ACCOUNT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/95) | Add Google sign-in and secure account linking | In QA | [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) |
-| [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) | Verify checkout phone numbers using SMS and WhatsApp | In QA | [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) |
+| [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) | Checkout phone ownership verification | Superseded by ACCOUNT-PHONE-01 and ACCOUNT-PHONE-02 | ACCOUNT-02 |
 | [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) | Build account navigation, dashboard, profile and addresses | In QA | ACCOUNT-02, ACCOUNT-04 |
 | [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) | Add customer order history, timeline and receipts | In QA | [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) |
 | [ACCOUNT-07](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/99) | Add verified guest tracking and previous-order claims | In QA | ACCOUNT-04, ACCOUNT-06 |
@@ -181,6 +181,14 @@ See the [discovery report and acceptance criteria](features/customer-accounts.md
 | [ACCOUNT-12](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/104) | Add order notifications and channel administration | Backlog | ACCOUNT-06, ACCOUNT-07, ACCOUNT-10 |
 | [ACCOUNT-13](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/105) | Add account deletion requests and customer support actions | Backlog | ACCOUNT-05, ACCOUNT-06, ACCOUNT-10 |
 | [ACCOUNT-14](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/106) | Run independent customer account QA and document rollout | Backlog | ACCOUNT-03, ACCOUNT-04, ACCOUNT-07, ACCOUNT-09, ACCOUNT-10, ACCOUNT-11, ACCOUNT-12, ACCOUNT-13 |
+
+### Storefront navigation and contact phone revisions
+
+| Ticket | State | Dependencies | Acceptance criteria |
+| --- | --- | --- | --- |
+| ACCOUNT-NAV-01 | In Development | ACCOUNT-05, ACCOUNT-09 | Hamburger always opens storefront navigation. The verified customer's profile opens the same account links as the desktop sidebar. Mobile drawers support keyboard dismissal, outside dismissal and independent scrolling. Account pages retain the header cart and hide the floating cart. Returns, reviews and notifications require ACCOUNT-10, ACCOUNT-11 and ACCOUNT-12 respectively. |
+| ACCOUNT-PHONE-01 | In Development | ACCOUNT-02 | Customer authentication settings expose a retailer-local default phone country, initially Pakistan. A shared field uses maintained country metadata, preserves existing international values and stores valid submissions in E.164 format. |
+| ACCOUNT-PHONE-02 | In Development | ACCOUNT-PHONE-01, ACCOUNT-03, ACCOUNT-07 | Registration, profile, address, admin and checkout reuse the field. Phone ownership verification is retired from customer routes and admin settings. Guest order claims rely on the verified order contact email and the existing time-limited confirmation link. |
 
 ## Bug ticket template
 

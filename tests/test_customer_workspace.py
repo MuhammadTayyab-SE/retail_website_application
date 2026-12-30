@@ -8,8 +8,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from access.models import CustomerAuthSettings, CustomerEmailRequest, CustomerProfile
-from tests.customer_phone_fixtures import TestPhoneBackend
+from access.models import CustomerEmailRequest, CustomerProfile
 
 
 @override_settings(
@@ -19,7 +18,6 @@ from tests.customer_phone_fixtures import TestPhoneBackend
     EMAIL_HOST="smtp.example.test",
     DEFAULT_FROM_EMAIL="help@example.test",
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-    CUSTOMER_PHONE_BACKEND="tests.customer_phone_fixtures.TestPhoneBackend",
 )
 class CustomerWorkspaceTests(TestCase):
     password = "Original-Passphrase!58"
@@ -138,25 +136,35 @@ class CustomerWorkspaceTests(TestCase):
         self.assertEqual(mail.outbox[-1].to, ["shopper@example.test"])
         self.assertIn("email changed", mail.outbox[-1].subject)
 
-    def test_profile_phone_uses_separate_challenge_and_is_only_saved_on_verification(self):
-        CustomerAuthSettings.objects.filter(pk=1).update(sms_enabled=True)
+    def test_profile_phone_saves_a_normalized_number_without_verification(self):
         route = reverse("customer:phone-change")
-        phone = "+923001234567"
-        self.client.post(route, {"action": "send", "phone": phone, "channel": "sms"}, secure=True)
-        code = TestPhoneBackend.outbox[-1][2]
-        not_checkout_code = self.client.post(
-            reverse("checkout-phone"),
-            {"action": "verify", "phone": phone, "code": code},
-            content_type="application/json",
-            secure=True,
-        )
-        self.assertEqual(not_checkout_code.status_code, 400)
+        self.assertContains(self.client.get(route, secure=True), 'name="phone_region"')
+        invalid = self.client.post(route, {"phone": "invalid", "phone_region": "PK"}, secure=True)
+        self.assertContains(invalid, "Enter a valid Pakistani mobile number")
         self.profile.refresh_from_db()
         self.assertFalse(self.profile.phone)
-        self.client.post(route, {"action": "verify", "phone": phone, "code": code}, secure=True)
+        response = self.client.post(
+            route, {"phone": "0323-1234567", "phone_region": "PK"}, secure=True
+        )
+        self.assertEqual(response["Location"], reverse("customer:profile"))
         self.profile.refresh_from_db()
-        self.assertEqual(self.profile.phone, phone)
-        self.assertIsNotNone(self.profile.phone_verified_at)
+        self.assertEqual(self.profile.phone, "+923231234567")
+        self.assertIsNone(self.profile.phone_verified_at)
+
+    def test_navigation_keeps_the_store_and_account_menus_separate(self):
+        account = self.client.get(reverse("customer:addresses"), secure=True)
+        self.assertContains(account, 'id="storefront-account-drawer"')
+        self.assertContains(account, 'id="storefront-mobile-menu"')
+        self.assertContains(account, 'class="customer-account-sidebar"')
+        self.assertNotContains(account, 'id="rtsb-cart-float-menu"')
+        self.assertContains(account, 'aria-controls="homepage-cart-drawer"')
+        self.assertContains(account, 'href="/account/addresses/" aria-current="page"', count=3)
+        home = self.client.get(reverse("home"), secure=True)
+        self.assertContains(home, 'id="storefront-account-drawer"')
+        self.assertContains(home, 'id="rtsb-cart-float-menu"')
+        guest = Client().get(reverse("home"), secure=True)
+        self.assertContains(guest, 'href="/account/sign-in/" aria-label="Customer account"')
+        self.assertNotContains(guest, 'id="storefront-account-drawer"')
 
     def test_account_navigation_requires_verified_identity(self):
         guest = Client()

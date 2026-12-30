@@ -2,8 +2,12 @@
 {% storefront_header_categories as homepage_categories %}
 <link rel="stylesheet" href="{% static 'catalog/storefront-integration.css' %}?v=14">
 <script defer src="{% static 'catalog/wishlist.js' %}?v=2"></script>
-<link rel="stylesheet" href="{% static 'catalog/storefront-navigation.css' %}?v=2">
-<script defer src="{% static 'catalog/storefront-navigation.js' %}?v=1"></script>
+<link rel="stylesheet" href="{% static 'catalog/storefront-navigation.css' %}?v=3">
+<script defer src="{% static 'catalog/storefront-navigation.js' %}?v=2"></script>
+{% if form.phone or phone_form or request.resolver_match.url_name == 'checkout' %}
+  <link rel="stylesheet" href="{% static 'catalog/storefront/phone-number.css' %}?v=1">
+  <script defer src="{% static 'catalog/storefront/phone-number.js' %}?v=1"></script>
+{% endif %}
 <div id="page" class="site">
   <a class="skip-link screen-reader-text" href="#content">Skip to content</a>
   {% storefront_utility %}

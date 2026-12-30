@@ -2,7 +2,7 @@
 <nav class="storefront-nav" aria-label="Store navigation">
   {% if not mobile %}{% include 'catalog/home02/snapshot/header-categories.html' %}{% endif %}
   <ul class="storefront-nav__links">
-    <li><a href="{% url 'home' %}" data-live-catalogue{% if current_page == 'home' %} aria-current="page"{% endif %}>Home</a></li>
+    <li><a href="{% url 'home' %}" data-live-catalogue{% if current_page == 'home' and request.resolver_match.namespace != 'customer' %} aria-current="page"{% endif %}>Home</a></li>
     <li><a href="{% url 'shop' %}" data-live-shop{% if current_page == 'shop' and not request.GET.deals and request.GET.sort != 'latest' %} aria-current="page"{% endif %}>Shop</a></li>
     {% if mobile %}
     <li><a href="{% url 'category-list' %}" data-live-shop{% if current_page == 'category-list' %} aria-current="page"{% endif %}>Categories</a></li>

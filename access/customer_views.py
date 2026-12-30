@@ -131,7 +131,7 @@ def signup(request):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         if allowed_attempt(request, "signup", data["email"], subject_limit=4, ip_limit=30):
-            register_customer(data["name"], data["email"], data["password"])
+            register_customer(data["name"], data["email"], data["password"], data["phone"])
         return redirect("customer:check-email")
     return account_form(
         request,

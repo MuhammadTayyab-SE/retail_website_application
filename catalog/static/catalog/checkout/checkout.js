@@ -51,7 +51,7 @@
     return { text: summary.join(' '), firstField };
   }
   const draftFields = new Set([
-    'email', 'phone', 'first_name', 'last_name', 'address', 'landmark', 'city',
+    'email', 'phone', 'phone_region', 'first_name', 'last_name', 'address', 'landmark', 'city',
     'postal_code', 'notes', 'delivery_method', 'save_address', 'address_label',
   ]);
   const draft = JSON.parse(document.querySelector('#checkout-draft-values')?.textContent || '{}');

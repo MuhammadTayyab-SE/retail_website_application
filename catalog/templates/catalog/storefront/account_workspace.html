@@ -36,10 +36,7 @@
       </div>
       <div class="customer-account-row">
         <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='phone' only %}</span>
-        <div class="customer-account-grow"><strong>Phone number</strong><small>{{ profile.phone|default:"Not added" }}</small>
-          {% if profile.phone_verified_at %}<span class="customer-account-badge customer-account-badge--green">Verified</span>
-          {% else %}<span class="customer-account-badge customer-account-badge--amber">Not verified</span>{% endif %}
-        </div>
+        <div class="customer-account-grow"><strong>Phone number</strong><small>{{ profile.phone|default:"Not added" }}</small></div>
         <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:phone-change' %}">{% if profile.phone %}Change phone{% else %}Add phone{% endif %}</a>
       </div>
     </section>
@@ -98,15 +95,10 @@
       </div>
     </section>
   {% elif phone_form %}
-    {% if phone_channels %}
-      <form method="post" class="customer-form" data-live-form>
-        {% csrf_token %}{{ phone_form.non_field_errors }}
-        <div>{{ phone_form.phone.as_field_group }}</div>
-        <div>{{ phone_form.channel.as_field_group }}</div>
-        <p><button type="submit" name="action" value="send" data-live-shop>Send code</button></p>
-        <div>{{ phone_form.code.as_field_group }}</div>
-        <button type="submit" name="action" value="verify" data-live-shop>Verify and save</button>
-      </form>
-    {% else %}<p>Phone verification is temporarily unavailable.</p>{% endif %}
+    <form method="post" class="customer-form" data-live-form>
+      {% csrf_token %}{{ phone_form.non_field_errors }}
+      <div>{{ phone_form.phone.as_field_group }}</div>
+      <button type="submit" data-live-shop>Save phone number</button>
+    </form>
   {% endif %}
 {% endblock %}

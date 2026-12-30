@@ -1,15 +1,13 @@
 from django import forms
 
-from access.customer_phone import normalize_phone
+from access.phone_fields import PhoneNumberField
 
 
 class CheckoutForm(forms.Form):
     email = forms.EmailField(
         max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"})
     )
-    phone = forms.CharField(
-        max_length=30, widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"})
-    )
+    phone = PhoneNumberField()
     first_name = forms.CharField(
         max_length=100, widget=forms.TextInput(attrs={"autocomplete": "given-name"})
     )
@@ -67,6 +65,3 @@ class CheckoutForm(forms.Form):
         elif self.customer and values.get("save_address") and not values.get("address_label"):
             self.add_error("address_label", "Enter a label for this saved address.")
         return values
-
-    def clean_phone(self):
-        return normalize_phone(self.cleaned_data["phone"])

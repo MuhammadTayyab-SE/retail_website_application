@@ -122,6 +122,18 @@ class CustomerEmailAuthenticationTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertFalse(AuditEvent.objects.filter(details__icontains=profile.email).exists())
 
+    def test_registration_stores_a_valid_phone_without_verifying_ownership(self):
+        invalid = self.signup(phone="letters", phone_region="PK")
+        self.assertContains(invalid, "Enter a valid Pakistani mobile number")
+        self.assertFalse(CustomerProfile.objects.exists())
+
+        response = self.signup(phone="0323-1234567", phone_region="PK")
+        self.assertEqual(response.url, reverse("customer:check-email"))
+        profile = CustomerProfile.objects.get()
+        self.assertEqual(profile.phone, "+923231234567")
+        self.assertIsNone(profile.phone_verified_at)
+        self.assertIsNone(profile.email_verified_at)
+
     def test_registration_rejects_invalid_password_and_requires_csrf(self):
         response = self.signup(password_confirmation="Mismatch")
         self.assertContains(response, "Passwords must match.")

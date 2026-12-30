@@ -90,7 +90,7 @@ def allowed_attempt(request, action, subject, *, subject_limit, ip_limit, minute
     return True
 
 
-def register_customer(name, email, password):
+def register_customer(name, email, password, phone=""):
     user = get_user_model()(username=f"customer-{uuid4().hex}", email=email, first_name=name)
     # Password hashing takes the same work for new and existing addresses.
     user.set_password(password)
@@ -99,7 +99,7 @@ def register_customer(name, email, password):
     try:
         with transaction.atomic():
             user.save(force_insert=True)
-            profile = CustomerProfile.objects.create(user=user, email=email)
+            profile = CustomerProfile.objects.create(user=user, email=email, phone=phone)
             queue_account_email(profile, verify=True)
             record("customer_registered", "access.customerprofile", profile.pk)
     except IntegrityError:

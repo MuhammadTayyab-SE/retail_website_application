@@ -1,0 +1,42 @@
+.international-phone {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 0;
+  min-width: 0;
+}
+.international-phone__country { position: relative; min-width: 0; }
+.international-phone__country summary {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #cbdad0;
+  border-radius: 6px 0 0 6px;
+  background: #f0f7f2;
+  color: #164a35;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.international-phone__country summary::-webkit-details-marker { display: none; }
+.international-phone > input[type="tel"] {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: 0 6px 6px 0;
+}
+.international-phone__choices {
+  position: absolute;
+  z-index: 5;
+  inset-inline-start: 0;
+  width: min(17rem, 75vw);
+  padding: 8px;
+  border: 1px solid #cbdad0;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 14px #16332826;
+}
+.international-phone__choices :is(select, input) { width: 100%; box-sizing: border-box; }
+.international-phone > :is(.international-phone__feedback, .checkout-field-error) { grid-column: 1 / -1; color: #a72c2c; }

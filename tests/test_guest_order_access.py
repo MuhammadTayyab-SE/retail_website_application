@@ -95,15 +95,10 @@ class GuestOrderAccessTests(TestCase):
         OrderAccessChallenge.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertContains(self.client.post(new_link, secure=True), "invalid or expired")
 
-    def test_claim_requires_verified_matching_contacts_preserves_snapshots_and_is_idempotent(self):
+    def test_claim_uses_verified_email_without_phone_and_preserves_snapshots(self):
         profile = self.customer("shopper", EMAIL)
         route = reverse("customer:claim-order")
         self.client.force_login(profile.user)
-        self.client.post(route, {"reference": self.order.number}, secure=True)
-        self.assertFalse(OrderAccessChallenge.objects.exists())
-        profile.phone = PHONE
-        profile.phone_verified_at = timezone.now()
-        profile.save(update_fields=("phone", "phone_verified_at"))
         self.client.post(route, {"reference": self.order.number}, secure=True)
         link = self.email_link()
         other = Client()
@@ -136,21 +131,21 @@ class GuestOrderAccessTests(TestCase):
         self.assertEqual(event.actor_id, profile.user_id)
         self.assertContains(other.post(link, secure=True), "invalid or expired")
 
-    def test_confirmation_rechecks_verified_phone_and_ownership_before_assignment(self):
+    def test_confirmation_rechecks_verified_email_and_ownership_before_assignment(self):
         profile = self.customer("shopper", EMAIL, PHONE)
         self.client.force_login(profile.user)
         route = reverse("customer:claim-order")
         self.client.post(route, {"reference": self.order.number}, secure=True)
         link = self.email_link()
 
-        profile.phone_verified_at = None
-        profile.save(update_fields=["phone_verified_at"])
+        profile.email_verified_at = None
+        profile.save(update_fields=["email_verified_at"])
         self.assertContains(self.client.get(link, secure=True), "invalid or expired")
         self.assertContains(self.client.post(link, secure=True), "invalid or expired")
         self.assertFalse(OrderAccessChallenge.objects.get().consumed_at)
 
-        profile.phone_verified_at = timezone.now()
-        profile.save(update_fields=["phone_verified_at"])
+        profile.email_verified_at = timezone.now()
+        profile.save(update_fields=["email_verified_at"])
         other = self.customer("other", "other@example.test", PHONE)
         self.order.user = other.user
         self.order.save(update_fields=["user"])

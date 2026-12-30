@@ -6,16 +6,20 @@ from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
+from django.views.decorators.http import require_http_methods
 
 from access.audit import record
 from access.customer_auth import customers, email_ready, google_ready
-from access.customer_phone import phone_backend
+from access.customer_forms import CustomerPhoneForm
 from access.models import AuditEvent, CustomerAuthSettings, CustomerProfile, Role, WorkerProfile
+from access.phone_numbers import phone_countries
 from config.admin import site
 
 
@@ -254,21 +258,19 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
         return super().changeform_view(request, object_id, form_url, context)
 
 
-PHONE_SETTING_FIELDS = (
-    "sms_enabled",
-    "whatsapp_enabled",
-    "preferred_phone_channel",
-    "phone_code_expiry",
-    "phone_resend_delay",
-    "phone_max_attempts",
-    "phone_hourly_limit",
-)
-
-
 class CustomerAuthSettingsForm(forms.ModelForm):
+    default_phone_country = forms.ChoiceField(
+        choices=[(country, f"{country} ({code})") for country, code, _ in phone_countries()],
+        widget=forms.Select(attrs={"data-phone-default-country": ""}),
+        label="Default phone country",
+    )
+
+    class Media:
+        js = ("catalog/storefront/phone-number.js",)
+
     class Meta:
         model = CustomerAuthSettings
-        fields = ("registration_enabled", "google_enabled", *PHONE_SETTING_FIELDS)
+        fields = ("registration_enabled", "google_enabled", "default_phone_country")
         help_texts = {
             "google_enabled": (
                 "Customers who use Google can set an email password through account recovery."
@@ -301,27 +303,6 @@ class CustomerAuthSettingsForm(forms.ModelForm):
                 )
         return enabled
 
-    def clean(self):
-        cleaned = super().clean()
-        backend = phone_backend()
-        channels = CustomerAuthSettings.PhoneChannel
-        enabled = []
-        for field, channel in (
-            ("sms_enabled", channels.SMS),
-            ("whatsapp_enabled", channels.WHATSAPP),
-        ):
-            if cleaned.get(field):
-                enabled.append(channel)
-                if not backend or not backend.ready(channel):
-                    self.add_error(field, "Configure this delivery channel before enabling it.")
-        if enabled and cleaned.get("preferred_phone_channel") not in enabled:
-            self.add_error("preferred_phone_channel", "Choose an enabled delivery channel.")
-        if not enabled and (
-            self.initial.get("sms_enabled") or self.initial.get("whatsapp_enabled")
-        ):
-            self.add_error(None, "Keep at least one phone verification channel enabled.")
-        return cleaned
-
 
 @admin.register(CustomerAuthSettings, site=site)
 class CustomerAuthSettingsAdmin(admin.ModelAdmin):
@@ -338,9 +319,9 @@ class CustomerAuthSettingsAdmin(admin.ModelAdmin):
                 )
             },
         ),
-        ("Checkout phone verification", {"fields": ("phone_delivery", *PHONE_SETTING_FIELDS)}),
+        ("Contact phone numbers", {"fields": ("default_phone_country",)}),
     )
-    readonly_fields = ("email_delivery", "google_connection", "phone_delivery")
+    readonly_fields = ("email_delivery", "google_connection")
 
     def has_module_permission(self, request):
         return False
@@ -358,13 +339,6 @@ class CustomerAuthSettingsAdmin(admin.ModelAdmin):
     @admin.display(description="Google sign-in configuration")
     def google_connection(self, obj):
         return "Configured" if google_ready() else "Configuration required"
-
-    @admin.display(description="Phone delivery configuration")
-    def phone_delivery(self, obj):
-        backend = phone_backend()
-        channels = CustomerAuthSettings.PhoneChannel
-        ready = [channel.label for channel in channels if backend and backend.ready(channel)]
-        return ", ".join(ready) if ready else "Configuration required"
 
     def save_model(self, request, obj, form, change):
         previous = CustomerAuthSettings.objects.select_for_update().get(pk=obj.pk)
@@ -388,17 +362,15 @@ class CustomerAuthSettingsAdmin(admin.ModelAdmin):
                 details={"before": previous.google_enabled, "after": obj.google_enabled},
                 request=request,
             )
-        phone_changes = {
-            field: {"before": getattr(previous, field), "after": getattr(obj, field)}
-            for field in PHONE_SETTING_FIELDS
-            if getattr(previous, field) != getattr(obj, field)
-        }
-        if phone_changes:
+        if previous.default_phone_country != obj.default_phone_country:
             record(
-                "customer_phone_settings_changed",
+                "customer_phone_country_changed",
                 "access.customerauthsettings",
                 obj.pk,
-                details={"changes": phone_changes},
+                details={
+                    "before": previous.default_phone_country,
+                    "after": obj.default_phone_country,
+                },
                 request=request,
             )
 
@@ -422,6 +394,60 @@ class CustomerAdmin(admin.ModelAdmin):
         "account_active",
         "joined",
     )
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "contact_phone_link") if request.user.is_superuser else fields
+
+    def get_fields(self, request, obj=None):
+        return self.get_readonly_fields(request, obj)
+
+    def get_urls(self):
+        return [
+            path(
+                "<int:object_id>/contact-phone/",
+                self.admin_site.admin_view(
+                    require_http_methods(["GET", "POST"])(self.contact_phone)
+                ),
+                name="access_customerprofile_contact_phone",
+            ),
+            *super().get_urls(),
+        ]
+
+    @admin.display(description="Contact phone")
+    def contact_phone_link(self, obj):
+        url = reverse("admin:access_customerprofile_contact_phone", args=[obj.pk])
+        return format_html('<a href="{}">Manage contact phone</a>', url)
+
+    def contact_phone(self, request, object_id):
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        profile = get_object_or_404(self.get_queryset(request), pk=object_id)
+        detail_url = reverse("admin:access_customerprofile_change", args=[profile.pk])
+        form = CustomerPhoneForm(
+            request.POST if request.method == "POST" else None, initial={"phone": profile.phone}
+        )
+        if request.method == "POST" and form.is_valid():
+            with transaction.atomic():
+                if profile.update_contact_phone(form.cleaned_data["phone"]):
+                    record(
+                        "customer_contact_phone_changed",
+                        "access.customerprofile",
+                        profile.pk,
+                        request=request,
+                    )
+            self.message_user(request, "The customer contact phone was saved.")
+            return HttpResponseRedirect(detail_url)
+        return TemplateResponse(
+            request,
+            "retail_admin/customer_contact_phone.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Contact phone",
+                "form": form,
+                "detail_url": detail_url,
+            },
+        )
 
     def get_queryset(self, request):
         return (

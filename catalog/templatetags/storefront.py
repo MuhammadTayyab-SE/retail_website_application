@@ -46,6 +46,11 @@ def storefront_utility(context):
     return {"storefront": storefront_settings(context)}
 
 
+@register.inclusion_tag("catalog/storefront/utility-links.html", takes_context=True)
+def storefront_utility_links(context):
+    return {"storefront": storefront_settings(context)}
+
+
 @register.inclusion_tag("catalog/storefront/footer.html", takes_context=True)
 def storefront_footer(context):
     storefront = storefront_settings(context)

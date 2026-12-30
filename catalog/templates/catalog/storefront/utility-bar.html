@@ -7,16 +7,6 @@
       </div>
     </details>
     {% if storefront.store_slogan %}<span class="storefront-utility__slogan">{{ storefront.store_slogan }}</span>{% endif %}
-    <div class="storefront-utility__links">
-      <a href="{% url 'track-order' %}" data-live-shop>Track Order</a>
-      <details class="storefront-utility__menu">
-        <summary>Help Center</summary>
-        <div class="storefront-utility__panel">
-          {% if storefront.store_phone %}<a href="tel:{{ storefront.store_phone|cut:' ' }}" data-live-shop>{{ storefront.store_phone }}</a>{% endif %}
-          <a href="{% url 'legal-page' 'delivery-terms' %}" data-live-shop>Delivery terms</a>
-          <a href="{% url 'legal-page' 'returns-and-exchanges' %}" data-live-shop>Returns &amp; exchanges</a>
-        </div>
-      </details>
-    </div>
+    {% include 'catalog/storefront/utility-links.html' %}
   </div>
 </div>

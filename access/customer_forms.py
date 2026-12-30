@@ -3,8 +3,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
 from access.customer_auth import normalize_email
-from access.customer_phone import normalize_phone
 from access.models import CustomerAddress
+from access.phone_fields import PhoneNumberField
 
 
 class CustomerEmailForm(forms.Form):
@@ -38,7 +38,8 @@ class CustomerSignupForm(CustomerEmailForm):
         max_length=4096,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
-    field_order = ("name", "email", "password", "password_confirmation")
+    phone = PhoneNumberField(required=False, label="Phone number (optional)")
+    field_order = ("name", "email", "phone", "password", "password_confirmation")
 
     def clean(self):
         data = super().clean()
@@ -86,35 +87,9 @@ class CustomerAddressForm(forms.ModelForm):
         help_texts = {"label": "For example, Home or Office."}
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
 
-    phone = forms.CharField(
-        required=False,
-        max_length=30,
-        widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"}),
-    )
-    alternate_phone = forms.CharField(
-        required=False,
-        max_length=30,
-        widget=forms.TextInput(attrs={"type": "tel"}),
-    )
-
-    def clean_phone(self):
-        value = self.cleaned_data["phone"]
-        return normalize_phone(value) if value else ""
-
-    def clean_alternate_phone(self):
-        value = self.cleaned_data["alternate_phone"]
-        return normalize_phone(value) if value else ""
+    phone = PhoneNumberField(required=False)
+    alternate_phone = PhoneNumberField(required=False)
 
 
 class CustomerPhoneForm(forms.Form):
-    phone = forms.CharField(max_length=30, widget=forms.TextInput(attrs={"type": "tel"}))
-    channel = forms.ChoiceField(required=False)
-    code = forms.CharField(
-        required=False,
-        max_length=6,
-        label="Verification code",
-        widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "one-time-code"}),
-    )
-
-    def clean_phone(self):
-        return normalize_phone(self.cleaned_data["phone"])
+    phone = PhoneNumberField(label="Phone number")

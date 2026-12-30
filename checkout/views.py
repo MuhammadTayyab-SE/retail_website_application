@@ -1,9 +1,7 @@
 import json
 import uuid
 
-from django.conf import settings
 from django.core import signing
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
@@ -13,12 +11,6 @@ from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST
 
 from access.customer_auth import customers
-from access.customer_phone import (
-    PhoneVerificationError,
-    normalize_phone,
-    send_code,
-    verify_code,
-)
 from access.models import CustomerProfile
 from catalog.inventory import quantity_text
 from catalog.views import storefront_categories
@@ -42,6 +34,7 @@ CHECKOUT_DRAFT_FIELDS = (
     "first_name",
     "last_name",
     "phone",
+    "phone_region",
     *ADDRESS_FIELDS,
     "delivery_method",
     "address_label",
@@ -132,10 +125,10 @@ def checkout_page(request):
         or (initial["delivery_method"] == "pickup" and not policy.pickup_enabled)
     ):
         initial["delivery_method"] = "delivery" if policy.delivery_enabled else "pickup"
-    form = CheckoutForm(
-        policy=policy,
-        initial=initial,
-    )
+    form_initial = initial.copy()
+    if initial.get("phone_region"):
+        form_initial["phone"] = (initial.get("phone"), initial["phone_region"])
+    form = CheckoutForm(policy=policy, initial=form_initial)
     return render(
         request,
         "catalog/checkout/page.html",
@@ -179,7 +172,7 @@ def checkout_draft(request):
         if name == "save_address" and isinstance(value, bool):
             draft[name] = value
         elif isinstance(value, str) and len(value) <= (
-            getattr(fields[name], "max_length", None) or 16
+            getattr(fields.get(name), "max_length", None) or 16
         ):
             draft[name] = value
     if draft.get("delivery_method") not in ("delivery", "pickup"):
@@ -235,6 +228,7 @@ def checkout_quote(request):
 
 @never_cache
 @require_POST
+@sensitive_variables()
 def checkout_place(request):
     try:
         data = request_json(request)
@@ -288,28 +282,6 @@ def checkout_place(request):
     return JsonResponse(
         {"confirmation_url": reverse("checkout-confirmation", args=[order.public_id])}
     )
-
-
-@never_cache
-@require_POST
-@sensitive_variables()
-def checkout_phone(request):
-    if not settings.DEBUG and not request.is_secure():
-        return JsonResponse({"error": "Phone verification requires HTTPS."}, status=400)
-    try:
-        data = request_json(request)
-        phone = normalize_phone(data.get("phone"))
-        owner = browser_owner(request)
-        if data.get("action") == "send":
-            message = send_code(request, owner, phone, data.get("channel"))
-            return JsonResponse({"message": message})
-        if data.get("action") == "verify" and verify_code(request, owner, phone, data.get("code")):
-            return JsonResponse({"message": "Phone number verified."})
-        raise PhoneVerificationError("The verification code is invalid or expired.")
-    except ValidationError as error:
-        return JsonResponse({"error": error.messages[0]}, status=400)
-    except (CheckoutError, PhoneVerificationError) as error:
-        return JsonResponse({"error": str(error)}, status=400)
 
 
 def owned_order_or_404(request, public_id):

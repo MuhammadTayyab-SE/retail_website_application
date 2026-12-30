@@ -1,3 +1,4 @@
+{% load storefront %}
 <div class="rt-header-menu mean-container" id="meanmenu">
   <div class="mobile-mene-bar">
     <div class="mean-bar">
@@ -6,16 +7,19 @@
       </button>
       {% include 'catalog/home02/snapshot/brand-logo.html' %}
       <div class="mean-bar-search">
-        <div class="info header-icon-area">{% include 'catalog/home02/snapshot/header-actions.html' %}</div>
+        <div class="info header-icon-area">{% include 'catalog/home02/snapshot/header-actions.html' with mobile_account=True %}</div>
       </div>
     </div>
     <div class="storefront-mobile-search">
       {% include 'catalog/home02/snapshot/header-category-search.html' with dropdown_id='dropdownMenuButton3' %}
     </div>
-    <dialog id="storefront-mobile-menu" aria-labelledby="storefront-menu-title">
+    <dialog class="storefront-nav-drawer" id="storefront-mobile-menu" aria-labelledby="storefront-menu-title">
       <div class="storefront-drawer-inner">
         <div class="storefront-drawer-heading">
           <h2 id="storefront-menu-title">Menu</h2>
+          {% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
+            <button type="button" aria-label="Open customer account menu" aria-controls="storefront-account-drawer" aria-haspopup="dialog" aria-expanded="false">{% include 'catalog/storefront/outline-icon.html' with icon='user' only %}</button>
+          {% endif %}
           <form method="dialog" data-live-form>
             <button type="submit" aria-label="Close store menu" autofocus>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -23,7 +27,24 @@
           </form>
         </div>
         {% include 'catalog/home02/snapshot/header-navigation.html' with mobile=True %}
+        {% storefront_utility_links %}
       </div>
     </dialog>
+    {% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
+    <dialog class="storefront-nav-drawer" id="storefront-account-drawer" aria-labelledby="storefront-account-title">
+      <div class="storefront-drawer-inner">
+        <div class="storefront-drawer-heading">
+          <h2 id="storefront-account-title">My account</h2>
+          <button type="button" aria-label="Open store menu" aria-controls="storefront-mobile-menu" aria-haspopup="dialog" aria-expanded="false">{% include 'catalog/storefront/account_icon.html' with icon='menu' only %}</button>
+          <form method="dialog" data-live-form>
+            <button type="submit" aria-label="Close account menu" autofocus>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+          </form>
+        </div>
+        {% include 'catalog/storefront/account_navigation.html' %}
+      </div>
+    </dialog>
+    {% endif %}
   </div>
 </div>

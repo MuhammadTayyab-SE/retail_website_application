@@ -2,6 +2,7 @@ from django.http import JsonResponse
 from django.urls import include, path
 from django.views.decorators.http import require_safe
 
+from access.phone_views import validate_contact_phone
 from catalog.banner_media import public_banner_image
 from catalog.product_views import product_detail, similar_products
 from catalog.shop_views import shop
@@ -65,7 +66,7 @@ urlpatterns = [
     path("checkout/draft/", checkout_views.checkout_draft, name="checkout-draft"),
     path("checkout/quote/", checkout_views.checkout_quote, name="checkout-quote"),
     path("checkout/place/", checkout_views.checkout_place, name="checkout-place"),
-    path("checkout/phone/", checkout_views.checkout_phone, name="checkout-phone"),
+    path("contact-phone/validate/", validate_contact_phone, name="validate-contact-phone"),
     path(
         "checkout/orders/<uuid:public_id>/receipt.pdf",
         checkout_views.download_receipt,

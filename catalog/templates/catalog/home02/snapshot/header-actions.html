@@ -11,21 +11,16 @@
   <span class="storefront-tool-label storefront-tool-label--cart"><small>My cart</small><b data-header-cart-total>PKR 0.00</b></span>
 </button>
 {% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
-  <details class="storefront-account-menu">
+  {% if mobile_account %}
+    <button type="button" class="item-icon storefront-header-account" aria-label="Customer account" aria-haspopup="dialog" aria-controls="storefront-account-drawer" aria-expanded="false">
+      {% include 'catalog/storefront/outline-icon.html' with icon='user' only %}
+    </button>
+  {% else %}
+    <details class="storefront-account-menu">
     <summary class="item-icon storefront-header-account" aria-label="Customer account">{% include 'catalog/storefront/outline-icon.html' with icon='user' only %}<span class="storefront-tool-label"><small>My account</small><b>Account</b></span></summary>
-    <nav aria-label="Customer account menu">
-      <a data-live-shop href="{% url 'customer:home' %}">Dashboard</a>
-      <a data-live-shop href="{% url 'customer:orders' %}">My orders</a>
-      <a data-live-shop href="{% url 'customer:addresses' %}">My addresses</a>
-      <a data-live-shop href="{% url 'customer:wishlist' %}">Wishlist</a>
-      <a data-live-shop href="{% url 'customer:lists' %}">Shopping lists</a>
-      <a data-live-shop href="{% url 'customer:profile' %}">Personal information</a>
-      <a data-live-shop href="{% url 'customer:security' %}">Security</a>
-      <form method="post" action="{% url 'customer:logout' %}" data-live-form>
-        {% csrf_token %}<button type="submit" data-live-shop>Sign out</button>
-      </form>
-    </nav>
-  </details>
+      {% include 'catalog/storefront/account_navigation.html' %}
+    </details>
+  {% endif %}
 {% else %}
   <a class="item-icon storefront-header-account" href="{% url 'customer:login' %}" aria-label="Customer account" data-live-shop>
     {% include 'catalog/storefront/outline-icon.html' with icon='user' only %}
