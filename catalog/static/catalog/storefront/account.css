@@ -185,7 +185,6 @@
 .customer-account-order-top p { margin: 4px 0 0; font-size: .875rem; }
 .customer-account-order-list .customer-account-actions { margin-top: auto; }
 .customer-orders-results .customer-account-actions > a:not(.customer-account-button) { display: inline-flex; align-items: center; min-height: 44px; }
-.customer-orders-pagination { justify-content: center; }
 .customer-account-order-summary {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   border-radius: 8px; background: #f6f8f7; margin: 12px 0; padding: 12px;

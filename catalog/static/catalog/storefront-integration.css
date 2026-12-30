@@ -300,6 +300,7 @@ button.storefront-wish-button--detail { border-radius: 8px; padding: .55rem .85r
   grid-auto-rows: 1fr;
 }
 .storefront-wishlist-grid > .product { min-width: 0; margin: 0; }
+[data-wishlist-pages] { margin-top: 16px; }
 .storefront-wishlist-status {
   position: fixed; inset: auto auto 1rem 1rem; z-index: 1050; margin: 0;
   max-width: calc(100vw - 2rem); padding: .65rem 1rem; border-radius: 8px;

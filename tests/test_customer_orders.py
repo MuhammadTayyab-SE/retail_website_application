@@ -75,8 +75,14 @@ class CustomerOrderHistoryTests(TestCase):
             snapshot.order = delivered
             snapshot.save(force_insert=True)
         url = reverse("customer:orders")
-        self.assertNotContains(self.client.get(url, secure=True), self.order.number)
-        self.assertContains(self.client.get(url, {"page": 2}, secure=True), self.order.number)
+        newest = list(Order.objects.filter(user=self.user).order_by("-created_at", "-pk"))
+        for route in (url, reverse("customer:buy-again-history")):
+            response = self.client.get(route, secure=True)
+            self.assertEqual(list(response.context["orders"]), newest[:10])
+            self.assertContains(response, "Page 1 of 2")
+        response = self.client.get(url, {"page": 2}, secure=True)
+        self.assertEqual(list(response.context["orders"]), newest[10:])
+        self.assertContains(response, self.order.number)
         start = timezone.localtime(self.order.created_at).date().isoformat()
         self.assertContains(
             self.client.get(url, {"start": start}, secure=True),
@@ -95,7 +101,7 @@ class CustomerOrderHistoryTests(TestCase):
         next_query = response.context["query"].replace("&", "&amp;")
         self.assertContains(response, f'href="?{next_query}&amp;page=2"')
         response = self.client.get(url, {**combined, "page": 2}, secure=True)
-        self.assertEqual([order.status for order in response.context["orders"]], ["delivered"])
+        self.assertEqual([order.status for order in response.context["orders"]], ["delivered"] * 3)
 
     def test_my_orders_groups_every_status_and_combines_with_search_and_dates(self):
         groups = {

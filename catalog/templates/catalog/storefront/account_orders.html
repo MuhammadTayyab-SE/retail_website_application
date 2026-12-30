@@ -67,7 +67,7 @@
       {% endfor %}
     </div>
     {% if orders.has_other_pages %}
-      <nav class="customer-account-actions customer-orders-pagination" aria-label="Order pages">
+      <nav class="storefront-directory-pages" aria-label="Order pages">
         {% if orders.has_previous %}<a data-live-shop href="?{% if query %}{{ query }}&amp;{% endif %}page={{ orders.previous_page_number }}">Previous</a>{% endif %}
         <span>Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>
         {% if orders.has_next %}<a data-live-shop href="?{% if query %}{{ query }}&amp;{% endif %}page={{ orders.next_page_number }}">Next</a>{% endif %}

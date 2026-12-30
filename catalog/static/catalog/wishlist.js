@@ -56,24 +56,41 @@
     return new Set((await response.json()).products);
   }
 
+  function showPages(page, pages) {
+    const container = document.querySelector('[data-wishlist-pages]');
+    container.hidden = pages < 2;
+    container.querySelector('[data-wishlist-page]').textContent = 'Page ' + page + ' of ' + pages;
+    for (const [selector, target] of [['[data-wishlist-previous]', page - 1], ['[data-wishlist-next]', page + 1]]) {
+      const link = container.querySelector(selector);
+      link.style.display = target < 1 || target > pages ? 'none' : '';
+      link.href = '?page=' + target;
+    }
+  }
+
   async function loadCards() {
     if (!grid) return;
     const current = ++renderId;
-    const ids = [...saved];
+    const pageSize = Number(grid.dataset.pageSize);
+    const pages = Math.max(1, Math.ceil(saved.size / pageSize));
+    const requested = Number.parseInt(new URLSearchParams(location.search).get('page'), 10) || 1;
+    // Removing products can leave the requested page past the end.
+    const page = Math.min(Math.max(requested, 1), pages);
+    const ids = [...saved].slice((page - 1) * pageSize, page * pageSize);
     const error = document.querySelector('[data-wishlist-error]');
     const empty = document.querySelector('[data-wishlist-empty]');
     grid.setAttribute('aria-busy', 'true');
     try {
-      const groups = [];
-      for (let i = 0; i < ids.length; i += 100) {
+      let cards = '';
+      if (ids.length) {
         const url = new URL(grid.dataset.wishlistGrid, location.href);
-        url.searchParams.set('ids', ids.slice(i, i + 100).join(','));
+        url.searchParams.set('ids', ids.join(','));
         const response = await fetch(url);
         if (!response.ok) throw Error('Products could not be loaded.');
-        groups.push(await response.text());
+        cards = await response.text();
       }
       if (current !== renderId) return;
-      grid.innerHTML = groups.join('');
+      grid.innerHTML = cards;
+      showPages(page, pages);
       empty.hidden = Boolean(ids.length);
       error.hidden = true;
       paint(grid);
@@ -143,11 +160,14 @@
       paint();
       if (remove && grid?.contains(button)) {
         const card = button.closest('article');
-        const next = card?.nextElementSibling || card?.previousElementSibling;
+        const position = [...grid.children].indexOf(card);
         const restoreFocus = document.activeElement === button;
         card?.remove();
         const empty = document.querySelector('[data-wishlist-empty]');
         empty.hidden = Boolean(saved.size);
+        // Refill this page from the next one, or step back when the last page is now empty.
+        if (saved.size >= Number(grid.dataset.pageSize)) await loadCards();
+        const next = grid.children[Math.min(position, grid.children.length - 1)];
         if (restoreFocus) (next?.querySelector('[data-wish-product]') ?? empty).focus();
       }
     } catch (error) {

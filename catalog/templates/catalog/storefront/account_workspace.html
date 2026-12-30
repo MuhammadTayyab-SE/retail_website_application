@@ -72,7 +72,7 @@
       {% endfor %}
     </div>
     {% if addresses.has_other_pages %}
-      <nav class="customer-account-actions" aria-label="Saved address pages">
+      <nav class="storefront-directory-pages" aria-label="Saved address pages">
         {% if addresses.has_previous %}<a data-live-shop href="?page={{ addresses.previous_page_number }}">Previous</a>{% endif %}
         <span>Page {{ addresses.number }} of {{ addresses.paginator.num_pages }}</span>
         {% if addresses.has_next %}<a data-live-shop href="?page={{ addresses.next_page_number }}">Next</a>{% endif %}

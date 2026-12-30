@@ -52,6 +52,8 @@ EMAIL_NOTICE = "If the address is eligible, we will send an email with the next 
 DELIVERY_UNAVAILABLE = "Email is temporarily unavailable. Please try again later."
 VERIFICATION_EMAIL = "customer_verification_email"
 
+CUSTOMER_LIST_PAGE_SIZE = 10
+
 
 def account_page(view):
     @sensitive_post_parameters()

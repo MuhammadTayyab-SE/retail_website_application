@@ -10,7 +10,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from access.customer_views import account_form, account_page, customer_required
+from access.customer_views import (
+    CUSTOMER_LIST_PAGE_SIZE,
+    account_form,
+    account_page,
+    customer_required,
+)
 from catalog.inventory import VARIANTS_WITH_STOCK, quantity_text
 from catalog.models import Product, ProductVariant
 from checkout.customer_cart import add_to_cart
@@ -79,7 +84,11 @@ def default_wishlist(profile):
 @require_GET
 @never_cache
 def storefront_wishlist(request):
-    return render(request, "catalog/storefront/wishlist.html", {"page_title": "My wishlist"})
+    return render(
+        request,
+        "catalog/storefront/wishlist.html",
+        {"page_title": "My wishlist", "page_size": CUSTOMER_LIST_PAGE_SIZE},
+    )
 
 
 @account_page
@@ -89,7 +98,11 @@ def account_wishlist(request, profile):
     return render(
         request,
         "catalog/storefront/account_wishlist.html",
-        {"page_title": "My wishlist", "account_navigation": True},
+        {
+            "page_title": "My wishlist",
+            "account_navigation": True,
+            "page_size": CUSTOMER_LIST_PAGE_SIZE,
+        },
     )
 
 
@@ -162,9 +175,9 @@ def wishlist_state(request, profile):
 @require_GET
 @customer_required
 def lists(request, profile):
-    page = Paginator(profile.shopping_lists.filter(is_wishlist=False), 12).get_page(
-        request.GET.get("page")
-    )
+    page = Paginator(
+        profile.shopping_lists.filter(is_wishlist=False), CUSTOMER_LIST_PAGE_SIZE
+    ).get_page(request.GET.get("page"))
     return render(
         request,
         "catalog/storefront/account_lists.html",
@@ -194,7 +207,7 @@ def list_detail(request, profile, pk):
             )
         )
     )
-    page = Paginator(entries, 12).get_page(request.GET.get("page"))
+    page = Paginator(entries, CUSTOMER_LIST_PAGE_SIZE).get_page(request.GET.get("page"))
     for entry in page:
         entry.display_option = entry.variant or next(iter(entry.product.available_options), None)
     return render(

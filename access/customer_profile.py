@@ -23,7 +23,12 @@ from access.customer_forms import (
     CustomerPhoneForm,
     CustomerSignInForm,
 )
-from access.customer_views import account_form, account_page, customer_required
+from access.customer_views import (
+    CUSTOMER_LIST_PAGE_SIZE,
+    account_form,
+    account_page,
+    customer_required,
+)
 from access.models import CustomerProfile
 
 
@@ -183,7 +188,9 @@ def email_change_confirm(request, profile, token):
 @require_GET
 @customer_required
 def addresses(request, profile):
-    page = Paginator(profile.addresses.all(), 12).get_page(request.GET.get("page"))
+    page = Paginator(profile.addresses.all(), CUSTOMER_LIST_PAGE_SIZE).get_page(
+        request.GET.get("page")
+    )
     return workspace(request, "My addresses", addresses=page, address_list=True)
 
 

@@ -145,12 +145,28 @@ class CustomerListTests(TestCase):
         )
         self.assertEqual(shopping_list.items.count(), 3)
 
+    def test_list_products_and_wishlist_show_ten_per_page(self):
+        shopping_list = self.named_list("Weekly shop")
+        for index in range(11):
+            shopping_list.items.create(
+                product=create_product(name=f"Item {index}", category=self.product.category)
+            )
+        route = reverse("customer:list-detail", args=[shopping_list.pk])
+        for page, count in ((1, 10), (2, 1)):
+            response = self.client.get(route, {"page": page}, secure=True)
+            self.assertEqual(len(response.context["entries"]), count)
+            self.assertContains(response, f"Page {page} of 2")
+        for name in ("customer:wishlist", "storefront-wishlist"):
+            self.assertContains(self.client.get(reverse(name), secure=True), 'data-page-size="10"')
+
     def test_named_lists_are_paginated_and_can_be_renamed_or_removed(self):
         first = self.named_list("Alphabet list")
         for index in range(12):
             self.profile.shopping_lists.create(name=f"List {index}")
         route = reverse("customer:lists")
-        self.assertContains(self.client.get(route, secure=True), "Page 1 of 2")
+        response = self.client.get(route, secure=True)
+        self.assertEqual(len(response.context["lists"]), 10)
+        self.assertContains(response, "Page 1 of 2")
         self.assertNotContains(self.client.get(route, {"page": 2}, secure=True), "Alphabet list")
         self.client.post(
             reverse("customer:list-rename", args=[first.pk]), {"name": "New list name"}, secure=True

@@ -56,7 +56,7 @@
         <p>This list is empty. <a data-live-shop href="{% url 'shop' %}">Find products to save</a>.</p>
       {% endfor %}
     </div>
-    {% include "catalog/storefront/account_list_pagination.html" with page=entries %}
+    {% include "catalog/storefront/account_list_pagination.html" with page=entries nav_class='storefront-directory-pages' %}
   {% else %}
     <div class="customer-account-cards">
       {% for entry in lists %}
@@ -71,6 +71,6 @@
         <p>You have no named shopping lists.</p>
       {% endfor %}
     </div>
-    {% include "catalog/storefront/account_list_pagination.html" with page=lists %}
+    {% include "catalog/storefront/account_list_pagination.html" with page=lists nav_class='storefront-directory-pages' %}
   {% endif %}
 {% endblock %}
