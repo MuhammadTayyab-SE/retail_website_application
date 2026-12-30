@@ -1,11 +1,238 @@
 {% extends "catalog/storefront/information_page.html" %}
 {% load static %}
 
+{% block page_breadcrumb %}{% if request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'signup' %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block page_heading %}{% if request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'signup' %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=6">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    .auth-page { background: #F3F7F4; color: #163328; font-family: Figtree, sans-serif; line-height: normal; padding: 40px 20px; }
+    .auth-page *, .auth-page *::before, .auth-page *::after { font-family: Figtree, sans-serif; }
+    .auth-page a { color: #14684A; }
+    .auth-page a:hover { color: #0B3D2B; }
+    .auth-page input:focus, .auth-page button:focus-visible, .auth-page a:focus-visible { outline: 3px solid #F9C514; outline-offset: 2px; }
+    .auth-page input[aria-invalid="true"] { border-color: #B3261E !important; }
+    .auth-page button:disabled { opacity: .6; }
+    .auth-main { display: flex; align-items: center; justify-content: center; }
+    .auth-card { display: flex; flex-wrap: wrap; width: 100%; max-width: 1040px; background: #fff; border-radius: 28px; overflow: hidden; border: 1px solid #D5E2DB; }
+    .auth-aside { flex: 1 1 360px; box-sizing: border-box; padding: 40px; background: #0F4D36; color: #fff; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; }
+    .auth-aside h2 { margin: 0; font-size: 40px; line-height: 1.12; font-weight: 800; color: #fff; font-family: Figtree, sans-serif; }
+    .auth-aside svg { width: 100%; max-width: 380px; align-self: center; }
+    .auth-form-panel { flex: 1 1 360px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
+    .auth-switch { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: #E8F0EC; }
+    .auth-switch a { flex: 1; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; font: inherit; font-weight: 600; color: #163328; background: transparent; text-decoration: none; }
+    .auth-switch a[aria-current="page"] { color: #fff; background: #176B4C; }
+    .auth-form-panel h1 { margin: 8px 0 0; font-size: 32px; font-weight: 700; line-height: normal; color: #163328; }
+    .auth-banner { padding: 12px 16px; border-radius: 12px; background: #FDECEA; color: #8C1D18; font-weight: 600; }
+    .auth-banner--notice { background: #EEF6F2; color: #163328; border: 1px solid #D5E2DB; }
+    .auth-form { display: flex; flex-direction: column; gap: 20px; margin: 0; }
+    .auth-field { display: flex; flex-direction: column; gap: 8px; font-weight: 600; }
+    .auth-field input { height: 52px; box-sizing: border-box; width: 100%; padding: 0 16px; border: 1px solid #7C9488; border-radius: 12px; font: inherit; font-weight: 400; }
+    .auth-field-row { display: flex; justify-content: space-between; font-weight: 600; }
+    .auth-pw { position: relative; }
+    .auth-pw input { padding-right: 56px; }
+    .auth-pw-toggle { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #4A655A; cursor: pointer; }
+    .auth-error { color: #B3261E; font-size: 14px; font-weight: 600; }
+    .auth-submit { height: 54px; border: 0; border-radius: 12px; background: #176B4C; color: #fff; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; width: 100%; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
+    .auth-note { margin: 0; text-align: center; font-size: 15px; }
+    .auth-link { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #14684A; font: inherit; text-decoration: underline; cursor: pointer; }
+    .auth-link:hover { color: #0B3D2B; }
+  </style>
 {% endblock %}
 
 {% block page_content %}
+  {% if request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'signup' or request.resolver_match.url_name == 'check-email' or request.resolver_match.url_name == 'resend' or request.resolver_match.url_name == 'reset-request' or request.resolver_match.url_name == 'reset-confirm' or request.resolver_match.url_name == 'google-link' %}
+  <div class="auth-page">
+    <div class="auth-main">
+      <div class="auth-card">
+        <section class="auth-aside">
+          <h2>Your everyday groceries, all in one place.</h2>
+          <svg role="img" aria-label="Rice bag, cereal box, oil bottle, jar and tin on a shelf" viewBox="0 0 320 260">
+            <circle cx="160" cy="130" r="120" fill="#176B4C"></circle>
+            <rect x="44" y="92" width="70" height="136" rx="8" fill="#E5533D"></rect><circle cx="79" cy="150" r="22" fill="#fff"></circle><path d="M58 190h42M64 204h30" stroke="#fff" stroke-width="6" stroke-linecap="round"></path>
+            <rect x="136" y="44" width="22" height="16" rx="3" fill="#E5533D"></rect><path d="M136 60h22v22q18 12 18 34v112h-58V116q0-22 18-34z" fill="#F9C514"></path><rect x="118" y="138" width="58" height="44" fill="#fff"></rect>
+            <path d="M180 120q36-14 72 0l8 108h-88z" fill="#EBDDBB"></path><rect x="194" y="148" width="44" height="38" rx="6" fill="#0F4D36"></rect>
+            <rect x="96" y="172" width="52" height="56" rx="10" fill="#F58A1F"></rect><rect x="100" y="162" width="44" height="12" rx="3" fill="#D5E2DB"></rect><rect x="104" y="188" width="36" height="22" rx="4" fill="#fff"></rect>
+            <rect x="238" y="178" width="42" height="50" rx="6" fill="#B9CBD3"></rect><rect x="238" y="190" width="42" height="26" fill="#3D7EA6"></rect>
+            <path d="M28 231h264" stroke="#D9B27C" stroke-width="7" stroke-linecap="round"></path>
+          </svg>
+        </section>
+        <section class="auth-form-panel">
+          {% if request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'signup' %}
+          <div class="auth-switch">
+            <a data-live-shop href="{% url 'customer:login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}"{% if request.resolver_match.url_name == 'login' %} aria-current="page"{% endif %}>Sign in</a>
+            <a data-live-shop href="{% url 'customer:signup' %}"{% if request.resolver_match.url_name == 'signup' %} aria-current="page"{% endif %}>Sign up</a>
+          </div>
+          {% endif %}
+
+            <h1>{% if request.resolver_match.url_name == 'signup' %}Create your account{% else %}{{ page_title }}{% endif %}</h1>
+            {% if form and form.non_field_errors %}<div role="alert" class="auth-banner">{% for error in form.non_field_errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}</div>{% endif %}
+            {% if notice %}<div role="status" class="auth-banner auth-banner--notice">{{ notice }}</div>{% endif %}
+            {% for message in messages %}<div role="status" class="auth-banner auth-banner--notice">{{ message }}</div>{% endfor %}
+
+            {% if form %}
+            <form method="post" class="auth-form" data-live-form novalidate>
+              {% csrf_token %}
+              {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+
+              {% if request.resolver_match.url_name == 'signup' %}
+              <label class="auth-field">Full name
+                <input type="text" name="name" autocomplete="name" value="{{ form.name.value|default:'' }}" {% if form.name.errors %}aria-invalid="true"{% endif %}>
+                {% for error in form.name.errors %}<span role="alert" class="auth-error">{{ error }}</span>{% endfor %}
+              </label>
+              {% endif %}
+
+              {% if form.email %}
+              <label class="auth-field">Email
+                <input type="email" name="email" autocomplete="email" placeholder="name@example.com" value="{{ form.email.value|default:'' }}" {% if form.email.errors %}aria-invalid="true"{% endif %}>
+                {% for error in form.email.errors %}<span role="alert" class="auth-error">{{ error }}</span>{% endfor %}
+              </label>
+              {% endif %}
+
+              {% if form.code %}
+              <label class="auth-field">Verification code
+                <input type="text" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="20" required autofocus {% if form.code.errors %}aria-invalid="true"{% endif %}>
+                {% for error in form.code.errors %}<span role="alert" class="auth-error">{{ error }}</span>{% endfor %}
+              </label>
+              {% endif %}
+
+              {% if form.phone %}
+              <div class="auth-field">{{ form.phone.as_field_group }}</div>
+              {% endif %}
+
+              {% if form.password %}
+              <div class="auth-field">
+                <div class="auth-field-row"><label for="pw">Password</label>{% if request.resolver_match.url_name == 'login' %}<a data-live-shop href="{% url 'customer:reset-request' %}">Forgot password?</a>{% endif %}</div>
+                <div class="auth-pw">
+                  <input id="pw" type="password" name="password" autocomplete="{% if request.resolver_match.url_name == 'signup' %}new-password{% else %}current-password{% endif %}" {% if form.password.errors %}aria-invalid="true"{% endif %}>
+                  <button type="button" class="auth-pw-toggle" aria-label="Show password">
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+                {% for error in form.password.errors %}<span role="alert" class="auth-error">{{ error }}</span>{% endfor %}
+              </div>
+              {% endif %}
+
+              {% if form.password_confirmation %}
+              <div class="auth-field">
+                <div class="auth-field-row"><label for="pw2">Confirm password</label></div>
+                <div class="auth-pw">
+                  <input id="pw2" type="password" name="password_confirmation" autocomplete="new-password" {% if form.password_confirmation.errors %}aria-invalid="true"{% endif %}>
+                  <button type="button" class="auth-pw-toggle" aria-label="Show password">
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+                {% for error in form.password_confirmation.errors %}<span role="alert" class="auth-error">{{ error }}</span>{% endfor %}
+              </div>
+              {% endif %}
+
+              {% if form.new_password1 %}
+              <div class="auth-field">
+                <div class="auth-field-row"><label for="pw">New password</label></div>
+                <div class="auth-pw">
+                  <input id="pw" type="password" name="new_password1" autocomplete="new-password" {% if form.new_password1.errors %}aria-invalid="true"{% endif %}>
+                  <button type="button" class="auth-pw-toggle" aria-label="Show password">
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+                {% for error in form.new_password1.errors %}<span role="alert" class="auth-error">{{ error }}</span>{% endfor %}
+              </div>
+              {% endif %}
+              {% if form.new_password2 %}
+              <div class="auth-field">
+                <div class="auth-field-row"><label for="pw2">Confirm new password</label></div>
+                <div class="auth-pw">
+                  <input id="pw2" type="password" name="new_password2" autocomplete="new-password" {% if form.new_password2.errors %}aria-invalid="true"{% endif %}>
+                  <button type="button" class="auth-pw-toggle" aria-label="Show password">
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+                {% for error in form.new_password2.errors %}<span role="alert" class="auth-error">{{ error }}</span>{% endfor %}
+              </div>
+              {% endif %}
+
+              <button type="submit" class="auth-submit" data-busy-text="Please wait?">{{ action|default:page_title }}</button>
+            </form>
+            {% endif %}
+
+            {% if show_google %}
+            <form method="post" action="{% url 'customer:google-start' %}" class="auth-form" data-live-form>
+              {% csrf_token %}
+              {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+              <button type="submit" class="auth-submit" style="background:#fff;color:#163328;border:1px solid #7C9488;">Continue with Google</button>
+            </form>
+            {% endif %}
+
+            {% if request.resolver_match.url_name == 'login' %}
+            <p class="auth-note">No verification code? <a data-live-shop href="{% url 'customer:resend' %}">Send it again</a></p>
+            {% endif %}
+            {% if show_resend %}
+            <form method="post" action="{% url 'customer:resend' %}" class="auth-note" data-live-form>
+              {% csrf_token %}
+              Didn’t get a code? <button type="submit" class="auth-link">Send a new code</button>
+            </form>
+            {% endif %}
+            {% if show_reset %}
+            <p class="auth-note"><a data-live-shop href="{% url 'customer:reset-request' %}">Request a new reset link</a></p>
+            {% endif %}
+            {% if request.resolver_match.url_name != 'login' and request.resolver_match.url_name != 'signup' %}
+            <p class="auth-note"><a data-live-shop href="{% url 'customer:login' %}">Back to sign in</a></p>
+            {% endif %}
+        </section>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      document.querySelectorAll('.auth-pw').forEach(function (wrap) {
+        var input = wrap.querySelector('input');
+        var btn = wrap.querySelector('.auth-pw-toggle');
+        if (!input || !btn) return;
+        btn.addEventListener('click', function () {
+          var show = input.type === 'password';
+          input.type = show ? 'text' : 'password';
+          btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+          btn.innerHTML = show
+            ? '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle><path d="M4 4l16 16"></path></svg>'
+            : '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+        });
+      });
+      function err(input, message) {
+        var field = input.closest('.auth-field'); if (!field) return;
+        var old = field.querySelector('.auth-error[data-client]'); if (old) old.remove();
+        if (!message) { input.removeAttribute('aria-invalid'); return; }
+        input.setAttribute('aria-invalid', 'true');
+        var span = document.createElement('span'); span.className = 'auth-error'; span.setAttribute('role','alert'); span.setAttribute('data-client','1'); span.textContent = message; field.appendChild(span);
+      }
+      document.querySelectorAll('.auth-form[data-live-form]').forEach(function (form) {
+        if (!form.querySelector('.auth-submit[data-busy-text]')) return;
+        form.addEventListener('input', function (e) { if (e.target && e.target.tagName === 'INPUT') err(e.target, ''); var b=form.querySelector('.auth-banner[data-client]'); if(b) b.remove(); });
+        form.addEventListener('submit', function (e) {
+          var btn = form.querySelector('.auth-submit[data-busy-text]'); if (!btn || btn.disabled) return;
+          var code = form.querySelector('input[name="code"]');
+          var name = form.querySelector('input[name="name"]');
+          var email = form.querySelector('input[name="email"]');
+          var pw = form.querySelector('input[name="password"]');
+          var pw2 = form.querySelector('input[name="password_confirmation"]');
+          var errors = false;
+          var banner = form.querySelector('.auth-banner[data-client]'); if (banner) banner.remove();
+          [code,name,email,pw,pw2].forEach(function (i) { if (i) err(i,''); });
+          if (code && !/^\d{6}$/.test(code.value.replace(/\s/g, ''))) { err(code, 'Enter the 6-digit code.'); errors = true; }
+          if (name && !name.value.trim()) { err(name, 'Enter your full name.'); errors = true; }
+          if (email && !email.value.trim()) { err(email, 'Enter your email address.'); errors = true; }
+          else if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { err(email, 'Enter an email like name@example.com.'); errors = true; }
+          if (pw && !pw.value) { err(pw, 'Enter your password.'); errors = true; }
+          else if (pw && name && pw.value.length < 8) { err(pw, 'Use at least 8 characters.'); errors = true; }
+          if (pw2 && pw && pw2.value !== pw.value) { err(pw2, 'Passwords must match.'); errors = true; }
+          if (errors) { e.preventDefault(); return; }
+          btn.disabled = true; btn.textContent = btn.getAttribute('data-busy-text');
+        });
+      });
+    })();
+  </script>
+  {% else %}
   {% if account_navigation %}
     <nav class="customer-account-breadcrumb" aria-label="Account breadcrumb">
       <a href="{% url 'customer:home' %}" data-live-shop>My account</a>
@@ -40,15 +267,16 @@
   {% endif %}
   {% if show_sign_in_help %}
     <p><a data-live-shop href="{% url 'customer:reset-request' %}">Forgot password?</a></p>
-    <p><a data-live-shop href="{% url 'customer:resend' %}">Resend verification email</a></p>
+    <p><a data-live-shop href="{% url 'customer:resend' %}">Resend verification code</a></p>
     {% if registration_available %}
       <p><a data-live-shop href="{% url 'customer:signup' %}">Create account</a></p>
     {% endif %}
   {% else %}
-    {% if show_resend %}<p><a data-live-shop href="{% url 'customer:resend' %}">Request a new verification email</a></p>{% endif %}
+    {% if show_resend %}<p><a data-live-shop href="{% url 'customer:resend' %}">Request a new verification code</a></p>{% endif %}
     {% if show_reset %}<p><a data-live-shop href="{% url 'customer:reset-request' %}">Request a new reset link</a></p>{% endif %}
     {% if not account_navigation %}<p><a data-live-shop href="{% url 'customer:login' %}">Sign in</a></p>{% endif %}
   {% endif %}
   {% endblock %}
   {% if account_navigation %}</div></div>{% endif %}
+  {% endif %}
 {% endblock %}

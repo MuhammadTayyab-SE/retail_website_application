@@ -26,7 +26,13 @@ from access.customer_auth import (
     queue_account_email,
 )
 from access.customer_forms import CurrentPasswordForm
-from access.customer_views import account_form, account_page, customer_required, safe_next
+from access.customer_views import (
+    VERIFICATION_EMAIL,
+    account_form,
+    account_page,
+    customer_required,
+    safe_next,
+)
 from access.models import CustomerAuthSettings, CustomerGoogleIdentity, CustomerProfile
 
 logger = logging.getLogger(__name__)
@@ -212,7 +218,9 @@ def complete_sign_in(request, flow, claims, account_settings):
             login(request, user)
             return redirect(flow["next"] or "customer:home")
         queue_account_email(profile, verify=True)
-        messages.info(request, "Check your email to verify your address, then sign in with Google.")
+        request.session[VERIFICATION_EMAIL] = email
+        messages.info(request, "Verify your email address, then sign in with Google.")
+        return redirect("customer:check-email")
     else:
         messages.info(request, "Registration is currently closed.")
     return redirect("customer:login")

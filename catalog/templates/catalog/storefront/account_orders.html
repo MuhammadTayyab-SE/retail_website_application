@@ -52,7 +52,7 @@
                 {% csrf_token %}<button type="submit" data-live-shop>Buy order again</button>
               </form>
             {% endif %}
-            <a class="customer-account-button customer-account-button--outline" data-live-shop href="{{ order_url }}#order-timeline">{% include 'catalog/storefront/account_icon.html' with icon='truck' only %} Track order</a>
+            <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'track-order' %}?filter=all&amp;order={{ order.public_id }}">{% include 'catalog/storefront/account_icon.html' with icon='truck' only %} Track order</a>
             <a data-live-shop href="{% url 'checkout-receipt' order.public_id %}">Download receipt</a>
           </div>
         </article>

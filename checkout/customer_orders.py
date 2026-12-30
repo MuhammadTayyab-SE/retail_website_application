@@ -21,7 +21,6 @@ from checkout.models import Order, OrderItem
 from checkout.receipts import receipt_details
 from checkout.services import CheckoutError, restore_cancelled_order_inventory
 
-
 CUSTOMER_ORDER_STATUS_FILTERS = {
     "in_progress": ("In progress", PRE_DISPATCH_CANCELLATION_STATUSES | FAILED_ORDER_STATUSES),
     "on_the_way": ("On the way", {"shipped"}),
@@ -114,6 +113,25 @@ def order_timeline(order):
                 }
             )
     return entries
+
+
+STATUS_EXPLANATIONS = {
+    "placed": "Your order has been received and is awaiting manual store confirmation.",
+    "delivery_review": "We are reviewing the delivery distance for this order.",
+    "confirmed": "Our store team has confirmed your order.",
+    "processing": "Our team is preparing and packing your products.",
+    "ready_for_dispatch": "Your order is ready to leave the store.",
+    "ready_for_pickup": "Your order is ready to collect from the store.",
+    "shipped": "Your order is out for delivery.",
+    "delivered": "Your order has been delivered.",
+    "collected": "Your order has been collected from the store.",
+    "complete": "This order is complete.",
+    "cancelled": "This order has been cancelled. Contact the store if you need help.",
+    "rejected": "The store could not accept this order. Contact the store for assistance.",
+    "failed": "The delivery could not be completed. Contact the store for the next steps.",
+    "pickup_failed": "The order was not collected. Contact the store to arrange pickup.",
+    "returned": "This order has been returned.",
+}
 
 
 def tracking_steps(order, timeline=None):
