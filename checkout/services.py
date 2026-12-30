@@ -35,6 +35,10 @@ class CouponError(CheckoutError):
     pass
 
 
+class QuoteChangedError(CheckoutError):
+    pass
+
+
 def cart_payload_and_fingerprint(items, details):
     quantities, fractional, deal_quantities = cart_quantities(items)
     variant_lines = sorted(
@@ -645,7 +649,7 @@ def order_quote(items, details, accepted_quote=None, *, user=None):
         ),
     )
     if accepted_quote is not None and quote_snapshot(lines, totals) != accepted_quote:
-        raise CheckoutError(_quote_changed_message(lines))
+        raise QuoteChangedError(_quote_changed_message(lines))
     return policy, lines, totals
 
 
@@ -734,7 +738,7 @@ def place_order(items, details, user, browser_owner, accepted_quote):
         ),
     )
     if quote_snapshot(lines, totals) != accepted_quote:
-        raise CheckoutError(_quote_changed_message(lines))
+        raise QuoteChangedError(_quote_changed_message(lines))
     order.subtotal, order.delivery_fee = totals["subtotal"], totals["delivery_fee"]
     order.tax, order.total = totals["tax"], totals["total"]
     order.coupon_discount = totals["coupon_discount"]

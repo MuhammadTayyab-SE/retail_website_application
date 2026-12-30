@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Barrier, Thread
 from unittest.mock import patch
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
@@ -21,6 +22,7 @@ from django.utils import timezone
 from access.customer_auth import (
     deliver_account_email,
     queue_account_email,
+    queue_email_change,
     register_customer,
     verify_email_code,
 )
@@ -405,8 +407,8 @@ class CustomerEmailAuthenticationTests(TestCase):
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
 )
 class CustomerEmailConcurrencyTests(TransactionTestCase):
-    def register(self):
-        """Register a customer and wait for the background email."""
+    def run_and_wait(self, action):
+        """Run an action that queues an email and wait for the background send."""
         started = []
 
         def start(**kwargs):
@@ -414,10 +416,15 @@ class CustomerEmailConcurrencyTests(TransactionTestCase):
             return started[-1]
 
         with patch("access.customer_auth.Thread", side_effect=start):
-            register_customer("Concurrent", "concurrent@example.test", "Correct-Bundle!58")
+            action()
             for thread in started:
                 thread.join(timeout=10)
         self.assertEqual(len(started), 1)
+
+    def register(self):
+        self.run_and_wait(
+            lambda: register_customer("Concurrent", "concurrent@example.test", "Correct-Bundle!58")
+        )
 
     def guess_together(self, codes):
         start = Barrier(len(codes))
@@ -441,6 +448,33 @@ class CustomerEmailConcurrencyTests(TransactionTestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertFalse(CustomerEmailRequest.objects.exists())
         self.assertTrue(verify_email_code("concurrent@example.test", emailed_code()))
+
+    def test_links_are_sent_without_waiting_for_the_scheduled_command(self):
+        user = get_user_model().objects.create_user(
+            "verified", email="verified@example.test", password="Correct-Bundle!58"
+        )
+        profile = CustomerProfile.objects.create(
+            user=user,
+            email=user.email,
+            email_verified_at=timezone.now(),
+            pending_email="next@example.test",
+            email_change_id=uuid4(),
+        )
+        for queue, recipient, text in (
+            (lambda: queue_account_email(profile, verify=False), user.email, "/password/reset/"),
+            (lambda: queue_email_change(profile), "next@example.test", "/security/email/confirm/"),
+            (
+                lambda: queue_email_change(profile, previous_email="old@example.test"),
+                "old@example.test",
+                "sign-in email for your customer account changed",
+            ),
+        ):
+            with self.subTest(text=text):
+                mail.outbox.clear()
+                self.run_and_wait(queue)
+                self.assertEqual([message.to for message in mail.outbox], [[recipient]])
+                self.assertIn(text, mail.outbox[0].body)
+        self.assertFalse(CustomerEmailRequest.objects.exists())
 
     def test_failed_immediate_send_is_left_for_the_scheduled_command(self):
         with patch("access.customer_auth.send_mail", side_effect=SMTPException("synthetic outage")):

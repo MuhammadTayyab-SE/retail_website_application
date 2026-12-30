@@ -221,9 +221,11 @@ and synthetic identities.
 Schedule `python manage.py send_customer_account_email` at least once a minute.
 
 Registration, verification resends and password resets queue delivery requests
-without contacting SMTP from the web request. Verification codes are then sent at
-once from a background thread, so shoppers do not wait for the worker. The worker
-sends everything else, retries failed codes and discards expired or stale requests.
+without contacting SMTP from the web request. Verification codes, password reset
+links, email change links and notices, and guest order claim links are then sent
+at once from a background thread, so shoppers do not wait for the worker. The
+worker retries failed sends and discards expired or stale requests, so schedule it
+on every server even though most emails do not need it.
 Codes and links are generated at send time, so the queue stores no plaintext
 verification or reset secrets.
 
@@ -268,7 +270,7 @@ does not modify historical order contacts. Existing verification history is reta
 ### Guest order tracking and claims
 
 Apply checkout migration 0008. The existing `send_customer_account_email`
-worker also delivers guest tracking and claim links. Redact the token suffix on
+worker also retries guest order claim links. Redact the token suffix on
 `/track-order/confirm/` in request logs. The same scheduled cleanup command
 removes expired order challenges.
 

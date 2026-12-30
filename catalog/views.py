@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import (
@@ -15,7 +17,7 @@ from django.db.models import (
 from django.db.models.functions import RowNumber
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import Resolver404, resolve, reverse
 from django.views.decorators.http import require_safe
 
 from catalog.banner_placements import CATEGORY_RAIL
@@ -51,6 +53,23 @@ def deal_navigation(request):
         return settings.navigation_label if settings.enabled else ""
 
     return {"deal_navigation_label": SimpleLazyObject(label)}
+
+
+def deal_banner_link(request, destination):
+    # A deal can be switched off after the banner is set up, so fall back to all deals.
+    link = urlsplit(destination)
+    if link.netloc not in ("", request.get_host()):
+        return destination
+    try:
+        match = resolve(link.path)
+    except Resolver404:
+        return destination
+    if (
+        match.url_name == "deal-detail"
+        and not Deal.objects.filter(is_active=True, slug=match.kwargs["slug"]).exists()
+    ):
+        return reverse("shop") + "?deals=1"
+    return destination
 
 
 @require_safe
@@ -155,6 +174,9 @@ def home02(request):
         product.homepage_category = root_categories[product.category_id]
     context = {
         "deal_settings": deal_settings,
+        "deal_banner_link": (
+            deal_banner_link(request, deal_settings.banner_destination) if deals else ""
+        ),
         "deal_navigation_label": deal_settings.navigation_label if deals else "",
         "homepage_deals": deals,
         "featured_deal": featured_deal,

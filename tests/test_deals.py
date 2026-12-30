@@ -466,6 +466,29 @@ class DealTests(TestCase):
             self.assertEqual(banner["Content-Type"], "image/png")
             self.assertTrue(b"".join(banner.streaming_content).startswith(b"\x89PNG"))
 
+    def test_banner_never_links_to_a_deal_that_is_switched_off(self):
+        hidden = Deal.objects.create(
+            name="Hidden pack", slug="hidden-pack", fixed_price=1, is_active=False
+        )
+        path = reverse("deal-detail", args=[hidden.slug])
+        settings = DealSettings.get_settings()
+        settings.vertical_banner = "deals/banner.png"
+        all_deals = reverse("shop") + "?deals=1"
+
+        def banner_link(destination):
+            settings.banner_destination = destination
+            settings.save()
+            return self.client.get(reverse("home")).context["deal_banner_link"]
+
+        self.assertEqual(banner_link(path), all_deals)
+        self.assertEqual(banner_link(f"http://testserver{path}"), all_deals)
+        self.assertEqual(banner_link("/deals/removed-pack/"), all_deals)
+        self.assertContains(self.client.get(reverse("home")), f'href="{all_deals}"')
+        Deal.objects.filter(pk=hidden.pk).update(is_active=True)
+        for destination in (path, "/shop/", "/unknown/page", "https://example.test" + path, ""):
+            with self.subTest(destination=destination):
+                self.assertEqual(banner_link(destination), destination)
+
 
 class BundleConcurrencyTests(TransactionTestCase):
     def test_last_bundle_competition(self):

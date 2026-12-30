@@ -11,6 +11,7 @@ async function page({ payload, fail = false, pickup = false, empty = false, paym
       validationMessage: '',
       append(...nodes) { nodes.forEach(child => { child.parent = this; this.children.push(child); }); },
       setAttribute(name, value) { this.attributes[name] = value; },
+      removeAttribute(name) { delete this.attributes[name]; },
       getAttribute(name) { return this.attributes[name] ?? null; },
       removeAttribute(name) { delete this.attributes[name]; },
       remove() { this.parent.children = this.parent.children.filter(child => child !== this); },
@@ -343,7 +344,7 @@ test('transaction dialog saves with Enter and cancel restores the saved ID', asy
 });
 
 
-async function reviewPage({ checked = false, fail = false }) {
+async function reviewPage({ checked = false, fail = false, refused = { error: 'Order failed.' } }) {
   function element(value = '') {
     return {
       value, checked, hidden: false, disabled: false, textContent: '', dataset: { placeUrl: '/checkout/place/', reviewItems: JSON.stringify([{ id: 'live-11:4', quantity: '2' }]) },
@@ -351,6 +352,7 @@ async function reviewPage({ checked = false, fail = false }) {
       addEventListener(type, callback) { this.listeners[type] = callback; },
       focus() {}, reportValidity() { return true; },
       setAttribute(name, value) { this.attributes[name] = value; },
+      removeAttribute(name) { delete this.attributes[name]; },
     };
   }
   const form = element();
@@ -387,7 +389,7 @@ async function reviewPage({ checked = false, fail = false }) {
     },
     fetch: async (url, options) => {
       requests.push({ url, body: JSON.parse(options.body) });
-      if (fail) return { ok: false, headers: { get() { return 'application/json'; } }, json: async () => ({ error: 'Order failed.' }) };
+      if (fail) return { ok: false, headers: { get() { return 'application/json'; } }, json: async () => refused };
       return { ok: true, headers: { get() { return 'application/json'; } }, json: async () => ({ confirmation_url: '/checkout/orders/done/' }) };
     },
   };
@@ -414,6 +416,22 @@ test('review submits agreements and clears purchased cart items on success', asy
   assert.equal(ui.assigned[0], '/checkout/orders/done/');
   const remaining = JSON.parse(ui.storage['retail-preview-basket-v2']);
   assert.deepEqual(remaining, [['live-99:1', { quantity: 1, unit: 'each' }]]);
+});
+
+test('review loads again with the new total when prices change', async () => {
+  const ui = await reviewPage({ checked: true, fail: true, refused: { error: 'Prices changed.', review_url: '/checkout/review/' } });
+  const basket = ui.storage['retail-preview-basket-v2'];
+  await ui.form.listeners.submit({ preventDefault() {} });
+  assert.deepEqual(ui.assigned, ['/checkout/review/']);
+  assert.equal(ui.storage['retail-preview-basket-v2'], basket);
+});
+
+test('review shows the reason when an order is refused', async () => {
+  const ui = await reviewPage({ checked: true, fail: true });
+  await ui.form.listeners.submit({ preventDefault() {} });
+  assert.deepEqual(ui.assigned, []);
+  assert.equal(ui.feedback.textContent, 'Order failed.');
+  assert.equal(ui.submit.disabled, false);
 });
 
 const discounted = {

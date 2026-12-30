@@ -24,6 +24,7 @@ from checkout.receipts import receipt_details, receipt_pdf
 from checkout.services import (
     CheckoutError,
     CouponError,
+    QuoteChangedError,
     cart_payload_and_fingerprint,
     normalized_cart_items,
     order_quote,
@@ -522,6 +523,11 @@ def checkout_place(request):
                 }
                 if not profile.addresses.filter(**address).exists():
                     profile.addresses.create(**address, is_default=not profile.addresses.exists())
+    except QuoteChangedError as error:
+        # Loading the review again prices the cart afresh and shows the new total.
+        return JsonResponse(
+            {"error": str(error), "review_url": reverse("checkout-review")}, status=409
+        )
     except CheckoutError as error:
         return JsonResponse({"error": str(error)}, status=409)
     confirmation_url = reverse("checkout-confirmation", args=[order.public_id])

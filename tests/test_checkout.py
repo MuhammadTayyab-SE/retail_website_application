@@ -876,6 +876,45 @@ class CheckoutTests(TestCase):
         self.assertContains(confirmation, "is-complete")
         self.assertContains(confirmation, 'id="footer-3"')
 
+    def test_price_change_before_placing_reloads_the_review_with_the_new_total(self):
+        self.assertEqual(self.prepare(self.payload()).status_code, 200)
+        old_total = self.client.get(reverse("checkout-review")).context["totals"]["total"]
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(
+            regular_price=150, is_on_sale=False
+        )
+
+        def place():
+            return self.client.post(
+                reverse("checkout-place"),
+                data=json.dumps({"accept_terms": True, "accept_returns": True}),
+                content_type="application/json",
+            )
+
+        refused = place()
+        self.assertEqual(refused.status_code, 409)
+        self.assertEqual(refused.json()["review_url"], reverse("checkout-review"))
+        self.assertFalse(Order.objects.exists())
+        review = self.client.get(refused.json()["review_url"])
+        new_total = review.context["totals"]["total"]
+        self.assertGreater(new_total, old_total)
+        self.assertContains(review, "Prices or delivery charges were refreshed")
+        # Without this mark the storefront script covers the page with a preview pop-up.
+        self.assertContains(review, 'class="review-place-form" data-live-form')
+        self.assertEqual(place().status_code, 200)
+        self.assertEqual(Order.objects.get().total, new_total)
+
+    def test_other_refusals_keep_the_reason_on_the_review_page(self):
+        self.assertEqual(self.prepare(self.payload()).status_code, 200)
+        set_variant_stock(self.product.default_variant, 0)
+        refused = self.client.post(
+            reverse("checkout-place"),
+            data=json.dumps({"accept_terms": True, "accept_returns": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(refused.status_code, 409)
+        self.assertNotIn("review_url", refused.json())
+        self.assertIn("available", refused.json()["error"])
+
     def test_returning_from_review_restores_reviewed_details_and_newer_edits(self):
         self.enable_bank_transfer()
         payload = self.payload()

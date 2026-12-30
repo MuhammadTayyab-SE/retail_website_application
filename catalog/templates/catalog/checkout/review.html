@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=14">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
-  <script defer src="{% static 'catalog/checkout/review.js' %}?v=2"></script>
+  <script defer src="{% static 'catalog/checkout/review.js' %}?v=3"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="checkout-page checkout-page--review">
@@ -154,7 +154,7 @@
           <div class="checkout-grand-total"><dt>Grand total</dt><dd>PKR {{ totals.total|floatformat:2 }}</dd></div>
         </dl>
 
-        <form id="review-place-form" class="review-place-form" data-place-url="{% url 'checkout-place' %}" data-checkout-url="{% url 'checkout' %}" data-review-items="{{ review_items_json|force_escape }}">
+        <form id="review-place-form" class="review-place-form" data-live-form data-place-url="{% url 'checkout-place' %}" data-checkout-url="{% url 'checkout' %}" data-review-items="{{ review_items_json|force_escape }}">
           {% csrf_token %}
           <fieldset class="review-agreements">
             <legend>Before placing your order</legend>

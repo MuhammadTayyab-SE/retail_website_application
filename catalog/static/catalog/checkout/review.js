@@ -67,7 +67,7 @@
       throw Error('The server could not place your order. Please try again.');
     }
     const payload = await response.json();
-    if (!response.ok) throw Error(payload.error || 'The order could not be placed.');
+    if (!response.ok && !payload.review_url) throw Error(payload.error || 'The order could not be placed.');
     return payload;
   }
 
@@ -147,6 +147,11 @@
         accept_terms: Boolean(terms?.checked),
         accept_returns: Boolean(returns?.checked),
       });
+      if (data.review_url) {
+        // The price changed, so load the review again with the new total.
+        window.location.assign(data.review_url);
+        return;
+      }
       clearPurchasedItems();
       window.location.assign(data.confirmation_url);
     } catch (error) {

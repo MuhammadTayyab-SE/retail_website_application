@@ -153,24 +153,29 @@ def queue_account_email(profile, *, verify):
     job = CustomerEmailRequest.objects.create(
         customer=profile, email_key=email_key(profile.email), verify=verify
     )
-    if verify:
-        # Shoppers wait for the code, but sending it in the request would reveal by its
-        # duration which addresses have accounts. The scheduled command retries failures.
-        transaction.on_commit(
-            lambda: Thread(target=deliver_in_background, args=(job.pk,), daemon=True).start()
-        )
+    deliver_soon(deliver_account_email, job.pk)
 
 
-def deliver_in_background(job_id):
+def deliver_soon(deliver, request_id):
+    # Customers wait for these emails, but sending them in the request would reveal by its
+    # duration which addresses have accounts. The scheduled command retries failures.
+    transaction.on_commit(
+        lambda: Thread(
+            target=deliver_in_background, args=(deliver, request_id), daemon=True
+        ).start()
+    )
+
+
+def deliver_in_background(deliver, request_id):
     try:
-        deliver_account_email(job_id)
+        deliver(request_id)
     finally:
         connection.close()
 
 
 def queue_email_change(profile, *, previous_email=""):
     purpose = CustomerEmailRequest.Purpose
-    CustomerEmailRequest.objects.create(
+    job = CustomerEmailRequest.objects.create(
         customer=profile,
         email_key=email_key(profile.email),
         verify=False,
@@ -178,6 +183,7 @@ def queue_email_change(profile, *, previous_email=""):
         recipient=previous_email,
         change_id=profile.email_change_id,
     )
+    deliver_soon(deliver_account_email, job.pk)
 
 
 def email_change_proof(profile):
