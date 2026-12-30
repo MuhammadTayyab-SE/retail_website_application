@@ -1250,4 +1250,5 @@ body.woocommerce .elementor-178 .storefront-product-card .product-price .price d
 @media (max-width: 767px) {
   .homepage-spotlight-layout { --spotlight-columns: 2; }
   .homepage-deals-section { margin-block: 24px; }
+  .homepage-deals-banner { display: none; }
 }
