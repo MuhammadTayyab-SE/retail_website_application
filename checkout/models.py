@@ -186,7 +186,14 @@ class Coupon(AttributedModel):
         return f"{quantity_text(self.discount_percent)}%"
 
 
+class OrderQuerySet(models.QuerySet):
+    def with_coupon(self):
+        return self.exclude(coupon_snapshot={})
+
+
 class Order(models.Model):
+    objects = OrderQuerySet.as_manager()
+
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     idempotency_key = models.UUIDField(unique=True)
     request_fingerprint = models.CharField(max_length=64)

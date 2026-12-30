@@ -583,3 +583,4 @@
     overflow-wrap: anywhere;
   }
 }
+.retail-admin.retail-dashboard .dashboard-coupon-line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:16px 0 0; padding:14px 19px; border-top:1px solid var(--border); font-size:13px; }

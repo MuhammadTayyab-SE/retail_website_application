@@ -10,3 +10,15 @@
 .retail-management-form .management-form-card input[type=checkbox][role=switch]:checked { background:var(--accent); }
 .retail-management-form input[role=switch]:checked::before { transform:translateX(18px); }
 .retail-management-form input[role=switch]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* Coupon performance */
+.coupon-table { width:100%; min-width:820px; font-size:13px; }
+.coupon-table small { display:block; margin-top:4px; color:var(--muted); font-size:12px; }
+.coupon-table .coupon-number { text-align:right; white-space:nowrap; }
+.coupon-table tr.is-selected { background:var(--selected); }
+.coupon-table tr.is-selected .management-badge { background:#fff; }
+.coupon-order-filter { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border); }
+.coupon-order-filter label { display:block; margin-bottom:6px; font-weight:600; }
+.coupon-order-filter select { min-width:200px; min-height:42px; }
+.coupon-order-filter > a { padding:12px 0; }
+#coupon-orders { margin-top:24px; scroll-margin-top:80px; }

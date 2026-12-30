@@ -410,6 +410,7 @@ def _filtered_orders(request, section):
             | Q(contact__email__icontains=term)
             | Q(contact__phone__icontains=term)
             | Q(address__city__icontains=term)
+            | Q(coupon_snapshot__code__icontains=term)
         )
     for field, name in (
         ("status", "status"),
@@ -440,6 +441,9 @@ def _order_summary(orders):
         cancelled=Count("pk", filter=Q(status="cancelled")),
         cod=Count("pk", filter=Q(payment_method="cod")),
         amount=Sum("total", filter=~Q(status="cancelled"), default=Decimal("0.00")),
+        coupon_discount=Sum(
+            "coupon_discount", filter=~Q(status="cancelled"), default=Decimal("0.00")
+        ),
         unpaid_amount=Sum(
             "total",
             filter=Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
@@ -846,6 +850,8 @@ def orders_export(request):
                 "Method",
                 "Fulfillment",
                 "Total (PKR)",
+                "Coupon",
+                "Coupon discount (PKR)",
             ]
         )
         yield output.getvalue()
@@ -861,6 +867,8 @@ def orders_export(request):
                 order.payment_method,
                 order.delivery_method,
                 str(order.total),
+                order.coupon_snapshot.get("code", ""),
+                str(order.coupon_discount),
             ]
             # Prefix formula-like user input so spreadsheet software treats it as text.
             writer.writerow(

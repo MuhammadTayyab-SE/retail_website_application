@@ -5,7 +5,7 @@
 {% block page_heading %}{% if request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'signup' %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block extra_head %}
-  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=6">
+  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=7">
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
     .auth-page { background: #F3F7F4; color: #163328; font-family: Figtree, sans-serif; line-height: normal; padding: 40px 20px; }

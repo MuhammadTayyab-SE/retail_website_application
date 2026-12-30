@@ -130,6 +130,7 @@ class RetailAdminSite(AdminSite):
             "checkout_coupon_changelist": "Coupons",
             "checkout_coupon_add": "Coupons / Add coupon",
             "checkout_coupon_change": "Coupons / Details",
+            "checkout_coupon_performance": "Coupons / Performance",
             "checkout_coupon_delete": "Coupons / Delete coupon",
             "deal-settings": "Settings / Deal of the Week",
             "catalog_parent_categories": "Parent Categories",

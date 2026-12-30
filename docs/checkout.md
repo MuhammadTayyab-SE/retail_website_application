@@ -307,4 +307,11 @@ matched without regard to case. Role permissions for coupons are assignable to w
   the shopper sees the refreshed total first.
 - Orders keep `coupon_discount` and a `coupon_snapshot`, so editing or deleting a coupon
   never changes a past order. `subtotal` stays the amount before the coupon.
+- Catalog > Coupon performance shows active coupons, how often each was applied, the
+  discount given and the orders behind it. It needs both coupon and order view access.
+  Cancelled and rejected orders count as uses but not in the money figures. Orders are
+  matched by the saved code, so deleted coupons keep their history, and a new coupon
+  that reuses a code is counted together with the old one.
+- Order lists, order pages, labels, receipts, the CSV export, customer order history
+  and signed-in tracking show the coupon. Guest tracking still shows status only.
 - Expiry dates and usage limits are not implemented.

@@ -1,17 +1,22 @@
+import csv
 import json
+import uuid
 from decimal import Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from pypdf import PdfReader
 
-from access.models import AuditEvent, Role, WorkerProfile
+from access.models import AuditEvent, CustomerProfile, Role, WorkerProfile
 from catalog.models import Deal, DealItem, DealSettings
 from checkout.models import Coupon, Order
+from checkout.services import order_quote, place_order, quote_snapshot
 from tests.catalog_fixtures import create_product
 from tests.test_checkout import details, fixture
 
@@ -289,3 +294,141 @@ class CouponAdminTests(TestCase):
         self.client.force_login(self.owner)
         role_page = self.client.get(f"/admin/access/role/{role.pk}/change/")
         self.assertContains(role_page, "Can add coupon")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"], CUSTOMER_ACCOUNT_ORIGIN="https://testserver")
+class CouponPerformanceTests(TestCase):
+    url = "/admin/checkout/coupon/performance/"
+
+    def setUp(self):
+        self.product, self.policy = fixture()
+        self.items = [
+            {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}
+        ]
+        for code, percent in (("SAVE10", 10), ("HALF", 50), ("UNUSED", 5)):
+            Coupon.objects.create(code=code, title=f"{code} title", discount_percent=percent)
+        Coupon.objects.filter(code="UNUSED").update(is_active=False)
+        self.shopper = get_user_model().objects.create_user("shopper", email="shopper@example.test")
+        self.save10 = self.order("SAVE10")
+        self.half = self.order("HALF")
+        self.plain = self.order("")
+        self.client.force_login(get_user_model().objects.create_superuser("performance-admin"))
+
+    def order(self, code):
+        values = {**details(), "coupon_code": code}
+        _, lines, totals = order_quote(self.items, values)
+        return place_order(
+            self.items, values, self.shopper, uuid.uuid4(), quote_snapshot(lines, totals)
+        )
+
+    def rows(self, **params):
+        response = self.client.get(self.url, params)
+        self.assertEqual(response.status_code, 200)
+        return response, {row["code"]: row for row in response.context["coupon_page"]}
+
+    def test_totals_and_results_for_each_coupon(self):
+        Order.objects.filter(pk=self.half.pk).update(status="cancelled")
+        response, rows = self.rows()
+        self.assertEqual(
+            response.context["stats"],
+            {
+                "active": 2,
+                "coupons": 3,
+                "uses": 2,
+                "not_sold": 1,
+                "discount": Decimal("7.50"),
+                "sales": self.save10.total,
+            },
+        )
+        self.assertEqual([rows[code]["uses"] for code in ("SAVE10", "HALF", "UNUSED")], [1, 1, 0])
+        self.assertEqual(rows["HALF"]["discount"], 0)
+        self.assertContains(response, self.save10.number)
+        self.assertContains(response, self.half.number)
+        self.assertNotContains(response, self.plain.number)
+
+    def test_selecting_a_coupon_lists_only_its_orders(self):
+        response, _ = self.rows(code="SAVE10")
+        self.assertContains(response, "Orders that used SAVE10")
+        self.assertContains(response, reverse("admin:order-detail", args=[self.save10.public_id]))
+        self.assertNotContains(response, self.half.number)
+        self.assertEqual(self.client.get(self.url, {"code": "NOPE\x00"}).status_code, 404)
+
+    def test_deleted_coupons_keep_their_history(self):
+        Coupon.objects.get(code="HALF").delete()
+        response, rows = self.rows(code="HALF")
+        self.assertNotIn("coupon", rows["HALF"])
+        self.assertContains(response, "Deleted")
+        self.assertContains(response, self.half.number)
+
+    def test_page_works_before_any_coupon_exists(self):
+        Order.objects.all().update(coupon_snapshot={})
+        Coupon.objects.all().delete()
+        self.assertContains(self.client.get(self.url), "No coupons yet")
+
+    def test_query_count_does_not_grow_with_orders(self):
+        self.rows()
+        with CaptureQueriesContext(connection) as before:
+            self.rows()
+        self.order("SAVE10")
+        with CaptureQueriesContext(connection) as after:
+            self.rows()
+        self.assertEqual(len(before), len(after))
+
+    def test_requires_both_coupon_and_order_access(self):
+        worker = get_user_model().objects.create_user("limited", is_staff=True)
+        role = Role.objects.create(name="Limited")
+        WorkerProfile.objects.create(user=worker, role=role)
+        self.client.force_login(worker)
+        permissions = Permission.objects.filter(content_type__app_label="checkout")
+        for codes, status in (
+            (["view_coupon"], 403),
+            (["view_order"], 403),
+            (["view_coupon", "view_order"], 200),
+        ):
+            with self.subTest(codes=codes):
+                role.permissions.set(permissions.filter(codename__in=codes))
+                self.assertEqual(self.client.get(self.url).status_code, status)
+
+    def test_admin_order_pages_show_the_coupon(self):
+        for url in (reverse("admin:orders"), "/admin/orders/overview/"):
+            page = self.client.get(url)
+            self.assertContains(page, "Coupon SAVE10 &middot; -PKR 7.50")
+            self.assertContains(page, "After PKR 45.00 in coupon discounts")
+        found = self.client.get(reverse("admin:orders"), {"q": "save10"})
+        self.assertEqual([order.pk for order in found.context["order_page"]], [self.save10.pk])
+        detail = self.client.get(reverse("admin:order-detail", args=[self.save10.public_id]))
+        self.assertContains(detail, "After coupon SAVE10 (-PKR 7.50)")
+        label = self.client.get(reverse("admin:order-label", args=[self.save10.public_id]))
+        self.assertContains(label, "Coupon SAVE10 (10% off)")
+        dashboard = self.client.get("/admin/")
+        self.assertContains(dashboard, "Orders with a coupon: <strong>2</strong>")
+        response = self.client.get(reverse("admin:orders-export"))
+        exported = list(csv.reader(StringIO(b"".join(response.streaming_content).decode())))
+        self.assertEqual(exported[0][-2:], ["Coupon", "Coupon discount (PKR)"])
+        self.assertEqual(
+            {row[0]: row[-2:] for row in exported[1:]},
+            {
+                self.save10.number: ["SAVE10", "7.50"],
+                self.half.number: ["HALF", "37.50"],
+                self.plain.number: ["", "0.00"],
+            },
+        )
+
+    def test_customer_order_pages_show_the_coupon(self):
+        CustomerProfile.objects.create(
+            user=self.shopper, email=self.shopper.email, email_verified_at=timezone.now()
+        )
+        shopper = self.client_class()
+        shopper.force_login(self.shopper)
+        self.assertContains(shopper.get(reverse("customer:home"), secure=True), "Coupon SAVE10")
+        orders = shopper.get(reverse("customer:orders"), secure=True)
+        self.assertContains(orders, "Coupon SAVE10 (10% off)")
+        self.assertContains(orders, "-PKR 7.50")
+        tracking = shopper.get(
+            reverse("track-order"), {"filter": "all", "order": self.save10.public_id}, secure=True
+        )
+        self.assertContains(tracking, "Coupon SAVE10 (10% off)")
+        receipt = shopper.get(
+            reverse("customer:order-detail", args=[self.save10.public_id]), secure=True
+        )
+        self.assertContains(receipt, "Your coupon savings")

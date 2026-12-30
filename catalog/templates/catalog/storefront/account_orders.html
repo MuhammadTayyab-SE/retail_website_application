@@ -45,6 +45,7 @@
             <div><dt>Items</dt><dd>{{ order.item_count }} line{{ order.item_count|pluralize }}</dd></div>
             <div><dt>Total</dt><dd>PKR {{ order.total|floatformat:2 }}</dd></div>
             <div><dt>Payment</dt><dd>{{ order.payment_status|capfirst }}</dd></div>
+            {% if order.coupon_snapshot %}<div class="customer-account-order-coupon"><dt>Coupon {{ order.coupon_label }}</dt><dd>-PKR {{ order.coupon_discount|floatformat:2 }}</dd></div>{% endif %}
           </dl>
           <div class="customer-account-actions">
             {% if repeat %}

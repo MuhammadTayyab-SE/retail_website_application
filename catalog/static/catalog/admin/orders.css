@@ -249,3 +249,4 @@
 @media (prefers-reduced-motion: reduce) {
   .order-settings-page input.orders-boolean-switch { transition: none; }
 }
+.retail-admin .orders-table .orders-coupon { color:var(--accent); font-weight:600; }

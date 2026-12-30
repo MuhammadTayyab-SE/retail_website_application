@@ -4,7 +4,7 @@
 {% block content_title %}
 <div class="retail-page-heading">
   <div><span class="retail-eyebrow">YOUR RETAIL WORKSPACE</span><h1>Coupons</h1><p>Create codes that take a percentage off a shopper's order.</p></div>
-  {% if has_add_permission %}<a class="retail-button" href="{% url opts|admin_urlname:'add' %}">+ Add coupon</a>{% endif %}
+  <div class="retail-heading-actions">{% if can_view_orders %}<a class="retail-button secondary" href="{% url 'admin:checkout_coupon_performance' %}">View performance</a>{% endif %}{% if has_add_permission %}<a class="retail-button" href="{% url opts|admin_urlname:'add' %}">+ Add coupon</a>{% endif %}</div>
 </div>
 {% endblock %}
 {% block object-tools %}{% endblock %}

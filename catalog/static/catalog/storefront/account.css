@@ -363,3 +363,5 @@
   .ot-actions .customer-account-button { flex: 1 1 140px; text-align: center; }
   .ot-banner h2 { font-size: 22px; }
 }
+.customer-account-order-summary .customer-account-order-coupon { grid-column: 1 / -1; }
+.customer-account-order-coupon dd { color: #1c6f42; }

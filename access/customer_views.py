@@ -271,7 +271,13 @@ def account_home(request, profile):
     owned_orders = Order.objects.filter(user_id=profile.user_id)
     orders = list(
         owned_orders.only(
-            "public_id", "created_at", "status", "total", "delivery_method", "policy_snapshot"
+            "public_id",
+            "created_at",
+            "status",
+            "total",
+            "delivery_method",
+            "policy_snapshot",
+            "coupon_snapshot",
         )[:3]
     )
     active_orders = owned_orders.filter(status__in=ACTIVE_ORDER_STATUSES)
