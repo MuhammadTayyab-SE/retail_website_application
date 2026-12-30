@@ -485,7 +485,7 @@
       return;
     }
     try {
-      const data = await post(form.dataset.quoteUrl, { items, city: form.elements.city.value, delivery_method: form.elements.delivery_method.value, coupon_code: couponCode?.value || '' });
+      const data = await post(form.dataset.quoteUrl, { items, city: form.elements.city.value, delivery_method: form.elements.delivery_method.value, coupon_code: couponCode?.value || '', email: form.elements.email?.value || '', phone: form.elements.phone?.value || '', phone_region: form.elements.phone_region?.value || '' });
       if (version !== quoteVersion || placing) return;
       renderSummary(data);
       renderCoupon(data);

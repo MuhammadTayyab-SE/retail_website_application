@@ -3,6 +3,7 @@ import uuid
 from decimal import Decimal
 
 from django.core import signing
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,6 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from access.customer_auth import customers
 from access.models import CustomerProfile
+from access.phone_fields import PhoneNumberField
 from catalog.inventory import quantity_text
 from catalog.pricing import rounded_money
 from catalog.views import storefront_categories
@@ -232,6 +234,14 @@ def checkout_draft(request):
     return JsonResponse({"saved": True})
 
 
+def quoted_phone(data):
+    """The phone number as orders store it, or blank while the shopper is still typing it."""
+    try:
+        return PhoneNumberField().clean((str(data.get("phone") or ""), data.get("phone_region")))
+    except (ValidationError, TypeError):
+        return ""
+
+
 @never_cache
 @require_POST
 def checkout_quote(request):
@@ -242,7 +252,13 @@ def checkout_quote(request):
         method = str(data.get("delivery_method", "delivery"))
         coupon, coupon_error = None, ""
         try:
-            coupon = redeemable_coupon(data.get("coupon_code"), lines)
+            coupon = redeemable_coupon(
+                data.get("coupon_code"),
+                lines,
+                user=request.user,
+                email=str(data.get("email") or "").strip(),
+                phone=quoted_phone(data),
+            )
         except CouponError as error:
             # The rest of the order is still valid, so quote it without the coupon.
             coupon_error = str(error)
@@ -323,7 +339,9 @@ def prepare_review(request):
             ) from None
         items = data.get("items")
         try:
-            _, lines, totals = order_quote(items, form.cleaned_data, accepted_quote)
+            _, lines, totals = order_quote(
+                items, form.cleaned_data, accepted_quote, user=request.user
+            )
         except CheckoutError:
             # Preserve idempotent replay when the original order already exists.
             _, _, fingerprint = cart_payload_and_fingerprint(
@@ -370,7 +388,7 @@ def render_review(request):
         if not form.is_valid():
             first_error = next(iter(form.errors.values()))[0]
             raise CheckoutError(str(first_error))
-        _, lines, totals = order_quote(draft["items"], form.cleaned_data)
+        _, lines, totals = order_quote(draft["items"], form.cleaned_data, user=request.user)
     except CheckoutError as error:
         context["review_error"] = str(error)
         return render(request, "catalog/checkout/review.html", context)

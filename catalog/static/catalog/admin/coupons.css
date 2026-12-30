@@ -2,6 +2,10 @@
 .coupon-heading-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .coupon-title { display:block; margin-top:4px; color:var(--muted); font-size:13px; font-weight:400; overflow-wrap:anywhere; }
 .coupon-percent { white-space:nowrap; font-weight:650; }
+.coupon-uses { white-space:nowrap; }
+.coupon-uses small { display:block; margin-top:4px; color:var(--muted); font-size:12px; }
+.coupon-uses small.is-full { color:#b42318; font-weight:650; }
+.coupon-limits { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .coupon-toggle { display:inline-flex; align-items:center; gap:10px; }
 .coupon-toggle-label { min-width:52px; color:#067555; font-size:13px; font-weight:650; }
 .coupon-toggle-label.is-off { color:#71808b; }
@@ -25,7 +29,18 @@
   .coupon-form .brand-editor-body { grid-template-columns:1fr; padding:20px; }
   .coupon-toggle-label { display:none; }
 }
-@media(max-width:560px){ .coupon-page-heading .brand-heading-row { flex-wrap:wrap; } }
+@media(max-width:560px){
+  .coupon-page-heading .brand-heading-row { flex-wrap:wrap; }
+  /* Each coupon becomes a card: name and menu on top, discount, uses and switch below. */
+  .model-coupon #result_list,.model-coupon #result_list tbody { display:block; }
+  .model-coupon #result_list thead { display:none; }
+  .model-coupon #result_list tbody tr { display:grid; grid-template-columns:1fr 1.3fr auto; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--border); }
+  .retail-admin.model-coupon #changelist #result_list tbody :is(th,td) { display:block; width:auto; padding:0; border:0; }
+  .model-coupon #result_list tbody th { grid-column:1 / 3; }
+  .model-coupon #result_list tbody .brand-col-actions { grid-area:1 / 3; }
+  .coupon-uses::before { content:"Used "; }
+  .model-coupon #result_list tbody .brand-empty-list { grid-column:1 / -1; }
+}
 
 /* Coupon performance */
 .coupon-table { width:100%; min-width:820px; font-size:13px; }

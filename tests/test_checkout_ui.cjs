@@ -426,6 +426,7 @@ test('applying a coupon sends the code, shows the saving and submits it for revi
   ui.node('#checkout-coupon-input').value = ' save10 ';
   await ui.node('#checkout-coupon-apply').listeners.click();
   assert.equal(ui.request.coupon_code, 'save10');
+  assert.equal(ui.request.phone, ui.form.elements.phone.value);
   assert.equal(ui.form.elements.coupon_code.value, 'SAVE10');
   assert.equal(ui.node('#checkout-coupon-title').textContent, 'SAVE10: Ten off');
   assert.equal(ui.node('#checkout-coupon-description').textContent, 'Weekend offer');

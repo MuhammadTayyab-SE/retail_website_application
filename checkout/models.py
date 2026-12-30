@@ -165,6 +165,20 @@ class Coupon(AttributedModel):
     is_active = models.BooleanField(
         "active", default=True, help_text="Shoppers can only use active coupons."
     )
+    usage_limit = models.PositiveIntegerField(
+        "total uses allowed",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="How many orders can use this coupon in total. Leave blank for no limit.",
+    )
+    customer_limit = models.PositiveIntegerField(
+        "uses per customer",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="How many orders each customer can use it on. Leave blank for no limit.",
+    )
 
     class Meta:
         ordering = ["-created_at", "-pk"]
@@ -175,6 +189,10 @@ class Coupon(AttributedModel):
             models.CheckConstraint(
                 condition=models.Q(discount_percent__gt=0, discount_percent__lte=100),
                 name="checkout_coupon_percent_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(usage_limit__gte=1) & models.Q(customer_limit__gte=1),
+                name="checkout_coupon_limits_positive",
             ),
         ]
 
@@ -189,6 +207,10 @@ class Coupon(AttributedModel):
 class OrderQuerySet(models.QuerySet):
     def with_coupon(self):
         return self.exclude(coupon_snapshot={})
+
+    def coupon_uses(self):
+        """Orders that count towards a coupon's limits. Cancelling gives the use back."""
+        return self.with_coupon().exclude(status__in=["cancelled", "rejected"])
 
 
 class Order(models.Model):

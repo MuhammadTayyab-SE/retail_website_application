@@ -1,6 +1,6 @@
 {% extends "admin/change_list.html" %}
 {% load static admin_urls %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=22"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=3">{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=22"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=4">{% endblock %}
 {% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/brands.js' %}?v=10"></script>{% endblock %}
 {% block content_title %}
 <div class="brand-page-heading coupon-page-heading">
@@ -44,7 +44,7 @@
 {% block result_list %}
 <div class="results">
   <table class="brand-table" id="result_list">
-    <thead><tr><th scope="col">Coupon</th><th scope="col">Discount</th><th scope="col">Status</th><th scope="col" class="brand-col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <thead><tr><th scope="col">Coupon</th><th scope="col">Discount</th><th scope="col">Uses</th><th scope="col">Status</th><th scope="col" class="brand-col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
       {% for coupon in cl.result_list %}
       <tr>
@@ -58,6 +58,7 @@
           </div>
         </th>
         <td><span class="coupon-percent">{{ coupon.percent_label }} off</span></td>
+        <td class="coupon-uses">{{ coupon.uses }}{% if coupon.usage_limit %} of {{ coupon.usage_limit }}{% endif %}{% if coupon.usage_limit and coupon.uses >= coupon.usage_limit %}<small class="is-full">Limit reached</small>{% endif %}{% if coupon.customer_limit %}<small>{{ coupon.customer_limit }} per customer</small>{% endif %}</td>
         <td>
           {% if has_change_permission %}
           <span class="coupon-toggle">
@@ -79,7 +80,7 @@
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="4" class="brand-empty-list">{% if cl.full_result_count %}No coupons match these filters.{% else %}No coupons yet. Add one to give shoppers a discount code.{% endif %}</td></tr>
+      <tr><td colspan="5" class="brand-empty-list">{% if cl.full_result_count %}No coupons match these filters.{% else %}No coupons yet. Add one to give shoppers a discount code.{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

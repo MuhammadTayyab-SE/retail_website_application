@@ -52,10 +52,29 @@ def coupon_usage():
     return rows
 
 
+def use_counts(codes):
+    """How many orders count towards the limits of each coupon."""
+    return dict(
+        Order.objects.coupon_uses()
+        .order_by()
+        .values_list(KT("coupon_snapshot__code"))
+        .filter(coupon_snapshot__code__in=codes)
+        .annotate(Count("pk"))
+    )
+
+
 class CouponForm(forms.ModelForm):
     class Meta:
         model = Coupon
-        fields = ("code", "title", "description", "discount_percent", "is_active")
+        fields = (
+            "code",
+            "title",
+            "description",
+            "discount_percent",
+            "is_active",
+            "usage_limit",
+            "customer_limit",
+        )
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "is_active": forms.CheckboxInput(attrs={"role": "switch", "class": "coupon-switch"}),
@@ -78,6 +97,7 @@ class CouponAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Coupon", {"fields": ("code", "title", "description")}),
         ("Discount", {"fields": ("discount_percent", "is_active")}),
+        ("Usage limits", {"fields": ("usage_limit", "customer_limit")}),
     )
 
     def get_urls(self):
@@ -152,7 +172,7 @@ class CouponAdmin(admin.ModelAdmin):
             params = request.GET.copy()
             del params["is_active__exact"]
             return redirect(reverse("admin:checkout_coupon_changelist", query=params))
-        return super().changelist_view(
+        response = super().changelist_view(
             request,
             {
                 **(extra_context or {}),
@@ -161,3 +181,14 @@ class CouponAdmin(admin.ModelAdmin):
                 "has_delete_permission": self.has_delete_permission(request),
             },
         )
+        if "cl" in (getattr(response, "context_data", None) or {}):
+            coupons = response.context_data["cl"].result_list
+            uses = use_counts([coupon.code for coupon in coupons])
+            for coupon in coupons:
+                coupon.uses = uses.get(coupon.code, 0)
+        return response
+
+    def render_change_form(self, request, context, *args, **kwargs):
+        if coupon := context.get("original"):
+            context["coupon_uses"] = use_counts([coupon.code]).get(coupon.code, 0)
+        return super().render_change_form(request, context, *args, **kwargs)

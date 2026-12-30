@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.urls import reverse
 
 from access.audit import record
@@ -375,17 +375,41 @@ def coupon_eligible_total(lines):
     )
 
 
-def redeemable_coupon(code, lines):
+def redeemable_coupon(code, lines, *, user=None, email="", phone="", lock=False):
+    """Find a coupon this shopper can use now.
+
+    Placing an order passes lock=True, so orders using the same coupon are counted one at a time.
+    """
     code = str(code or "").strip().upper()
     if not code:
         return None
     coupon = None
     if re.fullmatch(r"[A-Z0-9_-]{1,40}", code):
-        coupon = Coupon.objects.filter(code=code, is_active=True).first()
+        coupons = Coupon.objects.select_for_update() if lock else Coupon.objects
+        coupon = coupons.filter(code=code, is_active=True).first()
     if not coupon:
         raise CouponError("This coupon code is not valid or is no longer available.")
     if not coupon_eligible_total(lines):
         raise CouponError("Coupons cannot be used on the deals in your cart.")
+    uses = Order.objects.coupon_uses().filter(coupon_snapshot__code=code)
+    if coupon.usage_limit and uses.count() >= coupon.usage_limit:
+        raise CouponError("This coupon has reached its usage limit.")
+    if coupon.customer_limit:
+        # Guests have no account, so the same email or phone number means the same customer.
+        customer = Q()
+        if user and user.is_authenticated:
+            customer |= Q(user=user)
+        if email:
+            customer |= Q(contact__email__iexact=email)
+        if phone:
+            customer |= Q(contact__phone=phone)
+        if customer and uses.filter(customer).count() >= coupon.customer_limit:
+            raise CouponError(
+                "You have already used this coupon."
+                if coupon.customer_limit == 1
+                else f"You have already used this coupon {coupon.customer_limit} times, "
+                "which is the most allowed."
+            )
     return coupon
 
 
@@ -598,7 +622,7 @@ def _quote_changed_message(lines):
     ) + "Review the refreshed total before placing your order again."
 
 
-def order_quote(items, details, accepted_quote=None):
+def order_quote(items, details, accepted_quote=None, *, user=None):
     """Validate current payment rules, stock and pricing without reserving stock."""
     policy = DeliveryPolicy.objects.filter(pk=1, enabled=True).first()
     _validate_payment_policy(
@@ -612,7 +636,13 @@ def order_quote(items, details, accepted_quote=None):
         policy,
         details["city"],
         details["delivery_method"],
-        coupon=redeemable_coupon(details.get("coupon_code"), lines),
+        coupon=redeemable_coupon(
+            details.get("coupon_code"),
+            lines,
+            user=user,
+            email=details["email"],
+            phone=details["phone"],
+        ),
     )
     if accepted_quote is not None and quote_snapshot(lines, totals) != accepted_quote:
         raise CheckoutError(_quote_changed_message(lines))
@@ -694,7 +724,14 @@ def place_order(items, details, user, browser_owner, accepted_quote):
         policy,
         details["city"],
         details["delivery_method"],
-        coupon=redeemable_coupon(details.get("coupon_code"), lines),
+        coupon=redeemable_coupon(
+            details.get("coupon_code"),
+            lines,
+            user=user,
+            email=details["email"],
+            phone=details["phone"],
+            lock=True,
+        ),
     )
     if quote_snapshot(lines, totals) != accepted_quote:
         raise CheckoutError(_quote_changed_message(lines))

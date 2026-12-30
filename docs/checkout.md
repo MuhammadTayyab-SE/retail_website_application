@@ -316,4 +316,9 @@ coupon on or off without opening it.
   that reuses a code is counted together with the old one.
 - Order lists, order pages, labels, receipts, the CSV export, customer order history
   and signed-in tracking show the coupon. Guest tracking still shows status only.
-- Expiry dates and usage limits are not implemented.
+- A coupon can have a total limit and a limit per customer; blank means no limit. Cancelled
+  and rejected orders give their use back. Placing an order locks the coupon row, so orders
+  at the same moment cannot pass a limit. The same account, email (any case) or phone number
+  is the same customer. A guest's limit is checked once they have entered contact details.
+- Uses are counted by the code saved on orders, so changing a coupon's code starts a new count.
+- Expiry dates are not implemented.

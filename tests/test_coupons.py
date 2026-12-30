@@ -1,13 +1,15 @@
 import csv
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from io import BytesIO, StringIO
+from threading import Barrier
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
-from django.db import IntegrityError, connection, transaction
-from django.test import TestCase, override_settings
+from django.contrib.auth.models import AnonymousUser, Permission
+from django.db import IntegrityError, close_old_connections, connection, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -16,7 +18,7 @@ from pypdf import PdfReader
 from access.models import AuditEvent, CustomerProfile, Role, WorkerProfile
 from catalog.models import Deal, DealItem, DealSettings
 from checkout.models import Coupon, Order
-from checkout.services import order_quote, place_order, quote_snapshot
+from checkout.services import CouponError, order_quote, place_order, quote_snapshot
 from tests.catalog_fixtures import create_product
 from tests.test_checkout import details, fixture
 
@@ -244,6 +246,8 @@ class CouponAdminTests(TestCase):
             ({"code": "NEW", "title": ""}, "title"),
             ({"code": "NEW", "discount_percent": "0"}, "discount_percent"),
             ({"code": "NEW", "discount_percent": "100.01"}, "discount_percent"),
+            ({"code": "NEW", "usage_limit": "0"}, "usage_limit"),
+            ({"code": "NEW", "customer_limit": "-1"}, "customer_limit"),
         ):
             with self.subTest(changes=changes):
                 response = self.client.post(f"{self.list_url}add/", self.data(**changes))
@@ -256,6 +260,8 @@ class CouponAdminTests(TestCase):
             {"code": "lower", "discount_percent": 5},
             {"code": "ZERO", "discount_percent": 0},
             {"code": "OVER", "discount_percent": 101},
+            {"code": "NONE", "discount_percent": 5, "usage_limit": 0},
+            {"code": "NONE", "discount_percent": 5, "customer_limit": 0},
         ):
             with (
                 self.subTest(values=values),
@@ -473,3 +479,180 @@ class CouponPerformanceTests(TestCase):
             reverse("customer:order-detail", args=[self.save10.public_id]), secure=True
         )
         self.assertContains(receipt, "Your coupon savings")
+
+
+class CouponLimitCase:
+    def setUp(self):
+        self.product, _ = fixture(stock=50)
+        self.items = [
+            {"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 1}
+        ]
+
+    def coupon(self, **limits):
+        return Coupon.objects.create(code="SAVE10", title="Ten", discount_percent=10, **limits)
+
+    def values(self, number, **changes):
+        return {
+            **details(),
+            "coupon_code": "SAVE10",
+            "email": f"guest{number}@example.test",
+            "phone": f"+92300123450{number}",
+            **changes,
+        }
+
+    def place(self, number, user=None, **changes):
+        values = self.values(number, **changes)
+        user = user or AnonymousUser()
+        _, lines, totals = order_quote(self.items, values, user=user)
+        return place_order(self.items, values, user, uuid.uuid4(), quote_snapshot(lines, totals))
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class CouponLimitTests(CouponLimitCase, TestCase):
+    def test_total_limit_counts_everyone_and_cancelling_gives_a_use_back(self):
+        self.coupon(usage_limit=2)
+        first = self.place(1)
+        self.place(2)
+        with self.assertRaisesMessage(CouponError, "reached its usage limit"):
+            self.place(3)
+        for status in ("cancelled", "rejected"):
+            Order.objects.filter(pk=first.pk).update(status=status)
+            order_quote(self.items, self.values(3))
+        Order.objects.filter(pk=first.pk).update(status="returned")
+        with self.assertRaises(CouponError):
+            order_quote(self.items, self.values(3))
+
+    def test_customer_limit_matches_account_email_or_phone(self):
+        coupon = self.coupon(customer_limit=1)
+        shopper = get_user_model().objects.create_user("shopper")
+        self.place(1, user=shopper)
+        for number, user, changes in (
+            (2, shopper, {}),
+            (2, None, {"email": "GUEST1@example.test"}),
+            (2, None, {"phone": "+923001234501"}),
+        ):
+            with (
+                self.subTest(changes=changes),
+                self.assertRaisesMessage(CouponError, "You have already used this coupon."),
+            ):
+                self.place(number, user=user, **changes)
+        self.place(2)
+        coupon.customer_limit = 2
+        coupon.save()
+        self.place(1, user=shopper)
+        with self.assertRaisesMessage(CouponError, "already used this coupon 2 times"):
+            self.place(1, user=shopper)
+
+    def test_blank_limits_allow_repeat_use(self):
+        self.coupon()
+        for _ in range(3):
+            self.assertEqual(self.place(1).coupon_snapshot["code"], "SAVE10")
+
+    def test_limit_reached_after_the_quote_refuses_the_order(self):
+        self.coupon(usage_limit=1)
+        values = self.values(1)
+        _, lines, totals = order_quote(self.items, values)
+        self.place(2)
+        with self.assertRaises(CouponError):
+            place_order(
+                self.items, values, AnonymousUser(), uuid.uuid4(), quote_snapshot(lines, totals)
+            )
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_resubmitting_the_same_order_is_not_a_second_use(self):
+        self.coupon(usage_limit=1, customer_limit=1)
+        values, owner = self.values(1), uuid.uuid4()
+        _, lines, totals = order_quote(self.items, values)
+        orders = {
+            place_order(
+                self.items, values, AnonymousUser(), owner, quote_snapshot(lines, totals)
+            ).pk
+            for _ in range(2)
+        }
+        self.assertEqual(len(orders), 1)
+
+    def test_quote_explains_the_limit_and_prices_without_the_coupon(self):
+        self.coupon(customer_limit=1)
+        self.place(1)
+        body = {"items": self.items, "city": "Lahore", "coupon_code": "SAVE10"}
+        for contact, allowed in (
+            ({}, True),
+            ({"email": "new@example.test", "phone": "0300"}, True),
+            ({"email": "Guest1@example.test"}, False),
+            ({"phone": "0300 1234501", "phone_region": "PK"}, False),
+            ({"phone": ["bad"], "phone_region": {}}, True),
+        ):
+            with self.subTest(contact=contact):
+                data = self.client.post(
+                    reverse("checkout-quote"),
+                    json.dumps({**body, **contact}),
+                    content_type="application/json",
+                ).json()
+                self.assertEqual(bool(data["coupon"]), allowed)
+                self.assertEqual("already used" in data["coupon_error"], not allowed)
+
+    def test_admin_sets_limits_and_sees_uses(self):
+        self.client.force_login(get_user_model().objects.create_superuser("limit-admin"))
+        coupon = self.coupon()
+        url = reverse("admin:checkout_coupon_change", args=[coupon.pk])
+        data = {"code": "SAVE10", "title": "Ten", "discount_percent": "10", "is_active": "on"}
+        self.client.post(url, {**data, "usage_limit": "1", "customer_limit": "3"})
+        coupon.refresh_from_db()
+        self.assertEqual((coupon.usage_limit, coupon.customer_limit), (1, 3))
+        self.place(1)
+        page = self.client.get(reverse("admin:checkout_coupon_changelist"))
+        for text in ("1 of 1", "Limit reached", "3 per customer"):
+            self.assertContains(page, text)
+        self.assertContains(self.client.get(url), "Used on 1 order so far.")
+        self.client.post(url, {**data, "usage_limit": "", "customer_limit": ""})
+        coupon.refresh_from_db()
+        self.assertEqual((coupon.usage_limit, coupon.customer_limit), (None, None))
+
+
+class CouponLimitRaceTests(CouponLimitCase, TransactionTestCase):
+    def race(self, submissions):
+        """Quote first, so every order holds a valid price, then place them together.
+
+        Each order buys a different product. Orders for the same product already wait for
+        each other's stock lock, which would hide a missing coupon lock.
+        """
+        quotes = []
+        for number, values in enumerate(submissions):
+            product = create_product(
+                name=f"Race {number}",
+                sku=f"RACE-{number}",
+                unit="each",
+                regular_price=Decimal("100"),
+                stock=5,
+                category=self.product.category,
+            )
+            items = [{"id": f"live-{product.pk}:{product.default_variant.pk}", "quantity": 1}]
+            _, lines, totals = order_quote(items, values)
+            quotes.append((items, values, quote_snapshot(lines, totals)))
+        barrier = Barrier(len(quotes))
+
+        def submit(entry):
+            items, values, quote = entry
+            try:
+                barrier.wait(timeout=10)
+                place_order(items, values, AnonymousUser(), uuid.uuid4(), quote)
+                return "placed"
+            except CouponError:
+                return "refused"
+            finally:
+                close_old_connections()
+                connection.close()
+
+        with ThreadPoolExecutor(len(quotes)) as pool:
+            return sorted(pool.map(submit, quotes))
+
+    def test_simultaneous_orders_cannot_pass_the_total_limit(self):
+        self.coupon(usage_limit=2)
+        results = self.race([self.values(number) for number in range(1, 6)])
+        self.assertEqual(results, ["placed"] * 2 + ["refused"] * 3)
+        self.assertEqual(Order.objects.count(), 2)
+
+    def test_one_customer_cannot_pass_their_limit_at_the_same_moment(self):
+        self.coupon(customer_limit=1)
+        results = self.race([self.values(1) for _ in range(3)])
+        self.assertEqual(results, ["placed", "refused", "refused"])
