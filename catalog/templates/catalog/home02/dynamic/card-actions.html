@@ -5,6 +5,7 @@
   {% else %}
   <span class="homepage-card-cart homepage-card-cart-unavailable" aria-disabled="true">
   {% endif %}
+    {% if product.display_variant.available_stock %}{% include 'catalog/storefront/outline-icon.html' with icon='plus' only %}{% endif %}
     <span>{% if product.display_variant.available_stock %}Add to cart{% else %}Out of stock{% endif %}</span>
   {% if product.display_variant.available_stock %}</a>{% else %}</span>{% endif %}
 </div>

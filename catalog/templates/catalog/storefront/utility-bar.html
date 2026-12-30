@@ -1,0 +1,12 @@
+<div class="storefront-utility">
+  <div class="container storefront-utility__inner">
+    <details class="storefront-utility__menu">
+      <summary><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Delivery location <i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+      <div class="storefront-utility__panel">
+        <a href="{% url 'checkout' %}#checkout-address-title" data-live-shop>Check your delivery address</a>
+      </div>
+    </details>
+    {% if storefront.store_slogan %}<span class="storefront-utility__slogan">{{ storefront.store_slogan }}</span>{% endif %}
+    {% include 'catalog/storefront/utility-links.html' %}
+  </div>
+</div>

@@ -66,9 +66,20 @@ additional variants and their photo groups appear when needed. Reservations rema
 defined. Server-side authorization, Decimal arithmetic, row locking and idempotency
 remain mandatory across checkout and inventory.
 
+## Customer identity
+
+Keep Django's configured user as the authentication principal and Order user
+reference. The access app owns the opt-in CustomerProfile and its unique canonical
+email. Customer profiles start unverified. Keep Workers and Customers separate in
+Retail Admin. Scope customer order access using existing ownership and a verified
+proof for guest access. See the [customer account backlog](features/customer-accounts.md)
+for the planned integration sequence and rollout dependencies.
+
 ## Release and testing
 Feature branches and isolated worktrees target development through draft PRs. QA tests the exact candidate SHA in a separate checkout with a disposable PostgreSQL database and synthetic media/data. Tests must never connect to production. Per-retailer release rollout and rollback must be versioned, migrations reviewed, and restore procedures demonstrated before launch. Production deployment requires explicit user approval. CI, monitoring, backups and concrete command support are future tickets, not existing capabilities.
 
 ## Local implementation scope
 
 Current implementation and validation run locally. Two retailer instances may share one development machine using distinct ports/local hosts, PostgreSQL databases and users, secret keys, and isolated filesystem media roots. QA uses a separate disposable test database and media root. These local instances demonstrate configuration isolation; they do not claim to satisfy eventual production server isolation. Media roots are configured outside tracked source and gitignored; use a configurable storage backend so cloud storage can be selected later. Upload limits require explicit technical follow-up. Production hosting/OS/rollout/retention/recovery details and cloud storage are deferred; no cloud service is needed for local catalog work. Independent production domains, servers, databases, credentials and image stores remain the eventual deployment requirement.
+
+The storefront header and account sidebar share account navigation markup. Customer contact forms share the phone field and libphonenumber metadata, with the default country stored in retailer-local customer authentication settings. Phone ownership is not an authorization signal.

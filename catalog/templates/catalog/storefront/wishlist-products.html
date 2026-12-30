@@ -1,0 +1,17 @@
+{% for pk, product in saved_products %}
+  <article class="shop-product product type-product"{% if product %} data-id="live-{{ pk }}:{{ product.display_variant.pk }}"{% endif %}>
+    {% if product %}
+      {% include 'catalog/storefront/product-card.html' with wishlist_card=True %}
+    {% else %}
+      <div class="storefront-product-card">
+        <div class="storefront-product-card__media">
+          {% include 'catalog/storefront/wishlist-button.html' with wish_product_id=pk wish_product_name="Unavailable product" wishlist_card=True only %}
+        </div>
+        <div class="storefront-product-card__body">
+          <h3 class="product-title" title="Unavailable product">Unavailable product</h3>
+          <p class="homepage-stock" title="This product is no longer listed.">This product is no longer listed.</p>
+        </div>
+      </div>
+    {% endif %}
+  </article>
+{% endfor %}

@@ -95,6 +95,15 @@ def display_value(field, value):
 
 
 def tracked(sender):
+    request = current_request.get()
+    if (
+        sender._meta.label_lower == "auth.user"
+        and request
+        and request.resolver_match
+        and request.resolver_match.namespace == "customer"
+    ):
+        # Customer flows record purpose and outcome without copying contact fields.
+        return False
     return sender._meta.label_lower in {
         "catalog.category",
         "auth.user",

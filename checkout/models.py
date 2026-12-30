@@ -5,8 +5,9 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models.functions import Round
+from django.db.models.functions import Lower, Round
 from django.db.models.lookups import Exact
+from django.utils import timezone
 
 from catalog.inventory import quantity_text
 from catalog.models import ProductVariant
@@ -152,6 +153,115 @@ class Order(models.Model):
     @property
     def number(self):
         return f"SHR-{self.public_id.hex[:12].upper()}"
+
+
+class OrderAccessChallenge(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey(Order, on_delete=models.CASCADE)
+    claimant = models.ForeignKey(
+        "access.CustomerProfile", null=True, blank=True, on_delete=models.CASCADE
+    )
+    contact_key = models.CharField(max_length=64)
+    available_at = models.DateTimeField(default=timezone.now, db_index=True)
+    expires_at = models.DateTimeField(db_index=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CustomerCart(models.Model):
+    customer = models.OneToOneField(
+        "access.CustomerProfile", on_delete=models.CASCADE, related_name="cart"
+    )
+    items = models.JSONField(default=list)
+    version = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()
+
+
+class CartTransfer(models.Model):
+    token = models.UUIDField()
+    cart = models.ForeignKey(CustomerCart, on_delete=models.CASCADE)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=("cart", "token"), name="checkout_cart_transfer_once"),
+        ]
+
+
+class CustomerShoppingList(models.Model):
+    customer = models.ForeignKey(
+        "access.CustomerProfile", on_delete=models.CASCADE, related_name="shopping_lists"
+    )
+    name = models.CharField(max_length=80)
+    is_wishlist = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ("-is_wishlist", "name", "pk")
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(
+                fields=("customer",),
+                condition=models.Q(is_wishlist=True),
+                name="checkout_one_wishlist_per_customer",
+            ),
+            models.UniqueConstraint(
+                "customer",
+                Lower("name"),
+                condition=models.Q(is_wishlist=False),
+                name="checkout_customer_list_name_unique",
+            ),
+        ]
+
+
+class ShoppingListItem(models.Model):
+    shopping_list = models.ForeignKey(
+        CustomerShoppingList, on_delete=models.CASCADE, related_name="items"
+    )
+    product = models.ForeignKey("catalog.Product", on_delete=models.CASCADE)
+    variant = models.ForeignKey(
+        "catalog.ProductVariant", null=True, blank=True, on_delete=models.CASCADE
+    )
+    quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+
+    class Meta:
+        ordering = ("pk",)
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(
+                fields=("shopping_list", "product"),
+                condition=models.Q(variant__isnull=True),
+                name="checkout_list_unique_product",
+            ),
+            models.UniqueConstraint(
+                fields=("shopping_list", "variant"),
+                condition=models.Q(variant__isnull=False),
+                name="checkout_list_unique_variant",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(variant__isnull=True, quantity__isnull=True)
+                    | models.Q(
+                        variant__isnull=False, quantity__gte=Decimal("0.01"), quantity__isnull=False
+                    )
+                ),
+                name="checkout_list_item_quantity_valid",
+            ),
+        ]
 
 
 class OrderItem(models.Model):

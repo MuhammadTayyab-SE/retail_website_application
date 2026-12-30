@@ -1,0 +1,24 @@
+{% if items %}
+  <div class="homepage-spotlight-layout"{% if items|length > 1 %} tabindex="0" role="group" aria-labelledby="{{ heading_id }}"{% endif %}>
+    <div class="homepage-spotlight-product">
+      {% if bundles %}
+        {% include 'catalog/home02/dynamic/featured-card.html' with bundle=items.0 %}
+      {% else %}
+        {% include 'catalog/home02/dynamic/product.html' with product=items.0 variant='spotlight' %}
+      {% endif %}
+    </div>
+    {% if items|length > 1 %}
+      <div class="homepage-spotlight-grid"{% if bundles and deal_settings.vertical_banner %} tabindex="0" role="group" aria-label="More weekly deals"{% endif %}>
+        {% for item in items|slice:"1:" %}
+          {% if bundles %}
+            {% include 'catalog/home02/dynamic/featured-card.html' with bundle=item %}
+          {% else %}
+            {% include 'catalog/home02/dynamic/product.html' with product=item variant='sale' %}
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+{% else %}
+  <p class="homepage-empty">There are no active sale products.</p>
+{% endif %}

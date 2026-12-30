@@ -191,3 +191,90 @@ The dashboard includes product counts and recent products; lists paginate at
 25 rows with search and status/category/unit filters. See
 [CINV-03 evidence](docs/tickets/CINV-03.md) for current checks and limitations;
 older MVP ticket evidence describes those earlier revisions only.
+
+## Customer account email
+
+For local signup testing without SMTP, set `DJANGO_DEBUG=true`, restrict
+`DJANGO_ALLOWED_HOSTS` to loopback hosts, and set
+`CUSTOMER_ACCOUNT_ORIGIN=http://127.0.0.1:8001` and
+`CUSTOMER_DEV_EMAIL_OUTBOX=true` for both Django and the email worker. Start
+Django on the matching port and enable registration in Retail Admin. Open
+**Create account** from the storefront sign-in page. The email worker puts
+verification messages in the ignored `.local/customer-outbox` directory.
+
+Apply the access migrations before enabling registration. In Retail Admin, open
+**Settings Overview ? Customer authentication**. Registration starts closed.
+Configure a storefront origin, sender address, and SMTP transport through
+`CUSTOMER_ACCOUNT_ORIGIN`, `CUSTOMER_EMAIL_FROM`, and `CUSTOMER_SMTP_HOST`.
+SMTP uses STARTTLS. Set `CUSTOMER_SMTP_PORT` if the relay differs from 587 and
+configure `CUSTOMER_SMTP_USER` and `CUSTOMER_SMTP_PASSWORD` together if needed.
+Keep credentials in environment configuration. The readiness indicator checks
+configuration. Confirm provider delivery separately before opening registration.
+
+The storefront origin must use an allowed host. Production account requests
+require a configured HTTPS origin and HTTPS transport. Configure the reverse
+proxy to report HTTPS to Django through trusted deployment settings before
+enabling signup. Exclude verification and reset URL paths from request logs or
+redact their token suffixes. Keep browser access to the existing storefront and
+the email origin on the same host. Tests use Django's in-memory email backend
+and synthetic identities.
+Schedule `python manage.py send_customer_account_email` at least once a minute.
+
+Registration, verification resends and password resets queue delivery requests
+without contacting SMTP from the web request. The worker retries delivery and
+discards expired or stale requests. It generates links at send time, so the queue
+stores no plaintext verification or reset secrets.
+
+
+Existing verified customers can always sign in with their password. Keep recovery
+email available whenever customer accounts exist. The registration switch controls
+new accounts. Run `python manage.py purge_customer_auth_throttles` periodically to
+remove expired rate-limit rows. When using an HTTP proxy, configure client-IP
+handling at the trusted proxy/server boundary. The application uses REMOTE_ADDR
+and does not accept forwarded client addresses from arbitrary requests.
+
+### Google sign-in
+
+Create a Google OAuth web application and register
+`<CUSTOMER_ACCOUNT_ORIGIN>/account/google/callback/` as its authorized redirect
+URI. Set `CUSTOMER_GOOGLE_CLIENT_ID` and `CUSTOMER_GOOGLE_CLIENT_SECRET` through
+deployment secrets. Enable Google sign-in in Retail Admin under **Settings
+Overview → Customer authentication**. Keep the Google callback query string
+out of proxy, application access and analytics logs.
+
+The registration switch also controls new Google accounts. Existing customers
+link Google from **My account**, after confirming their password. A Google
+account with an externally hosted email must confirm the storefront's
+verification email. Google-only customers can set a local password through
+the reset email if they lose access to Google or the administrator disables it.
+
+### Customer contact numbers
+
+Run `uv sync --frozen` and apply migrations before serving the updated forms.
+The locked `phonenumberslite` package supplies international numbering metadata.
+Set **Default phone country** in **Settings Overview ? Customer authentication**.
+It starts at Pakistan. Existing international numbers keep their numbering country.
+Registration phone entry is optional. Checkout requires a valid contact number.
+The application stores valid submitted numbers in E.164 format. Editing a number
+does not modify historical order contacts. Existing verification history is retained.
+
+### Guest order tracking and claims
+
+Apply checkout migration 0008. The existing `send_customer_account_email`
+worker also delivers guest tracking and claim links. Redact the token suffix on
+`/track-order/confirm/` in request logs. The same scheduled cleanup command
+removes expired order challenges.
+
+Guest tracking shows current status and recorded activity after confirmation.
+To claim a previous guest order, customers confirm the link sent to the address
+on that order and sign in with matching verified contact details. If contact
+email addresses differ or the original email is missing, the store must handle the
+request through support.
+
+### Saved carts and Buy Again
+
+Apply checkout migration 0009. The store transfers the current browser cart
+when a verified shopper signs in, and saves the combined cart to the account.
+An expired or unavailable line is reported during transfer or reordering.
+The storefront uses current prices and stock, and checkout verifies them again
+before placing the order.

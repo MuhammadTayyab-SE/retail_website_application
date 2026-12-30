@@ -49,6 +49,18 @@ class ShopCardTemplateTests(SimpleTestCase):
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class ShopTests(TestCase):
+    def test_header_brand_directory_and_search_use_catalog_brands(self):
+        brand = Brand.objects.create(name="Orchard")
+        inactive = Brand.objects.create(name="Hidden brand", is_active=False)
+        Product.objects.filter(pk=self.sale.pk).update(brand=brand)
+        Product.objects.filter(pk=self.regular.pk).update(brand=inactive)
+
+        directory = self.client.get(reverse("storefront-brands"))
+        self.assertContains(directory, f"{reverse('shop')}?brand={brand.pk}")
+        self.assertNotContains(directory, inactive.name)
+        search = self.client.get(reverse("shop"), {"q": brand.name})
+        self.assertEqual(list(search.context["page_obj"]), [self.sale])
+
     def test_mobile_filter_indicator_reflects_applied_filters(self):
         shop = reverse("shop")
         for filters in ({"category": self.parent.pk}, {"min_price": "0"}, {"sale": "sale"}):

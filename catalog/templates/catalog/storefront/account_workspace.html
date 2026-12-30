@@ -1,0 +1,104 @@
+{% extends "catalog/storefront/account_form.html" %}
+
+{% block account_heading %}
+  {% if profile or address_list or security_profile %}
+    <header class="customer-account-heading">
+      <div><h1>{{ page_title }}</h1>
+        {% if profile %}<p>Update your account details and contact information.</p>
+        {% elif address_list %}<p>Manage your delivery addresses.</p>
+        {% else %}<p>Manage your sign-in methods and account protection.</p>{% endif %}
+      </div>
+      {% if address_list %}
+        <a class="customer-account-button" data-live-shop href="{% url 'customer:address-add' %}">{% include 'catalog/storefront/account_icon.html' with icon='plus' only %} Add address</a>
+      {% endif %}
+    </header>
+  {% else %}{{ block.super }}{% endif %}
+{% endblock %}
+
+{% block account_content %}
+  {% if profile %}
+    <section class="customer-account-card">
+      <div class="customer-account-card-head"><h2>Your profile</h2></div>
+      {% with name=profile.user.get_full_name|default:profile.email %}
+        <div class="customer-account-row">
+          <span class="customer-account-avatar" aria-hidden="true">{{ name|first|upper }}</span>
+          <div><strong>{{ name }}</strong><small>Customer</small></div>
+        </div>
+      {% endwith %}
+      {{ block.super }}
+    </section>
+    <section class="customer-account-card">
+      <div class="customer-account-card-head"><h2>Contact information</h2></div>
+      <div class="customer-account-row">
+        <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='mail' only %}</span>
+        <div class="customer-account-grow"><strong>Email address</strong><small>{{ profile.email }}</small><span class="customer-account-badge customer-account-badge--green">Verified</span></div>
+        <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:email-change' %}">Change email</a>
+      </div>
+      <div class="customer-account-row">
+        <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='phone' only %}</span>
+        <div class="customer-account-grow"><strong>Phone number</strong><small>{{ profile.phone|default:"Not added" }}</small></div>
+        <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:phone-change' %}">{% if profile.phone %}Change phone{% else %}Add phone{% endif %}</a>
+      </div>
+    </section>
+  {% elif dashboard %}
+    {% include 'catalog/storefront/account_dashboard.html' %}
+  {% elif address_list %}
+    <div class="customer-account-cards">
+      {% for address in addresses %}
+        <section class="customer-account-card">
+          <div class="customer-account-card-head">
+            <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='pin' only %}</span>
+            <h2 class="customer-account-grow">{{ address.label }}</h2>
+            {% if address.is_default %}<span class="customer-account-badge customer-account-badge--green">Default</span>{% endif %}
+          </div>
+          <p>{{ address.first_name }} {{ address.last_name }}<br>
+            {{ address.address }}{% if address.landmark %}, {{ address.landmark }}{% endif %}<br>
+            {{ address.city }} {{ address.postal_code }}</p>
+          {% if address.phone %}<p>{{ address.phone }}</p>{% endif %}
+          {% if address.notes %}<p>{{ address.notes }}</p>{% endif %}
+          <div class="customer-account-actions">
+            <a data-live-shop href="{% url 'checkout' %}?address={{ address.pk }}">Use at checkout</a>
+            <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:address-edit' address.pk %}">{% include 'catalog/storefront/account_icon.html' with icon='edit' only %} Edit</a>
+            <a data-live-shop href="{% url 'customer:address-delete' address.pk %}">Remove</a>
+            {% if not address.is_default %}
+              <form method="post" action="{% url 'customer:address-default' address.pk %}" class="customer-form" data-live-form>
+                {% csrf_token %}<button type="submit" data-live-shop>Make default</button>
+              </form>
+            {% endif %}
+          </div>
+        </section>
+      {% empty %}
+        <section class="customer-account-card customer-account-empty">You have no saved addresses.</section>
+      {% endfor %}
+    </div>
+    {% if addresses.has_other_pages %}
+      <nav class="customer-account-actions" aria-label="Saved address pages">
+        {% if addresses.has_previous %}<a data-live-shop href="?page={{ addresses.previous_page_number }}">Previous</a>{% endif %}
+        <span>Page {{ addresses.number }} of {{ addresses.paginator.num_pages }}</span>
+        {% if addresses.has_next %}<a data-live-shop href="?page={{ addresses.next_page_number }}">Next</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% elif security_profile %}
+    <section class="customer-account-card">
+      <div class="customer-account-card-head"><h2>Sign-in methods</h2></div>
+      <div class="customer-account-row">
+        <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='lock' only %}</span>
+        <div class="customer-account-grow"><strong>Password</strong><small>Manage the password you use to sign in.</small></div>
+        <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:password-change' %}">{% if security_profile.user.has_usable_password %}Change password{% else %}Set password{% endif %}</a>
+      </div>
+      <div class="customer-account-row">
+        <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='user' only %}</span>
+        <div class="customer-account-grow"><strong>Google account</strong><small>{% if google_linked %}Connected to your account{% else %}Not connected{% endif %}</small></div>
+        {% if not google_linked and google_available %}
+          <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:google-link' %}">Connect</a>
+        {% endif %}
+      </div>
+    </section>
+  {% elif phone_form %}
+    <form method="post" class="customer-form" data-live-form>
+      {% csrf_token %}{{ phone_form.non_field_errors }}
+      <div>{{ phone_form.phone.as_field_group }}</div>
+      <button type="submit" data-live-shop>Save phone number</button>
+    </form>
+  {% endif %}
+{% endblock %}

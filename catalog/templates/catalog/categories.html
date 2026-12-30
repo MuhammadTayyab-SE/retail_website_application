@@ -1,25 +1,10 @@
-{% load static storefront %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Categories</title>
-  {% include 'catalog/home02/snapshot/footer_styles.html' %}
-</head>
-<body>
-<div id="page">
-  <main>
-    <h1>Categories</h1>
-    <ul>
-      {% for item in categories %}
-      <li>{{ item.path }}</li>
-      {% empty %}
-      <li>No categories are available yet.</li>
-      {% endfor %}
-    </ul>
-  </main>
-  {% storefront_footer %}
-</div>
-</body>
-</html>
+{% extends "catalog/storefront/information_page.html" %}
+{% block page_content %}
+  <ul class="storefront-directory-grid">
+    {% for entry in categories %}
+      {% url 'public-category-photo' entry.category.pk as photo_url %}
+      {% include 'catalog/storefront/directory_tile.html' with name=entry.path image=entry.category.photo image_url=photo_url filter='category' pk=entry.category.pk only %}
+    {% empty %}<li>No categories are available yet.</li>{% endfor %}
+  </ul>
+  {% include 'catalog/storefront/account_list_pagination.html' with page=categories nav_class='storefront-directory-pages' label='Category pages' only %}
+{% endblock %}

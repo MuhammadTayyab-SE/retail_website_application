@@ -34,29 +34,49 @@ class Home02QARegressionTests(SimpleTestCase):
         self.assertEqual(home.split('<div id="page"', 1)[1], shop.split('<div id="page"', 1)[1])
         self.assertIn('id="dropdownMenuButton1-query"', shop)
 
-    def test_storefront_headers_keep_shopping_links_and_remove_demo_destinations(self):
+    def test_storefront_headers_use_live_navigation_and_cart_tools(self):
         for template in ("catalog/home02/snapshot/header.html", "catalog/shop/header.html"):
             with self.subTest(template=template):
                 html = render_to_string(template)
                 self.assertEqual(html.count('href="/" data-live-catalogue>Home</a>'), 2)
                 self.assertEqual(html.count('href="/shop/" data-live-shop>Shop</a>'), 2)
-                self.assertEqual(html.count('href="/#deal-of-the-week"'), 0)
-                self.assertEqual(html.count('aria-label="Open basket"'), 2)
+                self.assertEqual(html.count('aria-label="Open cart"'), 2)
+                self.assertEqual(html.count("data-header-cart-total"), 2)
+                self.assertEqual(html.count('aria-label="Shera Store home"'), 2)
+                for destination in (
+                    "/deals/",
+                    "/brands/",
+                    "/shop/?sort=latest",
+                    "/about-us/",
+                    "/contact/",
+                ):
+                    self.assertIn(f'href="{destination}" data-live-shop', html)
                 self.assertEqual(html.count('aria-label="Customer account"'), 2)
                 self.assertIn('action="/shop/"', html)
-                self.assertIn('src="/static/catalog/shera-store-logo.png"', html)
-                self.assertIn('alt="Shera Store"', html)
+                self.assertIn('placeholder="Search groceries, brands and more"', html)
+                self.assertIn('href="/wishlist/"', html)
                 for placeholder in (
                     "/my-account/",
                     "/compare/",
-                    "/wishlist/",
-                    "/contact/",
-                    "/about-us/",
                     "Hotline Number",
                     "info@example.invalid",
                     "tophead-social",
                 ):
                     self.assertNotIn(placeholder, html)
+
+    def test_mobile_menu_links_to_all_categories_below_shop(self):
+        html = render_to_string("catalog/home02/snapshot/header.html")
+        self.assertIn('<svg viewBox="0 0 24 24" aria-hidden="true">', html)
+        self.assertIn('aria-label="Open store menu"', html)
+        self.assertIn('<path d="M4 6h16M4 12h16M4 18h16"/></svg>', html)
+        self.assertNotIn("</svg> Menu", html)
+        self.assertNotIn("storefront-mobile-categories", html)
+        mobile_nav = html.split('id="storefront-mobile-menu"', 1)[1]
+        self.assertIn('href="/categories/" data-live-shop>Categories</a>', mobile_nav)
+        self.assertLess(mobile_nav.index(">Shop</a>"), mobile_nav.index(">Categories</a>"))
+        self.assertLess(
+            mobile_nav.index(">Categories</a>"), mobile_nav.index(">Deals &amp; Offers</a>")
+        )
 
     def test_category_cards_and_header_options_link_to_shop_by_category_id(self):
         category = Category(pk=21, name="Food & pantry")
@@ -72,7 +92,7 @@ class Home02QARegressionTests(SimpleTestCase):
         header = render_to_string(
             "catalog/home02/snapshot/header.html", {"homepage_categories": [entry]}
         )
-        self.assertIn(f'{href} data-live-shop data-search-category="21"', header)
+        self.assertIn(f"{href} data-live-shop", header)
         self.assertIn(f'action="{reverse("shop")}" role="search"', header)
         self.assertIn('aria-label="Store products" data-shop-filters', header)
 
@@ -134,7 +154,7 @@ class Home02QARegressionTests(SimpleTestCase):
                     )
                     self.assertIn("Show all products", results)
 
-    def test_sale_carousel_uses_sale_cards_and_preserves_shop_link(self):
+    def test_sale_spotlight_uses_the_first_product_and_preserves_shop_link(self):
         path = "catalog/home02/snapshot/sale-and-top-rated.html"
         product = {
             "pk": 11,
@@ -148,27 +168,28 @@ class Home02QARegressionTests(SimpleTestCase):
                 "available_stock": 0,
             },
         }
-        html = render_to_string(path, {"homepage_sale_products": [product]})
-        _, sale_html = html.split('id="homepage-sale-carousel"', 1)
-        carousel_html, desktop_html = sale_html.split("homepage-sale-grid", 1)
+        other = {
+            **product,
+            "pk": 21,
+            "name": "Sale pear",
+            "display_variant": {**product["display_variant"], "pk": 22, "available_stock": 1},
+        }
+        html = render_to_string(path, {"homepage_sale_products": [product, other]})
         self.assertIn('href="/shop/?sale=sale" data-live-shop>See More', html)
-        self.assertEqual(carousel_html.count("swiper-slide"), 1)
-        self.assertNotIn("swiper-button-next", carousel_html)
-        self.assertNotIn("swiper-button-prev", carousel_html)
-        self.assertNotIn("rtsb-single-cat", carousel_html)
-        badge, prices = carousel_html.split("retail-price-line--wrap", 1)
-        self.assertIn("retail-discount-ticket--corner", badge)
-        self.assertIn("-25%", badge)
+        before_grid, grid = html.split('class="homepage-spotlight-grid"', 1)
+        _, spotlight = before_grid.split('class="homepage-spotlight-product"', 1)
+        self.assertIn('data-id="live-11:12"', spotlight)
+        self.assertIn('data-id="live-21:22"', grid)
+        self.assertEqual(html.count('data-id="live-11:12"'), 1)
+        self.assertNotIn("swiper-button-next", html)
+        self.assertNotIn("swiper-button-prev", html)
+        badge, prices = spotlight.split("retail-price-line--wrap", 1)
+        self.assertIn("storefront-product-card__stock", badge)
         self.assertNotIn("retail-discount-ticket", prices)
         self.assertLess(prices.index("PKR 75.00"), prices.index("PKR 100.00"))
-        self.assertIn("Out of stock", carousel_html)
-        self.assertNotIn("Add to cart", carousel_html)
-
-        heading, desktop_prices = desktop_html.split("retail-price-line--wrap", 1)
-        self.assertNotIn("rtsb-single-cat", heading)
-        self.assertIn("retail-discount-ticket--corner", heading)
-        self.assertNotIn("retail-discount-ticket", desktop_prices)
-        self.assertLess(desktop_prices.index("PKR 75.00"), desktop_prices.index("PKR 100.00"))
+        self.assertIn("Out of stock", spotlight)
+        self.assertNotIn("Add to cart", spotlight)
+        self.assertIn("Add to cart", grid)
 
 
 class DiscountTicketTemplateTests(SimpleTestCase):

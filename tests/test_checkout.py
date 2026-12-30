@@ -16,8 +16,10 @@ from django.db import close_old_connections, connection
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from pypdf import PdfReader
 
+from access.models import CustomerProfile
 from catalog.inventory import record_stock_movement
 from catalog.models import Category, Product, ProductVariant, StockMovement
 from checkout.labels import LabelForm, label_pdf
@@ -104,9 +106,37 @@ class CheckoutTests(TestCase):
         }
 
     def place(self, payload, client=None):
-        return (client or self.client).post(
+        client = client or self.client
+        return client.post(
             reverse("checkout-place"), data=json.dumps(payload), content_type="application/json"
         )
+
+    def test_save_checkout_address_is_opt_in_and_idempotent(self):
+        user = get_user_model().objects.create_user(
+            "save-address", email="saved@example.test", first_name="Profile name"
+        )
+        profile = CustomerProfile.objects.create(
+            user=user, email=user.email, email_verified_at=timezone.now()
+        )
+        self.client.force_login(user)
+        payload = self.payload()
+        self.client.post(
+            reverse("checkout-draft"),
+            {"first_name": "Edited name"},
+            content_type="application/json",
+        )
+        payload["details"].update(save_address=True, address_label="Home")
+        self.assertEqual(self.place(payload).status_code, 200)
+        self.assertEqual(self.place(payload).status_code, 200)
+        saved = profile.addresses.get()
+        self.assertTrue(saved.is_default)
+        self.assertEqual(saved.address, payload["details"]["address"])
+        self.assertNotIn("checkout_draft", self.client.session)
+        user.refresh_from_db()
+        self.assertEqual(user.first_name, "Profile name")
+        saved.address = "New address"
+        saved.save(update_fields=["address"])
+        self.assertEqual(Order.objects.get().address["address"], payload["details"]["address"])
 
     def test_quote_reprices_cart_and_applies_current_rules(self):
         self.items[0].update(price="0.01", discount_percentage=100)

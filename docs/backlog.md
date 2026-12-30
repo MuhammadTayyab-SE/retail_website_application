@@ -146,6 +146,50 @@ independent QA. All eight tickets are P1. BANNER-08 is in Backlog while QA is pa
 - Priority: P0. Dependencies: all approved local MVP scope; D-014 and D-015 local validation needs.
 - Acceptance: independent QA runs agreed positive/negative/permission/concurrency and mobile/desktop regression on exact release SHA with synthetic data; local clean-install/startup, configuration and isolated database/media checks are recorded; unavailable local checks and unresolved bugs are explicitly dispositioned by PM/user; production hosting, HTTPS, monitoring, backup retention/recovery and rollout validation are deferred to a future production-readiness ticket; production deployment remains gated on explicit user approval.
 
+## Customer Account Management
+
+### [STOREFRONT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/109) — Shared masthead and utility bar
+
+- Match the prototype logo, search, utility bar and navigation. Show the live cart subtotal in the header, with both cart controls opening the existing drawer.
+- Verify desktop, tablet and mobile mastheads across the homepage, catalog and account/checkout layouts.
+
+### [STOREFRONT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/110) — Shared product cards
+
+- Depends on STOREFRONT-01. Use the supplied storyboard card layout across product collections, including recommendations and filtered shop pages.
+- Use larger product photos on white backgrounds. Preserve promotional banners, Trending, Best Selling, Top Rated, variant URLs, stock states and existing cart pricing.
+
+### [STOREFRONT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/111) — Wishlist on the storefront
+
+- Depends on STOREFRONT-02 and ACCOUNT-09. Save as a guest, merge into the private account wishlist on login, and synchronize all hearts and header counts.
+- Verify duplicate protection, out-of-stock saves, removal, and add-to-cart from the dedicated wishlist.
+
+See the [discovery report and acceptance criteria](features/customer-accounts.md).
+
+| Ticket | Title | State | Dependencies |
+| --- | --- | --- | --- |
+| [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) | Add the customer identity foundation and admin directory | In QA | Discovery |
+| [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) | Configure customer authentication and verified email flows | In QA | [ACCOUNT-01](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/93) |
+| [ACCOUNT-03](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/95) | Add Google sign-in and secure account linking | In QA | [ACCOUNT-02](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/94) |
+| [ACCOUNT-04](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/96) | Checkout phone ownership verification | Superseded by ACCOUNT-PHONE-01 and ACCOUNT-PHONE-02 | ACCOUNT-02 |
+| [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) | Build account navigation, dashboard, profile and addresses | In QA | ACCOUNT-02, ACCOUNT-04 |
+| [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) | Add customer order history, timeline and receipts | In QA | [ACCOUNT-05](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/97) |
+| [ACCOUNT-07](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/99) | Add verified guest tracking and previous-order claims | In QA | ACCOUNT-04, ACCOUNT-06 |
+| [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) | Add owned carts and Buy Again | In QA | [ACCOUNT-06](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/98) |
+| [ACCOUNT-09](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/101) | Add wishlist and named shopping lists | In QA | [ACCOUNT-08](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/100) |
+| [ACCOUNT-10](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/102) | Integrate eligible customer returns and refunds | Blocked | ACCOUNT-06, ACCOUNT-07 |
+| [ACCOUNT-11](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/103) | Add verified-purchase product reviews and moderation | Backlog | ACCOUNT-06, ACCOUNT-07, ACCOUNT-10 |
+| [ACCOUNT-12](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/104) | Add order notifications and channel administration | Backlog | ACCOUNT-06, ACCOUNT-07, ACCOUNT-10 |
+| [ACCOUNT-13](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/105) | Add account deletion requests and customer support actions | Backlog | ACCOUNT-05, ACCOUNT-06, ACCOUNT-10 |
+| [ACCOUNT-14](https://github.com/MuhammadTayyab-SE/retail_website_application/issues/106) | Run independent customer account QA and document rollout | Backlog | ACCOUNT-03, ACCOUNT-04, ACCOUNT-07, ACCOUNT-09, ACCOUNT-10, ACCOUNT-11, ACCOUNT-12, ACCOUNT-13 |
+
+### Storefront navigation and contact phone revisions
+
+| Ticket | State | Dependencies | Acceptance criteria |
+| --- | --- | --- | --- |
+| ACCOUNT-NAV-01 | In Development | ACCOUNT-05, ACCOUNT-09 | Hamburger always opens storefront navigation. The verified customer's profile opens the same account links as the desktop sidebar. Mobile drawers support keyboard dismissal, outside dismissal and independent scrolling. Account pages retain the header cart and hide the floating cart. Returns, reviews and notifications require ACCOUNT-10, ACCOUNT-11 and ACCOUNT-12 respectively. |
+| ACCOUNT-PHONE-01 | In Development | ACCOUNT-02 | Customer authentication settings expose a retailer-local default phone country, initially Pakistan. A shared field uses maintained country metadata, preserves existing international values and stores valid submissions in E.164 format. |
+| ACCOUNT-PHONE-02 | In Development | ACCOUNT-PHONE-01, ACCOUNT-03, ACCOUNT-07 | Registration, profile, address, admin and checkout reuse the field. Phone ownership verification is retired from customer routes and admin settings. Guest order claims rely on the verified order contact email and the existing time-limited confirmation link. |
+
 ## Bug ticket template
 
 ID / linked feature and PR; severity and priority; state; responsible developer role; exact commit SHA; OS/browser/viewport and test database context; prerequisites; numbered reproduction steps; expected result; actual result; evidence; PM routing decision; fix commit; retest and regression evidence. QA reports defects and never silently changes application code.

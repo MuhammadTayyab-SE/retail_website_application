@@ -2,12 +2,16 @@ import json
 import uuid
 
 from django.core import signing
+from django.db import transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST
 
+from access.customer_auth import customers
+from access.models import CustomerProfile
 from catalog.inventory import quantity_text
 from catalog.views import storefront_categories
 from checkout.forms import CheckoutForm
@@ -18,9 +22,30 @@ from checkout.services import (
     owned_order,
     place_order,
     policy_totals,
+    priced_item_id,
     priced_items,
     quote_snapshot,
 )
+
+ADDRESS_FIELDS = ("address", "landmark", "city", "postal_code", "notes")
+ADDRESS_RECORD_FIELDS = ("first_name", "last_name", "phone", *ADDRESS_FIELDS)
+CHECKOUT_DRAFT_FIELDS = (
+    "email",
+    "first_name",
+    "last_name",
+    "phone",
+    "phone_region",
+    *ADDRESS_FIELDS,
+    "delivery_method",
+    "address_label",
+    "save_address",
+)
+
+
+def checkout_profile(request):
+    if request.user.is_authenticated:
+        return customers().filter(user=request.user, email_verified_at__isnull=False).first()
+    return None
 
 
 def browser_owner(request):
@@ -45,20 +70,78 @@ def checkout_page(request):
     browser_owner(request)
     attempt = str(uuid.uuid4())
     policy = DeliveryPolicy.objects.filter(pk=1).first()
-    form = CheckoutForm(
-        policy=policy,
-        initial={
-            "idempotency_key": attempt,
-            "delivery_method": "pickup" if policy and not policy.delivery_enabled else "delivery",
-            "payment_method": "cod",
-            "email": request.user.email if request.user.is_authenticated else "",
-        },
+    initial = {
+        "idempotency_key": attempt,
+        "delivery_method": "pickup" if policy and not policy.delivery_enabled else "delivery",
+        "payment_method": "cod",
+        "email": request.user.email if request.user.is_authenticated else "",
+    }
+    profile = checkout_profile(request)
+    saved_addresses = []
+    selected_address = ""
+    draft = request.session.get("checkout_draft", {})
+    if profile:
+        initial.update(
+            email=profile.email,
+            phone=profile.phone,
+            first_name=profile.user.first_name,
+            last_name=profile.user.last_name,
+        )
+        saved_addresses = [
+            {
+                "id": str(address.pk),
+                "label": address.label,
+                "is_default": address.is_default,
+                **{field: getattr(address, field) for field in ADDRESS_RECORD_FIELDS},
+            }
+            for address in profile.addresses.all()
+        ]
+        requested_address = request.GET.get("address")
+        if requested_address is None:
+            requested_address = draft.get("selected_address")
+        address = next(
+            (address for address in saved_addresses if address["id"] == requested_address),
+            None,
+        )
+        if not address and requested_address != "":
+            address = next((address for address in saved_addresses if address["is_default"]), None)
+        if address:
+            selected_address = address["id"]
+            initial.update({field: address[field] for field in ADDRESS_FIELDS})
+            if not initial["phone"] and address["phone"]:
+                initial["phone"] = address["phone"]
+    initial.update({field: draft[field] for field in CHECKOUT_DRAFT_FIELDS if field in draft})
+    explicitly_chosen = next(
+        (address for address in saved_addresses if address["id"] == request.GET.get("address")),
+        None,
     )
+    if explicitly_chosen:
+        selected_fields = {field: explicitly_chosen[field] for field in ADDRESS_FIELDS}
+        initial.update(selected_fields)
+        draft = {**draft, **selected_fields, "selected_address": selected_address}
+        request.session["checkout_draft"] = draft
+    if policy and (
+        (initial["delivery_method"] == "delivery" and not policy.delivery_enabled)
+        or (initial["delivery_method"] == "pickup" and not policy.pickup_enabled)
+    ):
+        initial["delivery_method"] = "delivery" if policy.delivery_enabled else "pickup"
+    form_initial = initial.copy()
+    if initial.get("phone_region"):
+        form_initial["phone"] = (initial.get("phone"), initial["phone_region"])
+    form = CheckoutForm(policy=policy, initial=form_initial)
     return render(
         request,
         "catalog/checkout/page.html",
         {
             "form": form,
+            "checkout_customer": profile,
+            "saved_addresses": saved_addresses,
+            "selected_address": selected_address,
+            "draft_fields": {
+                field: initial[field]
+                for field in CHECKOUT_DRAFT_FIELDS
+                if field in draft and field in initial
+            },
             "checkout_enabled": bool(
                 policy
                 and policy.enabled
@@ -73,6 +156,32 @@ def checkout_page(request):
             ],
         },
     )
+
+
+@never_cache
+@require_POST
+def checkout_draft(request):
+    try:
+        data = request_json(request)
+    except CheckoutError as error:
+        return JsonResponse({"error": str(error)}, status=400)
+    fields = CheckoutForm.base_fields
+    draft = {}
+    for name in CHECKOUT_DRAFT_FIELDS:
+        value = data.get(name)
+        if name == "save_address" and isinstance(value, bool):
+            draft[name] = value
+        elif isinstance(value, str) and len(value) <= (
+            getattr(fields.get(name), "max_length", None) or 16
+        ):
+            draft[name] = value
+    if draft.get("delivery_method") not in ("delivery", "pickup"):
+        draft.pop("delivery_method", None)
+    selected_address = data.get("selected_address")
+    if isinstance(selected_address, str) and len(selected_address) <= 19:
+        draft["selected_address"] = selected_address
+    request.session["checkout_draft"] = draft
+    return JsonResponse({"saved": True})
 
 
 @never_cache
@@ -92,11 +201,7 @@ def checkout_quote(request):
         {
             "items": [
                 {
-                    "id": (
-                        f"deal-{line['deal'].pk}"
-                        if line.get("deal")
-                        else f"live-{line['product'].pk}:{line['variant'].pk}"
-                    ),
+                    "id": priced_item_id(line),
                     "components": line["deal"].contents if line.get("deal") else "",
                     "stock": quantity_text(line["stock"]),
                     "quantity": quantity_text(line["quantity"]),
@@ -123,6 +228,7 @@ def checkout_quote(request):
 
 @never_cache
 @require_POST
+@sensitive_variables()
 def checkout_place(request):
     try:
         data = request_json(request)
@@ -130,7 +236,8 @@ def checkout_place(request):
         if not isinstance(details, dict):
             raise CheckoutError("Enter your contact and delivery details.")
         policy = DeliveryPolicy.objects.filter(pk=1).first()
-        form = CheckoutForm(details, policy=policy)
+        profile = checkout_profile(request) if details.get("save_address") else None
+        form = CheckoutForm(details, policy=policy, customer=profile)
         if not form.is_valid():
             return JsonResponse(
                 {
@@ -147,13 +254,29 @@ def checkout_place(request):
             raise CheckoutError(
                 "Your price quote has expired. Refresh the order summary and try again."
             ) from None
-        order = place_order(
-            data.get("items"),
-            form.cleaned_data,
-            request.user,
-            browser_owner(request),
-            accepted_quote,
-        )
+        values = form.cleaned_data
+        checkout_details = {
+            key: value
+            for key, value in values.items()
+            if key not in {"save_address", "address_label"}
+        }
+        with transaction.atomic():
+            order = place_order(
+                data.get("items"),
+                checkout_details,
+                request.user,
+                browser_owner(request),
+                accepted_quote,
+            )
+            if profile and values["save_address"] and order.delivery_method == "delivery":
+                profile = CustomerProfile.objects.select_for_update().get(pk=profile.pk)
+                address = {
+                    "label": values["address_label"],
+                    **{field: values[field] for field in ADDRESS_RECORD_FIELDS},
+                }
+                if not profile.addresses.filter(**address).exists():
+                    profile.addresses.create(**address, is_default=not profile.addresses.exists())
+        request.session.pop("checkout_draft", None)
     except CheckoutError as error:
         return JsonResponse({"error": str(error)}, status=409)
     return JsonResponse(

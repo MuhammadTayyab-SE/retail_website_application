@@ -11,9 +11,112 @@
   let lastQuotedCart = '';
   let quoteToken = '';
   const knownStock = new Map();
+  const fieldErrors = new Map();
+  function clearFieldError(name) {
+    const entry = fieldErrors.get(name);
+    if (!entry) return;
+    entry.field.removeAttribute('aria-invalid');
+    if (entry.description) entry.field.setAttribute('aria-describedby', entry.description);
+    else entry.field.removeAttribute('aria-describedby');
+    entry.message.remove();
+    fieldErrors.delete(name);
+  }
+  function showFieldErrors(fields) {
+    fieldErrors.forEach((_, name) => clearFieldError(name));
+    let firstField;
+    const summary = [];
+    for (const [name, errors] of Object.entries(fields)) {
+      const text = errors.map(item => item.message).join(' ');
+      if (!text) continue;
+      if (name === 'idempotency_key') {
+        summary.push('Reload checkout to start a new order.');
+        continue;
+      }
+      summary.push(text);
+      const field = [...form.elements].find(control =>
+        control.name === name && control.type !== 'hidden' && !control.disabled);
+      if (!field) continue;
+      const message = document.createElement('p');
+      message.id = 'checkout-field-error-' + name;
+      message.className = 'checkout-field-error';
+      message.textContent = text;
+      const description = field.getAttribute('aria-describedby');
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', [description, message.id].filter(Boolean).join(' '));
+      const container = field.closest('#checkout-delivery-options, #checkout-payment-options');
+      (container?.parentElement || field.parentElement).append(message);
+      fieldErrors.set(name, { field, description, message });
+      firstField ??= field;
+    }
+    return { text: summary.join(' '), firstField };
+  }
+  const draftFields = new Set([
+    'email', 'phone', 'phone_region', 'first_name', 'last_name', 'address', 'landmark', 'city',
+    'postal_code', 'notes', 'delivery_method', 'save_address', 'address_label',
+  ]);
+  const draft = JSON.parse(document.querySelector('#checkout-draft-values')?.textContent || '{}');
+  const addressChoice = document.querySelector('#checkout-address-choice');
+  const saveAddress = form.elements.save_address;
+  let draftTimer;
+  let draftPromise = Promise.resolve();
+  function saveDraft() {
+    clearTimeout(draftTimer);
+    const details = {...draft};
+    if (addressChoice) details.selected_address = addressChoice.value;
+    draftPromise = draftPromise.catch(() => {}).then(() => post(form.dataset.draftUrl, details));
+    return draftPromise;
+  }
+  function scheduleDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => { void saveDraft().catch(() => {}); }, 350);
+  }
+  function rememberField(event) {
+    const field = event.target;
+    if (!draftFields.has(field.name)) return;
+    draft[field.name] = field.type === 'checkbox' ? field.checked : field.value;
+    scheduleDraft();
+  }
+  if (form.dataset.draftUrl) {
+    form.addEventListener('input', rememberField);
+    form.addEventListener('change', rememberField);
+    document.querySelector('#checkout-sign-in')?.addEventListener('click', async event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const url = event.currentTarget.href;
+      try {
+        await saveDraft();
+        window.location.assign(url);
+      } catch (failure) {
+        error(failure.message || 'Checkout details could not be saved. Try signing in again.', true);
+      }
+    });
+  }
+  if (addressChoice) {
+    const addresses = JSON.parse(document.querySelector('#checkout-saved-addresses').textContent);
+    addressChoice.addEventListener('change', () => {
+      const selected = addresses.find(address => address.id === addressChoice.value);
+      for (const field of ['address', 'landmark', 'city', 'postal_code', 'notes']) {
+        form.elements[field].value = selected?.[field] ?? '';
+        draft[field] = form.elements[field].value;
+      }
+      saveAddress.checked = false;
+      draft.save_address = false;
+      updateAddressLabel();
+      scheduleDraft();
+      quote();
+    });
+  }
+  function updateAddressLabel() {
+    if (!saveAddress) return;
+    const showLabel = saveAddress.checked && form.elements.delivery_method.value !== 'pickup';
+    document.querySelector('#checkout-address-label').hidden = !showLabel;
+    form.elements.address_label.required = showLabel;
+  }
+  saveAddress?.addEventListener('change', updateAddressLabel);
   function cartRecords() {
     try {
-      const records = JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]');
+      const records = globalThis.retailBasketRecords?.()
+        ?? JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]');
       if (!Array.isArray(records)) return [];
       return records.filter(record => {
         const item = Array.isArray(record) && record[1];
@@ -161,18 +264,9 @@
     }
     const payload = await response.json();
     if (!response.ok) {
-      if (payload.fields) {
-        form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
-        for (const [name, messages] of Object.entries(payload.fields)) {
-          const field = form.elements.namedItem(name);
-          if (field instanceof HTMLElement) {
-            field.setAttribute('aria-invalid', 'true');
-            field.setCustomValidity(messages.map(item => item.message).join(' '));
-          }
-        }
-        form.reportValidity();
-      }
-      throw Error(payload.error || 'The request could not be completed.');
+      const failure = Error(payload.error || 'The request could not be completed.');
+      failure.fields = payload.fields;
+      throw failure;
     }
     return payload;
   }
@@ -219,7 +313,9 @@
   document.querySelector('#checkout-view-cart').addEventListener('click', () => {
     if (!placing) document.querySelector('.rtsb-cart-float-inner')?.click();
   });
-  form.addEventListener('input', event => { event.target.setCustomValidity?.(''); event.target.removeAttribute('aria-invalid'); });
+  const clearEditedField = event => clearFieldError(event.target.name);
+  form.addEventListener('input', clearEditedField);
+  form.addEventListener('change', clearEditedField);
   function updateFulfillment() {
     const pickup = form.elements.delivery_method.value === 'pickup';
     document.querySelectorAll('.checkout-delivery-only').forEach(section => {
@@ -228,6 +324,7 @@
     });
     form.elements.address.required = !pickup;
     form.elements.city.required = !pickup;
+    updateAddressLabel();
   }
   document.querySelectorAll('[name="delivery_method"]').forEach(option => {
     option.addEventListener('change', () => { updateFulfillment(); quote(); });
@@ -239,18 +336,24 @@
     if (placing || quoting || submit.disabled || !form.reportValidity()) return;
     const items = cartItems();
     if (JSON.stringify(items) !== lastQuotedCart) { await quote(); error('Your cart changed. Review the updated total and place your order again.', true); return; }
+    fieldErrors.forEach((_, name) => clearFieldError(name));
     placing = true;
     submit.disabled = true;
     submit.textContent = 'Placing order…';
     try {
+      clearTimeout(draftTimer);
+      await draftPromise.catch(() => {});
       const data = await post(form.dataset.orderUrl, { items, quote_token: quoteToken, details: Object.fromEntries(new FormData(form)) });
       try {
         const purchased = new Map(items.map(item => [item.id, item.quantity]));
-        const remaining = JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]')
+        const remaining = (globalThis.retailBasketRecords?.()
+          ?? JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]'))
           .map(([id, item]) => [id, { ...item, quantity: quantities.number(
             quantities.ticks(item.quantity, item.unit) - quantities.ticks(purchased.get(id) || 0, item.unit)) }])
           .filter(([, item]) => item.quantity > 0);
-        sessionStorage.setItem('retail-preview-basket-v2', JSON.stringify(remaining));
+        if (!globalThis.retailOwnedBasket) {
+          sessionStorage.setItem('retail-preview-basket-v2', JSON.stringify(remaining));
+        }
       } catch { /* The order exists even if browser storage became unavailable. */ }
       window.location.assign(data.confirmation_url);
     } catch (failure) {
@@ -258,7 +361,13 @@
       submit.textContent = 'Place order';
       // Refresh prices and stock after an unsuccessful placement before another attempt.
       await quote();
-      error(failure.message, true);
+      if (failure.fields) {
+        const { text, firstField } = showFieldErrors(failure.fields);
+        error(text || failure.message, !firstField);
+        firstField?.focus();
+      } else {
+        error(failure.message, true);
+      }
     }
   });
   updateFulfillment();

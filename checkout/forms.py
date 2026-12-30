@@ -1,15 +1,13 @@
-import re
-
 from django import forms
+
+from access.phone_fields import PhoneNumberField
 
 
 class CheckoutForm(forms.Form):
     email = forms.EmailField(
         max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"})
     )
-    phone = forms.CharField(
-        max_length=30, widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"})
-    )
+    phone = PhoneNumberField()
     first_name = forms.CharField(
         max_length=100, widget=forms.TextInput(attrs={"autocomplete": "given-name"})
     )
@@ -37,10 +35,13 @@ class CheckoutForm(forms.Form):
         choices=[("delivery", "Standard")], widget=forms.RadioSelect
     )
     payment_method = forms.ChoiceField(choices=(), widget=forms.RadioSelect)
+    save_address = forms.BooleanField(required=False, label="Save this address to my account")
+    address_label = forms.CharField(required=False, max_length=50, label="Address label")
     idempotency_key = forms.UUIDField(widget=forms.HiddenInput)
 
-    def __init__(self, *args, policy=None, **kwargs):
+    def __init__(self, *args, policy=None, customer=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.customer = customer
         methods = []
         if policy is None or policy.delivery_enabled:
             methods.append(("delivery", "Standard"))
@@ -61,13 +62,6 @@ class CheckoutForm(forms.Form):
         if values.get("delivery_method") == "pickup":
             for name in ("address", "landmark", "city", "postal_code"):
                 values[name] = ""
+        elif self.customer and values.get("save_address") and not values.get("address_label"):
+            self.add_error("address_label", "Enter a label for this saved address.")
         return values
-
-    def clean_phone(self):
-        value = self.cleaned_data["phone"].strip()
-        digits = re.sub(r"[\s()+-]", "", value)
-        if not digits.isascii() or not digits.isdigit() or not 7 <= len(digits) <= 15:
-            raise forms.ValidationError(
-                "Enter a valid phone number, including its area or country code."
-            )
-        return value

@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% block extrahead %}{{ block.super }}{{ form.media }}{% endblock %}
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  <fieldset class="module aligned">
+    <div class="form-row">{{ form.phone.as_field_group }}</div>
+  </fieldset>
+  <div class="submit-row">
+    <a href="{{ detail_url }}">Back to customer</a>
+    <button class="button default" type="submit">Save contact phone</button>
+  </div>
+</form>
+{% endblock %}

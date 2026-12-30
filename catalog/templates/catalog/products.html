@@ -1,3 +1,8 @@
-{% load static storefront %}
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Products</title>{% include 'catalog/home02/snapshot/footer_styles.html' %}</head><body><div id="page"><main><h1>Products</h1>{% for product in products %}<article><h2>{{ product.name }}</h2><p>{{ product.category.name }}</p><p>{{ product.description }}</p>{% for photo in product.display_variant.photos.all %}<img src="{% url 'public-product-photo' photo.pk %}" alt="{{ photo.alt_text|default:product.name }}" width="160">{% endfor %}<p>{{ product.display_variant.sku }}{% if product.display_variant.inventory_unit %} &middot; {{ product.display_variant.get_inventory_unit_display }}{% endif %}</p></article>{% empty %}<p>No products available.</p>{% endfor %}</main>{% storefront_footer %}
-</div></body></html>
+{% extends "catalog/storefront/information_page.html" %}
+{% block page_content %}
+  <ul class="storefront-wishlist-grid">
+    {% for product in products %}
+      {% include 'catalog/shop/product.html' with show_sku=True %}
+    {% empty %}<li>No products available.</li>{% endfor %}
+  </ul>
+{% endblock %}

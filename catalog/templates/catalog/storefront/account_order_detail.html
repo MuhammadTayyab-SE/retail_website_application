@@ -1,0 +1,9 @@
+{% extends "catalog/storefront/account_form.html" %}
+{% load static %}
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'catalog/checkout/receipt.css' %}?v=9">
+{% endblock %}
+{% block account_content %}
+  {% include 'catalog/checkout/receipt_content.html' %}
+{% endblock %}

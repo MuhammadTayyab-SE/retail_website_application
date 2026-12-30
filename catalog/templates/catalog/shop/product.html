@@ -1,26 +1,3 @@
-{% url 'product-detail' product.pk as default_detail_url %}
-{% with detail_url=product_detail_url|default:default_detail_url %}
-<li class="shop-product product type-product {% if product.display_variant.available_stock %}instock{% else %}outofstock{% endif %} {% if product.display_variant.is_on_sale %}sale{% endif %}" data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}">
-  <div class="rt-product-block rt-product-grid">
-    <div class="rt-thumb-wrapper">
-      <div class="rt-cat-meta-wrap retail-card-heading">
-        {% if not similar_card %}
-        <div class="rt-shop-meta rtsb-action-buttons">
-          <a class="rtsb-wishlist-btn" href="#" aria-label="Save {{ product.name }}"><span class="icon"><i class="icon-zilly-wishlist" aria-hidden="true"></i></span></a>
-        </div>
-        {% endif %}
-        {% if product.display_variant.is_on_sale %}
-          {% include 'catalog/home02/dynamic/discount-ticket.html' with corner_badge=True %}
-        {% endif %}
-      </div>
-      <div class="rt-thumb"><a href="{{ detail_url }}" data-product-page>{% with photo=product.display_variant.primary_photo %}{% if photo %}<img src="{% url 'public-product-photo' photo.pk %}" alt="{{ photo.alt_text|default:product.name }}" class="rtsb-product-image" width="400" height="332" loading="lazy">{% else %}<span class="homepage-photo-placeholder"><i class="icon-zilly-cart" aria-hidden="true"></i><span>No photo available</span></span>{% endif %}{% endwith %}</a></div>
-    </div>
-    <div class="rt-content-area">
-      <div class="rt-price-area product-price"><div class="rt-price">{% include 'catalog/home02/dynamic/price.html' with corner_badge=True %}</div></div>
-      <div class="rt-title-area"><h3 class="rt-title product-title"><a href="{{ detail_url }}" data-product-page title="{{ product.name }}">{{ product.name }}</a></h3></div>
-      <p class="homepage-stock">{% if product.display_variant.available_stock %}In stock{% else %}Out of stock{% endif %}{% if product.display_variant.inventory_unit %} · {{ product.display_variant.get_inventory_unit_display }}{% endif %}</p>
-    </div>
-    {% include 'catalog/home02/dynamic/card-actions.html' %}
-  </div>
+<li class="shop-product product type-product {% if product.display_variant.available_stock %}instock{% else %}outofstock{% endif %}{% if product.display_variant.is_on_sale %} sale{% endif %}" data-id="live-{{ product.pk }}:{{ product.display_variant.pk }}">
+  {% include 'catalog/storefront/product-card.html' %}
 </li>
-{% endwith %}

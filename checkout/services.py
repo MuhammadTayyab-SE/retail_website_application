@@ -21,7 +21,7 @@ from catalog.models import (
     StockMovement,
 )
 from catalog.pricing import rounded_money
-from checkout.models import DeliveryPolicy, Order, OrderItem
+from checkout.models import CustomerCart, DeliveryPolicy, Order, OrderItem
 
 MAX_CART_QUANTITY = Decimal("2147483647")
 MAX_ORDER_TOTAL = Decimal("99999999999999.99")
@@ -82,6 +82,12 @@ def cart_quantities(items):
 
 def priced_items(items):
     return _price_cart(*cart_quantities(items))
+
+
+def priced_item_id(line):
+    if deal := line.get("deal"):
+        return f"deal-{deal.pk}"
+    return f"live-{line['product'].pk}:{line['variant'].pk}"
 
 
 def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
@@ -380,6 +386,11 @@ def restore_cancelled_order_inventory(order, *, actor=None):
 
 
 @transaction.atomic
+def restore_rejected_order_inventory(order, *, actor=None):
+    _restore_order_inventory(order, outcome="reject", actor=actor)
+
+
+@transaction.atomic
 def restore_returned_order_inventory(order, *, actor=None):
     _restore_order_inventory(order, outcome="return", actor=actor)
 
@@ -425,17 +436,14 @@ def _restore_order_inventory(order, *, outcome, actor=None):
         .order_by("pk")
         .values_list("pk", flat=True)
     )
+    reason = {"cancel": "Cancellation", "reject": "Rejection", "return": "Returned order"}[outcome]
     for variant_id in sorted(demands):
         record_stock_movement(
             variants[variant_id],
             kind=StockMovement.Kind.RESTOCK,
             amount=demands[variant_id],
             operation_key=f"order:{order.public_id}:{outcome}:{variant_id}",
-            reason=(
-                f"Cancellation restock for {order.number}"
-                if outcome == "cancel"
-                else f"Returned order restock for {order.number}"
-            ),
+            reason=f"{reason} restock for {order.number}",
             actor=actor,
         )
 
@@ -612,5 +620,18 @@ def place_order(items, details, user, browser_owner, accepted_quote):
             for line in lines
         ]
     )
+    if user.is_authenticated:
+        cart = CustomerCart.objects.select_for_update().filter(customer__user=user).first()
+        if cart:
+            purchased = {priced_item_id(line): line["quantity"] for line in lines}
+            remaining = []
+            for item in cart.items:
+                quantity = Decimal(item["quantity"]) - purchased.get(item["id"], 0)
+                if quantity > 0:
+                    remaining.append({"id": item["id"], "quantity": quantity_text(quantity)})
+            if remaining != cart.items:
+                cart.items = remaining
+                cart.version += 1
+                cart.save(update_fields=("items", "version"))
     record("order_placed", "checkout.order", order.pk, details={"from": "", "to": "placed"})
     return order

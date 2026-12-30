@@ -1,0 +1,9 @@
+<li>
+  <a class="storefront-directory-tile" href="{% url 'shop' %}?{{ filter }}={{ pk }}" data-live-shop>
+    <span class="storefront-directory-art">
+      {% if image %}<img src="{{ image_url }}" alt="" width="320" height="240" loading="lazy" decoding="async">
+      {% else %}<span aria-hidden="true">{{ name|first|upper }}</span>{% endif %}
+    </span>
+    <strong>{{ name }}</strong>
+  </a>
+</li>

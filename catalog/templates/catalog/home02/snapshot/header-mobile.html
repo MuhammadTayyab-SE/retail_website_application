@@ -1,23 +1,50 @@
-{% load static %}
+{% load storefront %}
 <div class="rt-header-menu mean-container" id="meanmenu">
   <div class="mobile-mene-bar">
     <div class="mean-bar">
-      <a class="mobile-logo dark-logo" aria-label="Shera Store home" href="{% url 'home' %}" data-live-catalogue><img class="shera-store-logo" width="126" height="66" src="{% static 'catalog/shera-store-logo.png' %}" alt="Shera Store" style="width:126px;height:66px;object-fit:contain;background:#1b8057;border-radius:6px;"></a>
-      <a class="mobile-logo light-logo" aria-label="Shera Store home" href="{% url 'home' %}" data-live-catalogue><img class="shera-store-logo" width="126" height="66" src="{% static 'catalog/shera-store-logo.png' %}" alt="Shera Store" style="width:126px;height:66px;object-fit:contain;background:#1b8057;border-radius:6px;"></a>
+      <button class="storefront-menu-toggle" type="button" aria-label="Open store menu" aria-expanded="false" aria-haspopup="dialog" aria-controls="storefront-mobile-menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      {% include 'catalog/home02/snapshot/brand-logo.html' %}
       <div class="mean-bar-search">
-        <div class="info header-icon-area">{% include 'catalog/home02/snapshot/header-actions.html' %}</div>
-        <span class="sidebarBtn" role="button" tabindex="0" aria-label="Toggle mobile navigation" aria-expanded="false" aria-controls="storefront-mobile-menu">
-          <span class="bar"></span><span class="bar"></span><span class="bar"></span>
-        </span>
+        <div class="info header-icon-area">{% include 'catalog/home02/snapshot/header-actions.html' with mobile_account=True %}</div>
       </div>
     </div>
-    <div class="rt-slide-nav" id="storefront-mobile-menu">
-      <div class="mean-bar-scroll">
-        {% include 'catalog/home02/snapshot/header-category-search.html' with dropdown_id='dropdownMenuButton3' %}
-        <div class="offscreen-navigation">
-          {% include 'catalog/home02/snapshot/header-navigation.html' with mobile=True %}
+    <div class="storefront-mobile-search">
+      {% include 'catalog/home02/snapshot/header-category-search.html' with dropdown_id='dropdownMenuButton3' %}
+    </div>
+    <dialog class="storefront-nav-drawer" id="storefront-mobile-menu" aria-labelledby="storefront-menu-title">
+      <div class="storefront-drawer-inner">
+        <div class="storefront-drawer-heading">
+          <h2 id="storefront-menu-title">Menu</h2>
+          {% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
+            <button type="button" aria-label="Open customer account menu" aria-controls="storefront-account-drawer" aria-haspopup="dialog" aria-expanded="false">{% include 'catalog/storefront/outline-icon.html' with icon='user' only %}</button>
+          {% endif %}
+          <form method="dialog" data-live-form>
+            <button type="submit" aria-label="Close store menu" autofocus>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+          </form>
         </div>
+        {% include 'catalog/home02/snapshot/header-navigation.html' with mobile=True %}
+        {% storefront_utility_links %}
       </div>
-    </div>
+    </dialog>
+    {% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
+    <dialog class="storefront-nav-drawer" id="storefront-account-drawer" aria-labelledby="storefront-account-title">
+      <div class="storefront-drawer-inner">
+        <div class="storefront-drawer-heading">
+          <h2 id="storefront-account-title">My account</h2>
+          <button type="button" aria-label="Open store menu" aria-controls="storefront-mobile-menu" aria-haspopup="dialog" aria-expanded="false">{% include 'catalog/storefront/account_icon.html' with icon='menu' only %}</button>
+          <form method="dialog" data-live-form>
+            <button type="submit" aria-label="Close account menu" autofocus>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+          </form>
+        </div>
+        {% include 'catalog/storefront/account_navigation.html' %}
+      </div>
+    </dialog>
+    {% endif %}
   </div>
 </div>

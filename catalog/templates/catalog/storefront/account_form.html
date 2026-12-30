@@ -1,0 +1,54 @@
+{% extends "catalog/storefront/information_page.html" %}
+{% load static %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=6">
+{% endblock %}
+
+{% block page_content %}
+  {% if account_navigation %}
+    <nav class="customer-account-breadcrumb" aria-label="Account breadcrumb">
+      <a href="{% url 'customer:home' %}" data-live-shop>My account</a>
+      <span aria-hidden="true">/</span><span>{% if dashboard %}Overview{% else %}{{ page_title }}{% endif %}</span>
+    </nav>
+    <div class="customer-account-layout">
+      <aside class="customer-account-sidebar">{% include 'catalog/storefront/account_navigation.html' %}</aside>
+      <div class="customer-account-main">
+        {% block account_heading %}
+          {% if not dashboard %}
+            <header class="customer-account-heading"><h1>{{ page_title }}</h1></header>
+          {% endif %}
+        {% endblock %}
+  {% endif %}
+  {% for message in messages %}<p role="status" class="customer-account-message">{{ message }}</p>{% endfor %}
+  {% if notice %}<p>{{ notice }}</p>{% endif %}
+  {% block account_content %}
+  {% if form or confirm %}
+    <form method="post" class="customer-form" data-live-form>
+      {% csrf_token %}
+      {{ form.as_div }}
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button type="submit" data-live-shop>{{ action }}</button>
+    </form>
+  {% endif %}
+  {% if show_google %}
+    <form method="post" action="{% url 'customer:google-start' %}" class="customer-form" data-live-form>
+      {% csrf_token %}
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button type="submit" data-live-shop>Continue with Google</button>
+    </form>
+  {% endif %}
+  {% if show_sign_in_help %}
+    <p><a data-live-shop href="{% url 'customer:reset-request' %}">Forgot password?</a></p>
+    <p><a data-live-shop href="{% url 'customer:resend' %}">Resend verification email</a></p>
+    {% if registration_available %}
+      <p><a data-live-shop href="{% url 'customer:signup' %}">Create account</a></p>
+    {% endif %}
+  {% else %}
+    {% if show_resend %}<p><a data-live-shop href="{% url 'customer:resend' %}">Request a new verification email</a></p>{% endif %}
+    {% if show_reset %}<p><a data-live-shop href="{% url 'customer:reset-request' %}">Request a new reset link</a></p>{% endif %}
+    {% if not account_navigation %}<p><a data-live-shop href="{% url 'customer:login' %}">Sign in</a></p>{% endif %}
+  {% endif %}
+  {% endblock %}
+  {% if account_navigation %}</div></div>{% endif %}
+{% endblock %}

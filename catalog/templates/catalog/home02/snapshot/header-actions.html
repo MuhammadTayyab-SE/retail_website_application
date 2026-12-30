@@ -1,9 +1,29 @@
-<button type="button" class="item-icon storefront-header-account" aria-label="Customer account" data-customer-account>
-  <i class="icon-zilly-user" aria-hidden="true"></i>
-</button>
-<button type="button" class="item-icon rt-cart-float-inner rtsb-cart-float-menu storefront-header-cart" aria-label="Open basket" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
+<a class="item-icon storefront-header-wishlist" href="{% url 'storefront-wishlist' %}" aria-label="Wishlist" data-live-shop>
+  {% include 'catalog/storefront/outline-icon.html' with icon='heart' only %}
+  <span class="storefront-wishlist-badge" data-wishlist-count aria-hidden="true" hidden></span>
+  <span class="storefront-tool-label"><small>Saved items</small><b>Wishlist</b></span>
+</a>
+<button type="button" class="item-icon rt-cart-float-inner rtsb-cart-float-menu storefront-header-cart" aria-label="Open cart" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
   <span class="rt-cart-icon" aria-hidden="true">
-    <i class="icon-zilly-cart"></i>
-    <span class="cart-number-wrapper"><span class="rtsb-cart-icon-num">0</span></span>
+    {% include 'catalog/home02/snapshot/cart-icon.html' %}
+    <span class="cart-number-wrapper" hidden><span class="rtsb-cart-icon-num">0</span></span>
   </span>
+  <span class="storefront-tool-label storefront-tool-label--cart"><small>My cart</small><b data-header-cart-total>PKR 0.00</b></span>
 </button>
+{% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
+  {% if mobile_account %}
+    <button type="button" class="item-icon storefront-header-account" aria-label="Customer account" aria-haspopup="dialog" aria-controls="storefront-account-drawer" aria-expanded="false">
+      {% include 'catalog/storefront/outline-icon.html' with icon='user' only %}
+    </button>
+  {% else %}
+    <details class="storefront-account-menu">
+    <summary class="item-icon storefront-header-account" aria-label="Customer account">{% include 'catalog/storefront/outline-icon.html' with icon='user' only %}<span class="storefront-tool-label"><small>My account</small><b>Account</b></span></summary>
+      {% include 'catalog/storefront/account_navigation.html' %}
+    </details>
+  {% endif %}
+{% else %}
+  <a class="item-icon storefront-header-account" href="{% url 'customer:login' %}" aria-label="Customer account" data-live-shop>
+    {% include 'catalog/storefront/outline-icon.html' with icon='user' only %}
+    <span class="storefront-tool-label"><small>Welcome</small><b>Sign in</b></span>
+  </a>
+{% endif %}

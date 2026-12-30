@@ -1,0 +1,10 @@
+{% extends "catalog/storefront/account_form.html" %}
+{% block account_heading %}
+  <header class="customer-account-heading">
+    <div><h1>Wishlist</h1><p>Keep your favourite products in one place.</p></div>
+    <a class="customer-account-button customer-account-button--outline" href="{% url 'shop' %}" data-live-shop>Browse products</a>
+  </header>
+{% endblock %}
+{% block account_content %}
+  <section class="customer-account-card">{% include 'catalog/storefront/wishlist_content.html' with in_account=True %}</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% with current=request.resolver_match.url_name namespace=request.resolver_match.namespace %}
+<nav class="customer-account-menu" aria-label="My account">
+  {% with name=user.get_full_name|default:user.customer_profile.email %}
+    <div class="customer-account-identity">
+      <span class="customer-account-avatar" aria-hidden="true">{{ name|first|upper }}</span>
+      <div><strong title="{{ name }}">{{ name }}</strong>{% if user.get_full_name %}<small title="{{ user.customer_profile.email }}">{{ user.customer_profile.email }}</small>{% endif %}</div>
+    </div>
+  {% endwith %}
+  <h2>Overview</h2>
+  <ul aria-label="Overview">
+    <li><a data-live-shop href="{% url 'customer:home' %}"{% if namespace == 'customer' and current == 'home' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='home' only %} Dashboard</a></li>
+    <li><a data-live-shop href="{% url 'customer:orders' %}"{% if current == 'orders' or current == 'order-detail' or current == 'order-cancel' or current == 'claim-order' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='orders' only %} My Orders</a></li>
+    <li><a data-live-shop href="{% url 'customer:buy-again-history' %}"{% if current == 'buy-again-history' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='repeat' only %} Buy Again</a></li>
+  </ul>
+  <h2>My shopping</h2>
+  <ul aria-label="Shopping">
+    <li><a data-live-shop href="{% url 'customer:wishlist' %}"{% if current == 'wishlist' or current == 'storefront-wishlist' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='heart' only %} Wishlist</a></li>
+    <li><a data-live-shop href="{% url 'customer:lists' %}"{% if current == 'lists' or current == 'list-detail' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='list' only %} Shopping Lists</a></li>
+    <li><a data-live-shop href="{% url 'customer:addresses' %}"{% if current == 'addresses' or current == 'address-add' or current == 'address-edit' or current == 'address-delete' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='pin' only %} Saved Addresses</a></li>
+  </ul>
+  <h2>Account settings</h2>
+  <ul aria-label="Settings">
+    <li><a data-live-shop href="{% url 'customer:profile' %}"{% if current == 'profile' or current == 'phone-change' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='user' only %} Personal Information</a></li>
+    <li><a data-live-shop href="{% url 'customer:security' %}"{% if current == 'security' or current == 'password-change' or current == 'email-change' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='lock' only %} Security</a></li>
+  </ul>
+  <form method="post" action="{% url 'customer:logout' %}" data-live-form class="customer-form">
+    {% csrf_token %}<button type="submit" data-live-shop>{% include 'catalog/storefront/account_icon.html' with icon='logout' only %} Sign Out</button>
+  </form>
+</nav>
+{% endwith %}

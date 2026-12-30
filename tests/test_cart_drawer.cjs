@@ -37,6 +37,7 @@ function setup(storage) {
   const shopping = element();
   const amounts = [element(), element()];
   const counters = [element(), element()];
+  const headerTotal = element();
   const drawer = element();
   drawer.open = false;
   drawer.querySelector = selector => ({
@@ -52,7 +53,11 @@ function setup(storage) {
     querySelector: selector => ({
       '#homepage-cart-drawer': drawer,
     })[selector],
-    querySelectorAll: selector => selector === '.rtsb-cart-float-inner, .storefront-header-cart' ? [floating, headerCart] : counters,
+    querySelectorAll: selector => ({
+      '.rtsb-cart-float-inner, .storefront-header-cart': [floating, headerCart],
+      '.rtsb-cart-icon-num': counters,
+      '[data-header-cart-total]': [headerTotal],
+    })[selector] || [],
     createElement: element,
     createTextNode: textContent => ({ textContent, children: [] }),
     addEventListener(type, callback) { this.listeners[type] = callback; },
@@ -72,7 +77,7 @@ function setup(storage) {
       ${addCard}
     };
   })();`, runtime);
-  return { document, floating, headerCart, drawer, empty, items, clear, close, amounts, counters, shopping, notices, addCard: runtime.addCard };
+  return { document, floating, headerCart, drawer, empty, items, clear, close, amounts, counters, headerTotal, shopping, notices, addCard: runtime.addCard };
 }
 
 test('floating div opens empty drawer and close restores scrolling and focus', () => {
@@ -191,6 +196,7 @@ test('zero sale price is retained and removing one row keeps other basket produc
   ui.floating.click();
   assert.equal(ui.items.children[0].querySelector('.homepage-cart-item-prices').children[1].textContent, 'PKR 0.00');
   assert.equal(ui.amounts[0].textContent, 'PKR 250.00');
+  assert.equal(ui.headerTotal.textContent, 'PKR 250.00');
   const remove = ui.items.children[0].querySelector('[data-cart-action="remove"]');
   assert.equal(remove.children[0].className, 'fas fa-trash-alt');
   assert.equal(remove.attributes['aria-label'], 'Delete Free product');
@@ -248,7 +254,8 @@ function tabStorage(initial = null) {
 
 test('shared preview form handler does not intercept real checkout submission', () => {
   const source = fs.readFileSync(path.join(__dirname, '../catalog/static/catalog/home02/snapshot.js'), 'utf8');
-  const registration = source.slice(source.indexOf("  document.addEventListener('submit'"), source.indexOf('  function closeCategoryMenus'));
+  const submitStart = source.indexOf("  document.addEventListener('submit'");
+  const registration = source.slice(submitStart, source.indexOf("  document.addEventListener('click'", submitStart));
   let handler;
   vm.runInNewContext(registration, { document: { addEventListener(type, callback) { handler = callback; } } });
   let prevented = false;
