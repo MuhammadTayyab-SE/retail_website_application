@@ -1129,7 +1129,7 @@
 .homepage-deals-section { margin-block: 40px; }
 .homepage-deals-layout {
   display: grid;
-  grid-template-columns: min(34%, 500px) minmax(0, 1fr);
+  grid-template-columns: min(28%, 400px) minmax(0, 1fr);
   gap: 20px;
 }
 .homepage-deals-collection { min-width: 0; }
@@ -1138,26 +1138,17 @@
 .homepage-deals-collection .entry-title { overflow-wrap: anywhere; }
 .homepage-deals-collection .more-button { flex-shrink: 0; }
 .homepage-deals-collection .homepage-spotlight-layout { margin-top: 16px; }
-.homepage-deals-banner { margin: 0; }
+.homepage-deals-banner { align-self: start; margin: 0; }
 .homepage-deals-banner > a { display: block; }
 .homepage-deals-banner .weekly-art {
   display: block;
   width: auto;
   max-width: 100%;
   height: auto;
-  margin-inline: auto;
+  /* Fit the admin's recommended 800 × 1200 artwork at half size on desktop. */
+  max-height: 600px;
   border-radius: 10px;
   object-fit: contain;
-}
-@media (min-width: 1025px) {
-  .homepage-deals-banner { position: relative; }
-  .homepage-deals-banner > a { position: absolute; inset: 0; }
-  .homepage-deals-banner .weekly-art {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
 }
 .retail-banner-presale { aspect-ratio: auto; overflow: visible; }
 .retail-banner-presale :is(.retail-banner-link, picture) { position: static; }
@@ -1189,7 +1180,7 @@ body.woocommerce .elementor-178 .storefront-product-card .product-price .price d
 @media (max-width: 1024px) {
   .homepage-deals-section.container { width: 100%; max-width: none; padding-inline: 12px; }
   .homepage-deals-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .homepage-deals-banner .weekly-art { max-height: 320px; }
+  .homepage-deals-banner .weekly-art { max-height: 320px; margin-inline: auto; }
   .homepage-spotlight-layout {
     --spotlight-columns: 3;
     display: grid;
