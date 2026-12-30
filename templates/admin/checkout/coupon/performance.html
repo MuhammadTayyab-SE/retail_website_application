@@ -1,6 +1,6 @@
 {% extends "admin/base_site.html" %}
 {% load static tz %}
-{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=10"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=2">{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=10"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=3">{% endblock %}
 {% block content_title %}{% endblock %}
 {% block content %}
 <div class="retail-page-heading"><div><span class="retail-eyebrow">YOUR RETAIL WORKSPACE</span><h1>Coupon performance</h1><p>See which coupons are active, how often they are used and on which orders.</p></div><div class="retail-heading-actions"><a class="retail-button secondary" href="{% url 'admin:checkout_coupon_changelist' %}">Manage coupons</a></div></div>

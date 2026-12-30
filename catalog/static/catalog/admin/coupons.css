@@ -1,15 +1,31 @@
-.retail-management-form .management-form-card .form-row .flex-container { flex-direction:column; align-items:stretch; }
-.retail-management-form .management-form-card textarea { width:100%; max-width:100%; box-sizing:border-box; }
-.retail-management-form .management-form-card .form-row .flex-container.checkbox-row { flex-direction:row; align-items:center; gap:10px; }
-.retail-management-form .management-form-card .checkbox-row label { margin:0; }
-.retail-management-form .management-form-card input[type=checkbox][role=switch] {
-  appearance:none; box-sizing:border-box; flex:none; width:42px; height:24px; margin:0; padding:3px;
-  border:0; border-radius:20px; background:#697986; cursor:pointer;
+/* Coupon list and form. The shared layout comes from brands.css. */
+.coupon-heading-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.coupon-title { display:block; margin-top:4px; color:var(--muted); font-size:13px; font-weight:400; overflow-wrap:anywhere; }
+.coupon-percent { white-space:nowrap; font-weight:650; }
+.coupon-toggle { display:inline-flex; align-items:center; gap:10px; }
+.coupon-toggle-label { min-width:52px; color:#067555; font-size:13px; font-weight:650; }
+.coupon-toggle-label.is-off { color:#71808b; }
+.retail-admin .coupon-switch.coupon-switch {
+  appearance:none; box-sizing:border-box; flex:none; width:42px; height:24px; min-height:0; margin:0; padding:3px;
+  border:0; border-radius:20px; background:#697986; cursor:pointer; transition:background .15s;
 }
-.retail-management-form input[role=switch]::before { content:""; display:block; width:18px; height:18px; border-radius:50%; background:#fff; }
-.retail-management-form .management-form-card input[type=checkbox][role=switch]:checked { background:var(--accent); }
-.retail-management-form input[role=switch]:checked::before { transform:translateX(18px); }
-.retail-management-form input[role=switch]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.retail-admin .coupon-switch::before { content:""; display:block; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .15s; }
+.retail-admin .coupon-switch:is(:checked,[aria-checked=true]) { background:var(--accent); }
+.retail-admin .coupon-switch:is(:checked,[aria-checked=true])::before { transform:translateX(18px); }
+.retail-admin .coupon-switch:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.coupon-panels { display:grid; align-content:start; gap:28px; min-width:0; }
+.coupon-panel-heading { margin-bottom:18px; }
+.retail-admin #content .coupon-panel-heading h3 { margin:0; padding:0; color:var(--text); background:none; font-size:14px; font-weight:700; }
+.coupon-panel-heading p { margin:5px 0 0; color:var(--muted); font-size:12px; }
+.coupon-active-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 16px; border:1px solid var(--border); border-radius:9px; }
+.coupon-active-row label { padding:0; color:var(--text); font-size:13px; font-weight:650; }
+.coupon-active-row p { margin:4px 0 0; }
+@media(prefers-reduced-motion:reduce){ .retail-admin .coupon-switch,.retail-admin .coupon-switch::before { transition:none; } }
+@media(max-width:760px){
+  .coupon-form .brand-editor-body { grid-template-columns:1fr; padding:20px; }
+  .coupon-toggle-label { display:none; }
+}
+@media(max-width:560px){ .coupon-page-heading .brand-heading-row { flex-wrap:wrap; } }
 
 /* Coupon performance */
 .coupon-table { width:100%; min-width:820px; font-size:13px; }

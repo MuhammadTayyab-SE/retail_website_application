@@ -295,6 +295,8 @@ Validation evidence:
 Admins manage coupons under Catalog > Coupons (`checkout.Coupon`): code, title,
 description, percentage off and an active switch. Codes are stored in capitals and
 matched without regard to case. Role permissions for coupons are assignable to workers.
+The list and form share the Brands page styles, and the list has a switch that turns a
+coupon on or off without opening it.
 
 - One coupon can be used per order. The percentage comes off the item subtotal, not
   the delivery or pickup fee. Tax is charged on the discounted amount.

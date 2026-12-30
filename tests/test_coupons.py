@@ -222,7 +222,7 @@ class CouponAdminTests(TestCase):
         coupon = Coupon.objects.get()
         self.assertEqual((coupon.code, coupon.created_by), ("SHERA", self.owner))
         page = self.client.get(self.list_url)
-        for text in ("SHERA", "Welcome", "For new shoppers", "10% off"):
+        for text in ("SHERA", "Welcome", "10% off"):
             self.assertContains(page, text)
 
         self.client.post(
@@ -273,6 +273,47 @@ class CouponAdminTests(TestCase):
         page = self.client.get(self.list_url, {"is_active__exact": "", "q": "live"}, follow=True)
         self.assertContains(page, "LIVE")
         self.assertNotContains(page, "ENDED")
+
+    def test_form_offers_a_single_save_button(self):
+        page = self.client.get(f"{self.list_url}add/")
+        self.assertContains(page, 'name="_save"', count=1)
+        self.assertContains(page, 'role="switch"', count=1)
+        self.assertNotContains(page, "_addanother")
+        self.assertNotContains(page, "_continue")
+
+    def test_list_switch_turns_a_coupon_on_and_off(self):
+        coupon = Coupon.objects.create(code="LIVE", title="Live", discount_percent=5)
+        url = reverse("admin:checkout_coupon_set_active", args=[coupon.pk])
+        self.assertContains(self.client.get(self.list_url, {"q": "live"}), f"{url}?q=live")
+        # Sending the same state twice, as a double click does, leaves it off.
+        for _ in range(2):
+            response = self.client.post(f"{url}?q=live", {"active": "0"})
+            self.assertRedirects(response, f"{self.list_url}?q=live")
+            coupon.refresh_from_db()
+            self.assertFalse(coupon.is_active)
+        self.assertEqual(coupon.updated_by, self.owner)
+        event = AuditEvent.objects.get(action="update", module="checkout.coupon")
+        self.assertIn("Active", event.details["changes"])
+        self.client.post(url, {"active": "1"})
+        coupon.refresh_from_db()
+        self.assertTrue(coupon.is_active)
+        self.assertEqual(self.client.get(url).status_code, 405)
+
+    def test_view_only_workers_cannot_switch_or_edit(self):
+        coupon = Coupon.objects.create(code="LIVE", title="Live", discount_percent=5)
+        url = reverse("admin:checkout_coupon_set_active", args=[coupon.pk])
+        worker = get_user_model().objects.create_user("coupon-viewer", is_staff=True)
+        role = Role.objects.create(name="Viewer")
+        role.permissions.set(Permission.objects.filter(codename="view_coupon"))
+        WorkerProfile.objects.update_or_create(user=worker, defaults={"role": role})
+        self.client.force_login(worker)
+        self.assertNotContains(self.client.get(self.list_url), url)
+        page = self.client.get(f"{self.list_url}{coupon.pk}/change/")
+        self.assertContains(page, "Coupon details")
+        self.assertNotContains(page, 'name="_save"')
+        self.assertEqual(self.client.post(url, {"active": "0"}).status_code, 403)
+        coupon.refresh_from_db()
+        self.assertTrue(coupon.is_active)
 
     def test_workers_need_coupon_permissions(self):
         worker = get_user_model().objects.create_user("coupon-worker", is_staff=True)

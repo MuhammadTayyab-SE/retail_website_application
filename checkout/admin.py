@@ -1,13 +1,16 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Max, Q, Sum
 from django.db.models.fields.json import KT
 from django.http import Http404
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_POST
 
 from checkout.fulfilment import ORDER_STATUSES
 from checkout.models import Coupon, Order
@@ -55,7 +58,7 @@ class CouponForm(forms.ModelForm):
         fields = ("code", "title", "description", "discount_percent", "is_active")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
-            "is_active": forms.CheckboxInput(attrs={"role": "switch"}),
+            "is_active": forms.CheckboxInput(attrs={"role": "switch", "class": "coupon-switch"}),
         }
 
     def clean_code(self):
@@ -83,8 +86,26 @@ class CouponAdmin(admin.ModelAdmin):
                 "performance/",
                 self.admin_site.admin_view(self.performance_view),
                 name="checkout_coupon_performance",
-            )
+            ),
+            path(
+                "<int:pk>/active/",
+                self.admin_site.admin_view(self.set_active_view),
+                name="checkout_coupon_set_active",
+            ),
         ] + super().get_urls()
+
+    @method_decorator(require_POST)
+    @transaction.atomic
+    def set_active_view(self, request, pk):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        coupon = get_object_or_404(Coupon.objects.select_for_update(), pk=pk)
+        active = request.POST.get("active") == "1"
+        if coupon.is_active != active:
+            coupon.is_active = active
+            coupon.save(update_fields=["is_active", "updated_at", "updated_by"])
+        messages.success(request, f"{coupon.code} is now {'active' if active else 'inactive'}.")
+        return redirect(reverse("admin:checkout_coupon_changelist", query=request.GET))
 
     def performance_view(self, request):
         can_view_orders = request.user.has_perm("checkout.view_order") or request.user.has_perm(
@@ -131,4 +152,12 @@ class CouponAdmin(admin.ModelAdmin):
             params = request.GET.copy()
             del params["is_active__exact"]
             return redirect(reverse("admin:checkout_coupon_changelist", query=params))
-        return super().changelist_view(request, {**(extra_context or {}), "title": "Coupons"})
+        return super().changelist_view(
+            request,
+            {
+                **(extra_context or {}),
+                "title": "Coupons",
+                "has_change_permission": self.has_change_permission(request),
+                "has_delete_permission": self.has_delete_permission(request),
+            },
+        )
