@@ -543,15 +543,16 @@ class ProductTests(TestCase):
         self.assertIn(">Inactive</span>", row)
         self.assertNotIn(">In stock</span>", row)
 
-    def test_inventory_keeps_product_column_visible_on_mobile_and_tablet(self):
+    def test_product_list_labels_every_value_for_mobile_cards(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("admin:catalog_product_changelist"))
-        self.assertContains(response, "#result_list col:first-child { width:200px!important; }")
-        self.assertContains(
-            response,
-            "#result_list thead th:first-child,.retail-admin.retail-product-list "
-            "#result_list tbody th:first-child { position:sticky; left:0;",
-        )
+        self.assertContains(response, "catalog/admin/list-pages.css")
+        self.assertContains(response, '<div class="list-cards">')
+        row = response.content.decode().split("<tbody>", 1)[1].split("</tr>", 1)[0]
+        self.assertIn('data-card="title"', row)
+        self.assertIn('data-card="actions"', row)
+        for label in ("SKU", "Category", "Price", "Available", "Status"):
+            self.assertIn(f'data-label="{label}"', row)
 
     def test_staff_catalog_matches_reference_grid_and_filters_products(self):
         set_variant_stock(self.product.default_variant, 8)

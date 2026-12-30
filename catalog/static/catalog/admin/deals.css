@@ -84,7 +84,7 @@
   .retail-deal-list #changelist #result_list.deal-table tbody tr {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding:18px;
   }
-  .retail-deal-list #changelist #result_list.deal-table tbody tr :is(th,td) { padding:0; box-shadow:none; background-image:none; }
+  .retail-deal-list #changelist #result_list.deal-table tbody tr :is(th,td) { height:auto; padding:0; border:0; box-shadow:none; background-image:none; }
   .deal-table tbody th { grid-column:1/3; grid-row:1; }
   .deal-list-identity>span:last-child { max-width:none; }
   .deal-actions-cell { grid-column:3/5; grid-row:1; align-self:center; }

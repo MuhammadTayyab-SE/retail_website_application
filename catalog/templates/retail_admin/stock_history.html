@@ -1,4 +1,6 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=1">{% endblock %}
 {% block content_title %}
 <div class="retail-page-heading stock-page-heading">
   <div>
@@ -21,19 +23,19 @@
     <div><span class="stock-meta-label">Movements</span><strong>{{ page.paginator.count }}</strong></div>
   </div>
 
-  <div class="retail-table-scroll stock-table-wrap">
+  <div class="list-cards">
     <table class="retail-category-table stock-table stock-history-table">
       <thead><tr><th scope="col">Time</th><th scope="col">Movement</th><th scope="col">Recorded item</th><th scope="col">Recorded SKU</th><th scope="col">Change</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Reason</th><th scope="col">Recorded by</th></tr></thead>
       <tbody>{% for movement in page %}
         <tr class="stock-row">
-          <th scope="row" data-label="Time"><time datetime="{{ movement.occurred_at|date:'c' }}">{{ movement.occurred_at|date:"M j, Y H:i" }}</time></th>
+          <th scope="row" data-card="title"><time datetime="{{ movement.occurred_at|date:'c' }}">{{ movement.occurred_at|date:"M j, Y H:i" }}</time></th>
           <td data-label="Movement"><span class="stock-movement-kind">{{ movement.get_kind_display }}</span></td>
           <td data-label="Recorded item"><span class="stock-primary">{{ movement.product_name }}</span><span class="stock-secondary">{{ movement.variant_label }}</span></td>
           <td data-label="Recorded SKU"><span class="stock-sku">{{ movement.sku }}</span></td>
           <td data-label="Change"><strong class="stock-change {% if movement.amount > 0 %}is-positive{% elif movement.amount < 0 %}is-negative{% endif %}">{% if movement.amount > 0 %}+{% endif %}{{ movement.amount|floatformat:"-2" }} {{ movement.inventory_unit }}</strong></td>
           <td data-label="Before">{{ movement.before|floatformat:"-2" }}</td>
           <td data-label="After">{{ movement.after|floatformat:"-2" }}</td>
-          <td data-label="Reason">{{ movement.reason }}</td>
+          <td data-label="Reason" data-card="wide">{{ movement.reason }}</td>
           <td data-label="Recorded by">{{ movement.actor_name|default:"System" }}</td>
         </tr>
       {% empty %}<tr><td colspan="9" class="stock-empty">No stock movements have been recorded.</td></tr>{% endfor %}</tbody>

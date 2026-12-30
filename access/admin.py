@@ -388,6 +388,7 @@ class CustomerAdmin(admin.ModelAdmin):
     list_per_page = 25
     list_max_show_all = 25
     ordering = ("-user__date_joined", "-pk")
+    change_list_template = "admin/access/management_list.html"
     fields = readonly_fields = (
         "customer_name",
         "email",
@@ -395,6 +396,29 @@ class CustomerAdmin(admin.ModelAdmin):
         "account_active",
         "joined",
     )
+
+    def changelist_view(self, request, extra_context=None):
+        context = management_context(
+            request,
+            "Customers",
+            "Find a customer and check their account.",
+            "All customers",
+            "customers",
+            "customers",
+        )
+        context["management_filters"] = [
+            filter_context(
+                request,
+                "email_verified_at__isempty",
+                "Email",
+                [("0", "Verified"), ("1", "Not verified")],
+            )
+            | {"empty_label": "All customers"},
+            filter_context(
+                request, "user__is_active__exact", "Status", [("1", "Active"), ("0", "Inactive")]
+            ),
+        ]
+        return super().changelist_view(request, {**context, **(extra_context or {})})
 
     def get_readonly_fields(self, request, obj=None):
         fields = super().get_readonly_fields(request, obj)
