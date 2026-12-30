@@ -252,7 +252,11 @@ body.woocommerce ul.products li.product .storefront-product-card .product-title 
 .storefront-product-card__category { font-weight: 650; }
 .storefront-product-card__body .homepage-stock { color: #146f45; }
 .outofstock .storefront-product-card__body .homepage-stock { color: #69766d; }
-.storefront-product-card .homepage-card-actions { margin-block-start: auto; padding-top: .2rem; }
+.woocommerce .storefront-product-card .homepage-card-actions {
+  margin-block-start: auto; padding: 0; border-radius: 0;
+  /* The button has its own shade; the shared green backing would show around it. */
+  background: transparent; overflow: visible;
+}
 .woocommerce .storefront-product-card .homepage-card-actions .homepage-card-cart {
   gap: 7px; min-height: 40px; padding-inline: 6px; border: 1px solid #cae1d0; border-radius: 7px;
   background: #edf6ed; color: #146f45; font-size: .875rem; font-weight: 700;

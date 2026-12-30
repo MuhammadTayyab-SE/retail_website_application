@@ -113,7 +113,7 @@
 .checkout-summary-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px;padding:18px 20px 14px;border-top:1px solid #eef0f2}
 #checkout-view-cart,.review-primary-link{min-height:48px;padding:11px 14px;border:1px solid #d1d5db;border-radius:12px;background:#fff;color:#374151;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 #checkout-view-cart:hover,.review-primary-link:hover{background:#f9fafb;color:#111827}
-#checkout-submit,.review-place-button{width:100%;min-height:48px;padding:11px 16px;border:0;border-radius:12px;background:#1c6f42;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 6px 14px rgba(28,111,66,.18);transition:background-color .15s ease}
+#checkout-submit,.review-place-button{width:100%;min-height:48px;padding:11px 16px;border:0;border-radius:12px;background:#1c6f42;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:none;transition:background-color .15s ease}
 #checkout-submit:hover:not(:disabled),.review-place-button:hover:not(:disabled){background:#135230}
 #checkout-submit:disabled,.review-place-button:disabled{background:#9caea2;cursor:not-allowed;box-shadow:none}
 .checkout-summary .checkout-submit-note,.review-submit-note{padding:0 20px 18px;margin:0;color:#6b7280;font-size:12px;line-height:18px;text-align:center}
