@@ -1,5 +1,5 @@
 {% if items %}
-  <div class="homepage-spotlight-layout">
+  <div class="homepage-spotlight-layout"{% if items|length > 1 %} tabindex="0" role="group" aria-labelledby="{{ heading_id }}"{% endif %}>
     <div class="homepage-spotlight-product">
       {% if bundles %}
         {% include 'catalog/home02/dynamic/featured-card.html' with bundle=items.0 %}
