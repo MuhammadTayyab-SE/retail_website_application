@@ -20,6 +20,16 @@ from checkout.receipts import receipt_details
 from checkout.services import CheckoutError, restore_cancelled_order_inventory
 
 
+CUSTOMER_ORDER_STATUS_FILTERS = {
+    "in_progress": ("In progress", PRE_DISPATCH_CANCELLATION_STATUSES),
+    "on_the_way": ("On the way", {"shipped"}),
+    "completed": ("Completed", COMPLETED_ORDER_STATUSES),
+    # Failed delivery has no retry transition in the current fulfillment workflow.
+    "cancelled": ("Cancelled", {"cancelled", "rejected", "failed"}),
+    "returned": ("Returned", {"returned"}),
+}
+
+
 class OrderFilters(forms.Form):
     q = forms.CharField(
         label="Search orders",
@@ -28,7 +38,11 @@ class OrderFilters(forms.Form):
         widget=forms.TextInput(attrs={"placeholder": "Order number, product or SKU"}),
     )
     status = forms.ChoiceField(
-        required=False, choices=[("", "All statuses"), *ORDER_STATUSES.items()]
+        required=False,
+        choices=[
+            ("", "All orders"),
+            *((key, label) for key, (label, _) in CUSTOMER_ORDER_STATUS_FILTERS.items()),
+        ],
     )
     start = forms.DateField(
         required=False,
@@ -45,9 +59,12 @@ class OrderFilters(forms.Form):
         super().__init__(*args, **kwargs)
         if repeat:
             self.fields["status"].choices = [
-                (value, label)
-                for value, label in self.fields["status"].choices
-                if not value or value in COMPLETED_ORDER_STATUSES
+                ("", "All statuses"),
+                *(
+                    (key, label)
+                    for key, label in ORDER_STATUSES.items()
+                    if key in COMPLETED_ORDER_STATUSES
+                ),
             ]
 
     def clean(self):
@@ -100,17 +117,25 @@ def customer_can_cancel(order):
 @customer_required
 def order_history(request, profile, *, repeat=False):
     orders = Order.objects.filter(user_id=profile.user_id)
+    query = request.GET.copy()
+    previous_status = query.get("status")
     if repeat:
         orders = orders.filter(status__in=COMPLETED_ORDER_STATUSES)
-    form = OrderFilters(request.GET, repeat=repeat)
+    elif previous_status in ORDER_STATUSES and previous_status not in CUSTOMER_ORDER_STATUS_FILTERS:
+        # Old order-history links specified an individual status.
+        for key, (_, statuses) in CUSTOMER_ORDER_STATUS_FILTERS.items():
+            if previous_status in statuses:
+                query["status"] = key
+                break
+    form = OrderFilters(query, repeat=repeat)
     filters_valid = form.is_valid()
     if filters_valid:
         data = form.cleaned_data
         if data["q"]:
-            query = data["q"]
-            reference = query.upper().removeprefix("SHR-").replace("-", "")
+            search = data["q"]
+            reference = search.upper().removeprefix("SHR-").replace("-", "")
             items = OrderItem.objects.filter(order_id=OuterRef("pk")).filter(
-                Q(name__icontains=query) | Q(sku__icontains=query)
+                Q(name__icontains=search) | Q(sku__icontains=search)
             )
             matching = Q(Exists(items))
             if reference:
@@ -120,7 +145,11 @@ def order_history(request, profile, *, repeat=False):
                 matching |= Q(reference__istartswith=reference)
             orders = orders.filter(matching)
         if data["status"]:
-            orders = orders.filter(status=data["status"])
+            if repeat:
+                orders = orders.filter(status=data["status"])
+            else:
+                _, statuses = CUSTOMER_ORDER_STATUS_FILTERS[data["status"]]
+                orders = orders.filter(status__in=statuses)
         if data["start"]:
             orders = orders.filter(created_at__date__gte=data["start"])
         if data["end"]:
@@ -131,7 +160,6 @@ def order_history(request, profile, *, repeat=False):
     page = Paginator(summary, 12).get_page(request.GET.get("page"))
     for order in page:
         order.customer_status = order_status_label(order)
-    query = request.GET.copy()
     for key in list(query):
         if key not in form.fields or not query[key].strip():
             query.pop(key)

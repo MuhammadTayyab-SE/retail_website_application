@@ -10,6 +10,7 @@ from django.utils import timezone
 from access.audit import record
 from access.models import CustomerProfile
 from catalog.models import StockMovement
+from checkout.fulfilment import ORDER_STATUSES
 from checkout.models import Order
 from checkout.services import place_order, policy_totals, priced_items, quote_snapshot
 from tests.test_checkout import details, fixture
@@ -58,8 +59,9 @@ class CustomerOrderHistoryTests(TestCase):
         self.assertEqual(self.client.get(pdf, secure=True)["Content-Type"], "application/pdf")
 
     def test_order_history_filters_and_paginates_own_snapshots(self):
-        for index in range(12):
-            Order.objects.create(
+        snapshot = self.order.items.get()
+        for index in range(13):
+            delivered = Order.objects.create(
                 user=self.user,
                 idempotency_key=uuid4(),
                 browser_owner=uuid4(),
@@ -69,6 +71,9 @@ class CustomerOrderHistoryTests(TestCase):
                 payment_method="cod",
                 status="delivered",
             )
+            snapshot.pk = None
+            snapshot.order = delivered
+            snapshot.save(force_insert=True)
         url = reverse("customer:orders")
         self.assertNotContains(self.client.get(url, secure=True), self.order.number)
         self.assertContains(self.client.get(url, {"page": 2}, secure=True), self.order.number)
@@ -83,6 +88,84 @@ class CustomerOrderHistoryTests(TestCase):
         self.assertNotContains(
             self.client.get(url, {"status": "delivered"}, secure=True), self.order.number
         )
+
+        combined = {"status": "completed", "q": self.variant.sku, "start": start, "end": start}
+        response = self.client.get(url, combined, secure=True)
+        self.assertEqual(response.context["orders"].paginator.count, 13)
+        next_query = response.context["query"].replace("&", "&amp;")
+        self.assertContains(response, f'href="?{next_query}&amp;page=2"')
+        response = self.client.get(url, {**combined, "page": 2}, secure=True)
+        self.assertEqual([order.status for order in response.context["orders"]], ["delivered"])
+
+    def test_my_orders_groups_every_status_and_combines_with_search_and_dates(self):
+        groups = {
+            "in_progress": (
+                "In progress",
+                {
+                    "placed",
+                    "delivery_review",
+                    "confirmed",
+                    "processing",
+                    "ready_for_dispatch",
+                    "ready_for_pickup",
+                },
+            ),
+            "on_the_way": ("On the way", {"shipped"}),
+            "completed": ("Completed", {"delivered", "collected", "complete"}),
+            "cancelled": ("Cancelled", {"cancelled", "rejected", "failed"}),
+            "returned": ("Returned", {"returned"}),
+        }
+        self.assertCountEqual(
+            [status for _, statuses in groups.values() for status in statuses], ORDER_STATUSES
+        )
+        orders = {"placed": self.order}
+        for status in ORDER_STATUSES.keys() - orders.keys():
+            orders[status] = Order.objects.create(
+                user=self.user,
+                status=status,
+                idempotency_key=uuid4(),
+                browser_owner=uuid4(),
+                request_fingerprint=status,
+                contact={},
+                address={},
+                payment_method="cod",
+            )
+        url = reverse("customer:orders")
+        response = self.client.get(url, secure=True)
+        self.assertEqual(response.context["orders"].paginator.count, len(ORDER_STATUSES))
+        self.assertEqual(
+            list(response.context["filters"].fields["status"].choices),
+            [("", "All orders"), *((key, label) for key, (label, _) in groups.items())],
+        )
+        for group, (_, statuses) in groups.items():
+            with self.subTest(group=group):
+                response = self.client.get(url, {"status": group}, secure=True)
+                self.assertCountEqual(
+                    [(order.status, order.customer_status) for order in response.context["orders"]],
+                    [(status, ORDER_STATUSES[status]) for status in statuses],
+                )
+                order = orders[min(statuses)]
+                day = timezone.localtime(order.created_at).date()
+                combined = {
+                    "status": group,
+                    "q": order.number,
+                    "start": day.isoformat(),
+                    "end": day.isoformat(),
+                }
+                response = self.client.get(url, combined, secure=True)
+                self.assertEqual(list(response.context["orders"]), [order])
+                other_day = (day + timedelta(days=1)).isoformat()
+                response = self.client.get(
+                    url, {**combined, "start": other_day, "end": other_day}, secure=True
+                )
+                self.assertEqual(list(response.context["orders"]), [])
+
+        failed = orders["failed"]
+        failed.status = "shipped"
+        failed.save(update_fields=["status"])
+        for group, count in (("cancelled", 0), ("on_the_way", 1)):
+            response = self.client.get(url, {"status": group, "q": failed.number}, secure=True)
+            self.assertEqual(response.context["orders"].paginator.count, count)
 
     def test_history_search_and_buy_again_page_use_owned_order_snapshots(self):
         history = reverse("customer:orders")
