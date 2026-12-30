@@ -42,6 +42,8 @@ def coupon_usage():
         for coupon in Coupon.objects.all()
     ]
     rows += usage.values()
+    for row in rows:
+        row["counted"] = row["uses"] - row["not_sold"]
     rows.sort(
         key=lambda row: (
             not ("coupon" in row and row["coupon"].is_active),
@@ -160,7 +162,7 @@ class CouponAdmin(admin.ModelAdmin):
                     "coupons": sum("coupon" in row for row in rows),
                     **{
                         key: sum(row[key] for row in rows)
-                        for key in ("uses", "not_sold", "discount", "sales")
+                        for key in ("uses", "counted", "not_sold", "discount", "sales")
                     },
                 },
             },

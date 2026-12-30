@@ -311,7 +311,7 @@ coupon on or off without opening it.
   never changes a past order. `subtotal` stays the amount before the coupon.
 - Catalog > Coupon performance shows active coupons, how often each was applied, the
   discount given and the orders behind it. It needs both coupon and order view access.
-  Cancelled and rejected orders count as uses but not in the money figures. Orders are
+  Cancelled and rejected orders are listed but not counted in the uses or money figures. Orders are
   matched by the saved code, so deleted coupons keep their history, and a new coupon
   that reuses a code is counted together with the old one.
 - Order lists, order pages, labels, receipts, the CSV export, customer order history

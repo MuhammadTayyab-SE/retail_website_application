@@ -244,3 +244,5 @@
 .checkout-coupon-applied p{margin:4px 0 0;color:#4b5563;font-size:12px;line-height:18px;white-space:pre-line}
 .checkout-coupon-applied p:empty{display:none}
 .checkout-coupon-applied button,.checkout-coupon-applied button:is(:hover,:active,:focus){flex:0 0 auto;min-height:36px;padding:6px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff !important;color:#374151 !important;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+/* 16px stops iPhones zooming in when the coupon box is tapped. */
+@media (max-width:767px){.checkout-coupon-row input{height:44px;font-size:16px}.checkout-coupon-toggle,.checkout-coupon-applied button{min-height:44px}.checkout-coupon-form{margin-top:4px}}

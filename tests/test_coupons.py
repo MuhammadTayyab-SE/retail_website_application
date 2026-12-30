@@ -382,6 +382,7 @@ class CouponPerformanceTests(TestCase):
                 "active": 2,
                 "coupons": 3,
                 "uses": 2,
+                "counted": 1,
                 "not_sold": 1,
                 "discount": Decimal("7.50"),
                 "sales": self.save10.total,
@@ -406,6 +407,16 @@ class CouponPerformanceTests(TestCase):
         self.assertNotIn("coupon", rows["HALF"])
         self.assertContains(response, "Deleted")
         self.assertContains(response, self.half.number)
+
+    def test_uses_are_shown_against_the_limit(self):
+        Coupon.objects.filter(code="SAVE10").update(usage_limit=1)
+        Coupon.objects.filter(code="HALF").update(usage_limit=4)
+        Order.objects.filter(pk=self.half.pk).update(status="cancelled")
+        response, rows = self.rows()
+        self.assertEqual([rows[code]["counted"] for code in ("SAVE10", "HALF")], [1, 0])
+        self.assertContains(response, "<strong>1</strong> of 1")
+        self.assertContains(response, "<strong>0</strong> of 4")
+        self.assertContains(response, "Limit reached", count=1)
 
     def test_page_works_before_any_coupon_exists(self):
         Order.objects.all().update(coupon_snapshot={})
