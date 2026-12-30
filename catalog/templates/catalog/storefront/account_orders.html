@@ -39,7 +39,7 @@
         <article class="customer-account-card">
           <div class="customer-account-order-top">
             <div><h3><a data-live-shop href="{{ order_url }}">{{ order.number }}</a></h3><p><time datetime="{{ order.created_at|date:"c" }}">{{ order.created_at|date:"j M Y" }}</time> &middot; {{ order.get_delivery_method_display }}</p></div>
-            <span class="customer-account-badge">{{ order.customer_status }}</span>
+            {% include 'catalog/storefront/order_status_badge.html' with order=order label=order.customer_status only %}
           </div>
           <dl class="customer-account-order-summary">
             <div><dt>Items</dt><dd>{{ order.item_count }} line{{ order.item_count|pluralize }}</dd></div>

@@ -1,5 +1,5 @@
 <article class="receipt-card" aria-labelledby="receipt-title">
-    <header class="receipt-banner"><div><p class="receipt-status">{{ receipt.status }}</p><h1 id="receipt-title">{% if account_order %}Order details{% else %}Thank you for your order.{% endif %}</h1><p>{{ receipt.date }}</p></div><div class="receipt-reference"><span>Order reference</span><strong>{{ order.number }}</strong></div></header>
+    <header class="receipt-banner"><div>{% include 'catalog/storefront/order_status_badge.html' with order=order label=receipt.status only %}<h1 id="receipt-title">{% if account_order %}Order details{% else %}Thank you for your order.{% endif %}</h1><p>{{ receipt.date }}</p></div><div class="receipt-reference"><span>Order reference</span><strong>{{ order.number }}</strong></div></header>
     {% if not account_order %}<p class="receipt-message">{{ receipt.message }}</p>{% endif %}
     <section class="receipt-metadata" aria-label="Order details">
       <div><h2>Customer details</h2><strong>{{ order.contact.first_name }} {{ order.contact.last_name }}</strong><p>{{ order.contact.phone }}</p><p>{{ order.contact.email }}</p></div>

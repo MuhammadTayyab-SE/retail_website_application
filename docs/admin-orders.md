@@ -54,7 +54,10 @@ The existing forward-only workflow remains, with a carrier-return outcome:
 - Pickup: New -> Processing -> Ready for pickup -> Collected -> Complete.
 - Distance review -> Processing requires explicit manual distance verification.
 
-Staff can cancel active orders before delivery/collection completes. Every
+Staff confirm or reject new orders, including orders awaiting distance review.
+Rejection releases the saved stock quantities and records the result in order
+activity. Staff can cancel a confirmed order before delivery or collection
+completes. Every
 cancellation requires an explicit confirmation and reason, retained in order
 activity. Cancellation is unavailable after Delivered, Picked Up or Complete.
 After dispatch, cancellation is available only for unpaid orders and requires

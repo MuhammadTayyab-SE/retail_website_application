@@ -27,7 +27,7 @@
     <div class="customer-account-card-head"><h2>Active order</h2><a data-live-shop href="{{ active_url }}">View order</a></div>
     <div class="customer-account-order-top">
       <div><strong>{{ active_order.number }}</strong><p>Placed {{ active_order.created_at|date:"j M Y" }} &middot; {{ active_order.get_delivery_method_display }}</p></div>
-      <span class="customer-account-badge customer-account-badge--green">{{ active_order.customer_status }}</span>
+      {% include 'catalog/storefront/order_status_badge.html' with order=active_order label=active_order.customer_status only %}
     </div>
     {% include 'catalog/storefront/account_order_progress.html' with steps=order_activity only %}
     <div class="customer-account-order-footer">
@@ -46,7 +46,7 @@
         <a data-live-shop href="{% url 'customer:order-detail' order.public_id %}"><strong>{{ order.number }}</strong></a>
         <small>{{ order.created_at|date:"j M Y" }} &middot; {{ order.get_delivery_method_display }}</small>
       </div>
-      <div class="customer-account-order-total"><strong>PKR {{ order.total|floatformat:2 }}</strong><span class="customer-account-badge">{{ order.customer_status }}</span></div>
+      <div class="customer-account-order-total"><strong>PKR {{ order.total|floatformat:2 }}</strong>{% include 'catalog/storefront/order_status_badge.html' with order=order label=order.customer_status only %}</div>
     </div>
   {% empty %}
     <p class="customer-account-empty">You have no orders yet.</p>

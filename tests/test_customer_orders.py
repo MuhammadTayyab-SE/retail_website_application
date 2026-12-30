@@ -182,6 +182,7 @@ class CustomerOrderHistoryTests(TestCase):
         self.assertContains(self.client.get(repeat, secure=True), self.order.number)
         self.assertContains(self.client.get(repeat, secure=True), "Buy order again")
         page = self.client.get(repeat, secure=True)
+        self.assertContains(page, 'data-order-status="delivered"')
         self.assertNotContains(page, '<option value="placed">')
         self.assertContains(page, '<option value="delivered">')
 

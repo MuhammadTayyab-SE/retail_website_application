@@ -39,6 +39,7 @@ from checkout.receipts import receipt_details, receipt_pdf
 from checkout.services import (
     CheckoutError,
     restore_cancelled_order_inventory,
+    restore_rejected_order_inventory,
     restore_returned_order_inventory,
 )
 from config.admin import site
@@ -58,6 +59,7 @@ DISTANCE_REVIEW = Q(status="delivery_review") | Q(
     policy_snapshot__distance_verification="manual",
     policy_snapshot__delivery_radius_km__isnull=False,
 ) & ~Q(policy_snapshot__delivery_radius_km=None)
+CASH_COLLECTION_CLOSED_STATUSES = {"cancelled", "rejected", "returned"}
 QUEUE_FILTERS = {
     "fulfillment": Q(
         status__in=["placed", "confirmed", "processing", "ready_for_dispatch", "ready_for_pickup"]
@@ -73,7 +75,7 @@ QUEUE_FILTERS = {
             *FAILED_ORDER_STATUSES,
         ]
     ),
-    "payments": Q(payment_status="unpaid") & ~Q(status__in=["cancelled", "returned"]),
+    "payments": Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
     "attention": DISTANCE_REVIEW | Q(status__in=FAILED_ORDER_STATUSES | {"cancelled", "rejected"}),
 }
 STORE_TIMEZONE = ZoneInfo("Asia/Karachi")
@@ -156,7 +158,10 @@ class OrderStatusForm(forms.Form):
             path[path.index(current) + 1 : path.index(current) + 2] if current in path else []
         )
         self.recommended_status = ORDER_STATUSES[next_status[0]] if next_status else ""
-        can_cancel = order.status in PRE_DISPATCH_CANCELLATION_STATUSES
+        awaiting_confirmation = order.status in {"placed", "delivery_review"}
+        can_cancel = (
+            not awaiting_confirmation and order.status in PRE_DISPATCH_CANCELLATION_STATUSES
+        )
         if order.payment_status == "unpaid" and (order.delivery_method, order.status) in {
             ("delivery", "shipped"),
             ("delivery", "failed"),
@@ -165,6 +170,8 @@ class OrderStatusForm(forms.Form):
             can_cancel = True
         if can_cancel:
             next_status.append("cancelled")
+        if awaiting_confirmation:
+            next_status.append("rejected")
         if order.delivery_method == "delivery" and order.status == "shipped":
             next_status.append("returned")
         alternate = {
@@ -187,7 +194,9 @@ class OrderStatusForm(forms.Form):
             del self.fields["confirm_cancellation"]
             del self.fields["cancellation_reason"]
         action_labels = {}
-        if order.status == "failed":
+        if awaiting_confirmation:
+            action_labels = {"confirmed": "Confirm order", "rejected": "Reject order"}
+        elif order.status == "failed":
             action_labels["shipped"] = "Retry delivery"
         elif order.status == "pickup_failed":
             action_labels["ready_for_pickup"] = "Make ready for pickup again"
@@ -219,7 +228,7 @@ class OrderStatusForm(forms.Form):
             )
         if (
             self.fields.get("distance_verified")
-            and next_status != "cancelled"
+            and next_status == "confirmed"
             and not cleaned_data.get("distance_verified")
         ):
             self.add_error(
@@ -395,7 +404,7 @@ def _order_summary(orders):
         paid=Count("pk", filter=Q(payment_status="paid")),
         unpaid=Count(
             "pk",
-            filter=Q(payment_status="unpaid") & ~Q(status__in=["cancelled", "returned"]),
+            filter=Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
         ),
         review=Count("pk", filter=DISTANCE_REVIEW),
         failed=Count("pk", filter=Q(status__in=FAILED_ORDER_STATUSES)),
@@ -404,7 +413,7 @@ def _order_summary(orders):
         amount=Sum("total", filter=~Q(status="cancelled"), default=Decimal("0.00")),
         unpaid_amount=Sum(
             "total",
-            filter=Q(payment_status="unpaid") & ~Q(status__in=["cancelled", "returned"]),
+            filter=Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
             default=Decimal("0.00"),
         ),
         paid_amount=Sum("total", filter=Q(payment_status="paid"), default=Decimal("0.00")),
@@ -416,7 +425,7 @@ def _order_summary(orders):
 def _order_queue(orders, section, payment):
     queue = QUEUE_FILTERS.get(section, Q())
     if section == "payments" and payment == "paid":
-        queue = Q(payment_status="paid") & ~Q(status__in=["cancelled", "returned"])
+        queue = Q(payment_status="paid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES)
     return orders.filter(queue)
 
 
@@ -592,7 +601,11 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
         "title": order.number,
         "order": order,
         "receipt": receipt,
-        "status_label": ORDER_STATUSES.get(order.status, order.status.replace("_", " ").title()),
+        "status_label": (
+            ORDER_STATUSES["delivery_review"]
+            if order.needs_distance_review
+            else ORDER_STATUSES.get(order.status, order.status.replace("_", " ").title())
+        ),
         "status_form": status_form,
         "payment_form": payment_form if payment_form is not None else CashCollectionForm(),
         "note_form": note_form if note_form is not None else InternalNoteForm(),
@@ -600,7 +613,7 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
         "can_collect_cash": request.user.has_perm("checkout.change_order")
         and order.payment_method == "cod"
         and order.payment_status == "unpaid"
-        and order.status not in {"cancelled", "returned"},
+        and order.status not in CASH_COLLECTION_CLOSED_STATUSES,
         "order_activity": events,
         "can_update_order": request.user.has_perm("checkout.change_order")
         and bool(status_form.fields["status"].choices),
@@ -651,12 +664,14 @@ def order_status(request, object_id):
     if valid and not stale:
         previous = order.status
         next_status = form.cleaned_data["status"]
-        if next_status in {"cancelled", "returned"}:
+        restock = {
+            "cancelled": restore_cancelled_order_inventory,
+            "rejected": restore_rejected_order_inventory,
+            "returned": restore_returned_order_inventory,
+        }.get(next_status)
+        if restock:
             try:
-                if next_status == "cancelled":
-                    restore_cancelled_order_inventory(order, actor=request.user)
-                else:
-                    restore_returned_order_inventory(order, actor=request.user)
+                restock(order, actor=request.user)
             except CheckoutError as error:
                 form.add_error(None, str(error))
                 return TemplateResponse(
@@ -676,7 +691,7 @@ def order_status(request, object_id):
                 "to": order.status,
                 **(
                     {"distance_verified": bool(form.cleaned_data.get("distance_verified"))}
-                    if "distance_verified" in form.cleaned_data
+                    if next_status == "confirmed" and "distance_verified" in form.cleaned_data
                     else {}
                 ),
                 **(
@@ -693,9 +708,7 @@ def order_status(request, object_id):
                     if next_status == "cancelled"
                     else {}
                 ),
-                **(
-                    {"inventory_restored": True} if next_status in {"cancelled", "returned"} else {}
-                ),
+                **({"inventory_restored": True} if restock else {}),
             },
             request=request,
         )
@@ -723,7 +736,7 @@ def order_payment(request, object_id):
     if (
         order.payment_method != "cod"
         or order.payment_status != "unpaid"
-        or order.status in {"cancelled", "returned"}
+        or order.status in CASH_COLLECTION_CLOSED_STATUSES
     ):
         form.add_error(None, "Only an unpaid cash order can be marked collected here.")
     if valid and not form.errors:

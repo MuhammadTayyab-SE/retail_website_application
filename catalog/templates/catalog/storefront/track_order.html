@@ -4,7 +4,7 @@
   {% if tracked_order %}
     <section class="customer-account-card">
       <h2>{{ tracked_order.number }}</h2>
-      <p>{{ order_status }} · {{ tracked_order.payment_status|capfirst }}</p>
+      <p>{% include 'catalog/storefront/order_status_badge.html' with order=tracked_order label=order_status only %} · {{ tracked_order.payment_status|capfirst }}</p>
       {% include "catalog/checkout/order_timeline.html" %}
     </section>
     <p><a data-live-shop href="{% url 'track-order' %}?new=1">Track another order</a></p>

@@ -386,6 +386,11 @@ def restore_cancelled_order_inventory(order, *, actor=None):
 
 
 @transaction.atomic
+def restore_rejected_order_inventory(order, *, actor=None):
+    _restore_order_inventory(order, outcome="reject", actor=actor)
+
+
+@transaction.atomic
 def restore_returned_order_inventory(order, *, actor=None):
     _restore_order_inventory(order, outcome="return", actor=actor)
 
@@ -431,17 +436,14 @@ def _restore_order_inventory(order, *, outcome, actor=None):
         .order_by("pk")
         .values_list("pk", flat=True)
     )
+    reason = {"cancel": "Cancellation", "reject": "Rejection", "return": "Returned order"}[outcome]
     for variant_id in sorted(demands):
         record_stock_movement(
             variants[variant_id],
             kind=StockMovement.Kind.RESTOCK,
             amount=demands[variant_id],
             operation_key=f"order:{order.public_id}:{outcome}:{variant_id}",
-            reason=(
-                f"Cancellation restock for {order.number}"
-                if outcome == "cancel"
-                else f"Returned order restock for {order.number}"
-            ),
+            reason=f"{reason} restock for {order.number}",
             actor=actor,
         )
 

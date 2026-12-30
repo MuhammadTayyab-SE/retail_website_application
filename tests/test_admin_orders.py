@@ -353,8 +353,6 @@ class AdminOrdersTests(TestCase):
 
     def test_cancellation_is_available_until_fulfillment_is_complete(self):
         for status, delivery_method in (
-            ("placed", "delivery"),
-            ("delivery_review", "delivery"),
             ("confirmed", "delivery"),
             ("processing", "delivery"),
             ("ready_for_dispatch", "delivery"),
@@ -380,6 +378,8 @@ class AdminOrdersTests(TestCase):
             )
 
         for status, delivery_method in (
+            ("placed", "delivery"),
+            ("delivery_review", "delivery"),
             ("delivered", "delivery"),
             ("collected", "pickup"),
             ("complete", "delivery"),
@@ -401,6 +401,34 @@ class AdminOrdersTests(TestCase):
         paid_dispatch = self.client.get(self.detail).context["status_form"].fields["status"].choices
         self.assertNotIn(("cancelled", "Cancelled"), paid_dispatch)
         self.assertIn(("returned", "Returned"), paid_dispatch)
+
+    def test_admin_can_reject_before_confirmation_and_restore_stock_once(self):
+        for status in ("placed", "delivery_review"):
+            self.order.status = status
+            self.order.save(update_fields=["status"])
+            detail = self.client.get(self.detail)
+            self.assertEqual(
+                list(detail.context["status_form"].fields["status"].choices),
+                [
+                    ("confirmed", "Confirm order"),
+                    ("rejected", "Reject order"),
+                ],
+            )
+        self.assertEqual(self.update_status("rejected").status_code, 302)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "rejected")
+        self.assertEqual(self.order.payment_status, "unpaid")
+        self.assertEqual(self.product.default_variant.available_stock, 5)
+        self.assertEqual(
+            AuditEvent.objects.get(action="status_change").details,
+            {"from": "delivery_review", "to": "rejected", "inventory_restored": True},
+        )
+        detail = self.client.get(self.detail)
+        self.assertContains(detail, 'data-order-status="rejected"')
+        self.assertEqual(detail.context["progress"][-1]["state"], "exception")
+        self.assertFalse(detail.context["can_collect_cash"])
+        self.assertEqual(self.update_status("rejected").status_code, 400)
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).count(), 1)
 
     def test_pickup_uses_pickup_stages_and_rejects_shipping(self):
         self.order.delivery_method = "pickup"
@@ -462,6 +490,9 @@ class AdminOrdersTests(TestCase):
 
     def test_cancellation_restores_inventory_once(self):
         self.assertEqual(self.product.default_variant.available_stock, 3)
+        self.order.status = "confirmed"
+        self.order.save(update_fields=["status"])
+        self.assertEqual(self.update_status("rejected").status_code, 400)
         self.assertEqual(self.update_status("cancelled").status_code, 400)
         self.assertEqual(
             self.update_status("cancelled", confirm_cancellation="on").status_code, 400

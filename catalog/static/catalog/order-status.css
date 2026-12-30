@@ -1,0 +1,28 @@
+.order-status-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--order-status-bg, #edf1ee);
+  color: var(--order-status-text, #45574e);
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.order-status-badge[data-order-status="placed"] { --order-status-bg: #e8eefc; --order-status-text: #294589; }
+.order-status-badge[data-order-status="delivery_review"] { --order-status-bg: #fff0c8; --order-status-text: #725009; }
+.order-status-badge[data-order-status="confirmed"] { --order-status-bg: #e0f2fc; --order-status-text: #07587d; }
+.order-status-badge[data-order-status="processing"] { --order-status-bg: #eee6fd; --order-status-text: #5b3486; }
+.order-status-badge[data-order-status="ready_for_dispatch"] { --order-status-bg: #f7e6fa; --order-status-text: #723479; }
+.order-status-badge[data-order-status="ready_for_pickup"] { --order-status-bg: #dff6ee; --order-status-text: #145b4e; }
+.order-status-badge[data-order-status="shipped"] { --order-status-bg: #dceafb; --order-status-text: #164b82; }
+.order-status-badge[data-order-status="delivered"] { --order-status-bg: #dcf4df; --order-status-text: #205b2d; }
+.order-status-badge[data-order-status="collected"] { --order-status-bg: #d8f2f3; --order-status-text: #125d63; }
+.order-status-badge[data-order-status="complete"] { --order-status-bg: #eaf0d4; --order-status-text: #4d5b24; }
+.order-status-badge[data-order-status="cancelled"] { --order-status-bg: #fde4e5; --order-status-text: #8a2329; }
+.order-status-badge[data-order-status="rejected"] { --order-status-bg: #f9e2ed; --order-status-text: #82244e; }
+.order-status-badge[data-order-status="failed"] { --order-status-bg: #ffe7d6; --order-status-text: #8a3b13; }
+.order-status-badge[data-order-status="pickup_failed"] { --order-status-bg: #fce8ef; --order-status-text: #973759; }
+.order-status-badge[data-order-status="returned"] { --order-status-bg: #f2e9df; --order-status-text: #69452d; }
