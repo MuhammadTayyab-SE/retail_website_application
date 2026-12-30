@@ -26,7 +26,12 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from access.audit import record
 from access.models import AuditEvent
 from catalog.models import StorefrontSettings
-from checkout.fulfilment import ORDER_STATUSES, PRE_DISPATCH_CANCELLATION_STATUSES, STATUS_PATHS
+from checkout.fulfilment import (
+    ORDER_STATUSES,
+    PRE_DISPATCH_CANCELLATION_STATUSES,
+    STATUS_PATHS,
+    fulfillment_steps,
+)
 from checkout.labels import ADDRESS_FIELDS, LabelForm, label_pdf, label_preview
 from checkout.models import DeliveryPolicy, Order, order_quantity_summary
 from checkout.receipts import receipt_details, receipt_pdf
@@ -511,14 +516,6 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
     for item in receipt["items"]:
         photo = item.variant.primary_photo if item.variant else None
         item.image_url = reverse("public-product-photo", args=[photo.pk]) if photo else ""
-    path = STATUS_PATHS.get(order.delivery_method, [])
-    current = "placed" if order.status == "delivery_review" else order.status
-    progress_path = (
-        [*path[:-1], "returned"]
-        if order.status == "returned" and order.delivery_method == "delivery"
-        else path
-    )
-    position = progress_path.index(current) if current in progress_path else -1
     status_form = form if form is not None else OrderStatusForm(order=order)
     events = list(
         AuditEvent.objects.filter(
@@ -573,10 +570,14 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
         "order_activity": events,
         "can_update_order": request.user.has_perm("checkout.change_order")
         and bool(status_form.fields["status"].choices),
-        "progress": [
-            {"label": ORDER_STATUSES[value], "done": index < position, "current": index == position}
-            for index, value in enumerate(progress_path)
-        ],
+        "progress": fulfillment_steps(
+            order,
+            {
+                event.details.get("to"): event.occurred_at
+                for event in reversed(events)
+                if event.action == "status_change"
+            },
+        ),
     }
 
 

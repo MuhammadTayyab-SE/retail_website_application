@@ -29,19 +29,7 @@
       <div><strong>{{ active_order.number }}</strong><p>Placed {{ active_order.created_at|date:"j M Y" }} &middot; {{ active_order.get_delivery_method_display }}</p></div>
       <span class="customer-account-badge customer-account-badge--green">{{ active_order.customer_status }}</span>
     </div>
-    <ol class="customer-account-timeline" aria-label="Recorded order activity">
-      {% for event in order_activity %}
-        <li{% if event.current %} aria-current="step"{% endif %}{% if event.time %} class="customer-account-step-recorded"{% endif %}>
-          <span class="customer-account-tile">
-            {% if event.current %}{% include 'catalog/storefront/account_icon.html' with icon='truck' only %}
-            {% elif event.time %}{% include 'catalog/storefront/account_icon.html' with icon='check' only %}
-            {% else %}<span aria-hidden="true">&middot;</span>{% endif %}
-          </span>
-          <strong>{{ event.label }}</strong>
-          {% if event.time %}<time datetime="{{ event.time|date:'c' }}">{{ event.time|date:"j M, H:i" }}</time>{% endif %}
-        </li>
-      {% endfor %}
-    </ol>
+    {% include 'catalog/storefront/account_order_progress.html' with steps=order_activity only %}
     <div class="customer-account-order-footer">
       <div><small>Order total</small><strong>PKR {{ active_order.total|floatformat:2 }}</strong></div>
       <a class="customer-account-button" data-live-shop href="{{ active_url }}#order-timeline">{% include 'catalog/storefront/account_icon.html' with icon='truck' only %} Track order</a>

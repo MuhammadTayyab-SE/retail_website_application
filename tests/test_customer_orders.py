@@ -215,9 +215,62 @@ class CustomerOrderHistoryTests(TestCase):
         self.assertContains(response, "Out for Delivery")
         self.assertContains(response, original_item.name)
         self.assertContains(response, original_item.sku)
-        self.assertNotContains(response, "Preparing Order")
+        self.assertNotIn("processing", {entry["status"] for entry in response.context["timeline"]})
+        progress = {step["status"]: step for step in response.context["order_progress"]}
+        self.assertIsNone(progress["processing"]["time"])
         self.assertNotContains(response, "Internal only")
         self.assertNotContains(response, "Cancel order")
+
+    def test_admin_confirmation_completes_confirmed_milestone_and_highlights_preparation(self):
+        dashboard_url = reverse("customer:home")
+        status_url = reverse("admin:order-status", args=[self.order.public_id])
+        admin_detail_url = reverse("admin:order-detail", args=[self.order.public_id])
+        admin = Client()
+        admin.force_login(get_user_model().objects.create_superuser("order-progress-owner"))
+
+        for status, completed, current in (
+            ("placed", ["placed"], "confirmed"),
+            ("confirmed", ["placed", "confirmed"], "processing"),
+            ("processing", ["placed", "confirmed"], "processing"),
+        ):
+            for url, key in (
+                (self.detail_url(), "order_progress"),
+                (dashboard_url, "order_activity"),
+                (admin_detail_url, "progress"),
+            ):
+                with self.subTest(status=status, page=key):
+                    client = admin if key == "progress" else self.client
+                    response = client.get(url, secure=True)
+                    steps = response.context[key]
+                    self.assertEqual(
+                        [step["status"] for step in steps if step["state"] == "completed"],
+                        completed,
+                    )
+                    self.assertEqual(
+                        [step["status"] for step in steps if step["state"] == "current"], [current]
+                    )
+                    self.assertContains(response, 'aria-current="step"', count=1)
+            next_status = {"placed": "confirmed", "confirmed": "processing"}.get(status)
+            if next_status:
+                response = admin.post(
+                    status_url, {"status": next_status, "expected_status": status}, secure=True
+                )
+                self.assertEqual(response.status_code, 302)
+                self.order.refresh_from_db()
+                self.assertEqual(self.order.status, next_status)
+
+    def test_terminal_pickup_and_cancelled_orders_have_no_current_step(self):
+        self.order.delivery_method = "pickup"
+        for status, expected in (("collected", "completed"), ("cancelled", "not_reached")):
+            with self.subTest(status=status):
+                self.order.status = status
+                self.order.save(update_fields=["delivery_method", "status"])
+                response = self.client.get(self.detail_url(), secure=True)
+                steps = {step["status"]: step for step in response.context["order_progress"]}
+                self.assertNotContains(response, 'aria-current="step"')
+                self.assertNotIn("shipped", steps)
+                self.assertEqual(steps["collected"]["state"], expected)
+                self.assertEqual(steps["placed"]["state"], "completed")
 
     def test_cancellation_restores_inventory_once_and_respects_status_and_payment(self):
         self.order.payment_status = "paid"

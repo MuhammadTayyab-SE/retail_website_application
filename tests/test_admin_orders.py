@@ -273,7 +273,7 @@ class AdminOrdersTests(TestCase):
         )
         detail = self.client.get(self.detail)
         self.assertEqual(detail.context["progress"][-1]["label"], "Returned")
-        self.assertTrue(detail.context["progress"][-1]["current"])
+        self.assertEqual(detail.context["progress"][-1]["state"], "completed")
         self.assertEqual(self.update_status("returned", goods_received="on").status_code, 400)
         self.assertEqual(StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).count(), 1)
 

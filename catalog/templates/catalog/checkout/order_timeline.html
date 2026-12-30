@@ -1,5 +1,11 @@
+{% if order_progress %}
+  <section id="order-timeline" class="receipt-timeline" aria-labelledby="receipt-progress-title">
+    <h2 id="receipt-progress-title">Order progress</h2>
+    {% include 'catalog/storefront/account_order_progress.html' with steps=order_progress only %}
+  </section>
+{% endif %}
 {% if timeline %}
-  <section id="order-timeline" class="receipt-timeline" aria-labelledby="receipt-history-title">
+  <section id="{% if order_progress %}order-activity{% else %}order-timeline{% endif %}" class="receipt-timeline" aria-labelledby="receipt-history-title">
     <h2 id="receipt-history-title">Order activity</h2>
     <ol>{% for entry in timeline %}<li>{{ entry.label }} <time datetime="{{ entry.time|date:'c' }}">{{ entry.time|date:'j M Y, H:i' }}</time></li>{% endfor %}</ol>
   </section>

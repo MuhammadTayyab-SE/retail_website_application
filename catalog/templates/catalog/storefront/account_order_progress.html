@@ -1,0 +1,16 @@
+<ol class="customer-account-timeline" aria-label="Fulfillment steps">
+  {% for step in steps %}
+    <li{% if step.state == 'current' %} aria-current="step"{% endif %}{% if step.state == 'completed' %} class="customer-account-step-recorded"{% endif %}>
+      <span class="customer-account-tile" aria-hidden="true">
+        {% if step.state == 'completed' %}{% include 'catalog/storefront/account_icon.html' with icon='check' only %}
+        {% elif step.state == 'current' %}{{ forloop.counter }}
+        {% else %}&middot;{% endif %}
+      </span>
+      <strong>{{ step.label }}</strong>
+      {% if step.state == 'completed' %}<span class="screen-reader-text">Completed</span>{% endif %}
+      {% if step.time %}<time datetime="{{ step.time|date:'c' }}">{{ step.time|date:'j M Y, H:i' }}</time>
+      {% elif step.state == 'current' and step.status == 'confirmed' %}<small>Awaiting confirmation</small>
+      {% elif step.state == 'not_reached' %}<small>Not reached</small>{% endif %}
+    </li>
+  {% endfor %}
+</ol>

@@ -23,7 +23,7 @@ from access.customer_auth import (
 )
 from access.customer_forms import CustomerEmailForm
 from access.customer_views import account_form, account_page, customer_required
-from checkout.customer_orders import order_status_label, order_timeline
+from checkout.customer_orders import order_status_label, order_timeline, tracking_steps
 from checkout.models import Order, OrderAccessChallenge
 
 ORDER_ACCESS_SALT = "guest-order-access"
@@ -99,6 +99,7 @@ def track_order(request):
     ):
         order = Order.objects.filter(public_id=tracked["order"], user__isnull=True).first()
         if order and email_key(order_contact_email(order)) == tracked["contact"]:
+            timeline = order_timeline(order)
             return render(
                 request,
                 "catalog/storefront/track_order.html",
@@ -106,7 +107,8 @@ def track_order(request):
                     "page_title": "Track My Order",
                     "tracked_order": order,
                     "order_status": order_status_label(order),
-                    "timeline": order_timeline(order),
+                    "timeline": timeline,
+                    "order_progress": tracking_steps(order, timeline),
                 },
             )
     form = TrackOrderForm(request.POST if request.method == "POST" else None)

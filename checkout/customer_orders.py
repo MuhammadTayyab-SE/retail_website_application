@@ -14,6 +14,7 @@ from checkout.fulfilment import (
     COMPLETED_ORDER_STATUSES,
     ORDER_STATUSES,
     PRE_DISPATCH_CANCELLATION_STATUSES,
+    fulfillment_steps,
 )
 from checkout.models import Order, OrderItem
 from checkout.receipts import receipt_details
@@ -108,6 +109,12 @@ def order_timeline(order):
     return entries
 
 
+def tracking_steps(order, timeline=None):
+    if timeline is None:
+        timeline = order_timeline(order)
+    return fulfillment_steps(order, {entry["status"]: entry["time"] for entry in timeline})
+
+
 def customer_can_cancel(order):
     return order.payment_status == "unpaid" and order.status in PRE_DISPATCH_CANCELLATION_STATUSES
 
@@ -186,6 +193,7 @@ def order_detail(request, profile, public_id):
     order = get_object_or_404(
         Order.objects.prefetch_related("items"), public_id=public_id, user_id=profile.user_id
     )
+    timeline = order_timeline(order)
     return render(
         request,
         "catalog/storefront/account_order_detail.html",
@@ -195,7 +203,8 @@ def order_detail(request, profile, public_id):
             "order": order,
             "receipt": receipt_details(order),
             "account_order": True,
-            "timeline": order_timeline(order),
+            "timeline": timeline,
+            "order_progress": tracking_steps(order, timeline),
             "may_cancel": customer_can_cancel(order),
         },
     )

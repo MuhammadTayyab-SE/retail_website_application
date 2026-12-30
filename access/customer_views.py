@@ -40,8 +40,6 @@ from catalog.models import Product
 from checkout.fulfilment import (
     ACTIVE_ORDER_STATUSES,
     COMPLETED_ORDER_STATUSES,
-    ORDER_STATUSES,
-    STATUS_PATHS,
 )
 from checkout.models import Order, OrderItem, ShoppingListItem
 
@@ -247,7 +245,7 @@ def reset_confirm(request, pk, token):
 @require_http_methods(["GET", "HEAD"])
 @customer_required
 def account_home(request, profile):
-    from checkout.customer_orders import order_status_label, order_timeline
+    from checkout.customer_orders import order_status_label, tracking_steps
 
     owned_orders = Order.objects.filter(user_id=profile.user_id)
     orders = list(
@@ -257,20 +255,7 @@ def account_home(request, profile):
     )
     active_orders = owned_orders.filter(status__in=ACTIVE_ORDER_STATUSES)
     active_order = active_orders.first()
-    order_activity = []
-    if active_order:
-        current_status = (
-            "placed" if active_order.status == "delivery_review" else active_order.status
-        )
-        recorded = {event["status"]: event["time"] for event in order_timeline(active_order)}
-        order_activity = [
-            {
-                "label": ORDER_STATUSES[status],
-                "time": recorded.get(status),
-                "current": status == current_status,
-            }
-            for status in STATUS_PATHS[active_order.delivery_method]
-        ]
+    order_activity = tracking_steps(active_order) if active_order else []
     for order in orders + ([active_order] if active_order else []):
         order.customer_status = order_status_label(order)
     recent_product_ids = list(

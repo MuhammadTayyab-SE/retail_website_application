@@ -84,6 +84,38 @@ class GuestOrderAccessTests(TestCase):
         self.assertNotContains(confirmed, "Private address")
         self.assertContains(Client().post(link, secure=True), "invalid or expired")
 
+    def test_verified_guest_progress_advances_when_admin_confirms_order(self):
+        self.order.status = "placed"
+        self.order.save(update_fields=["status"])
+        session = self.client.session
+        session["verified_guest_order"] = {
+            "order": str(self.order.public_id),
+            "contact": email_key(EMAIL),
+            "expires": (timezone.now() + timedelta(minutes=10)).timestamp(),
+        }
+        session.save()
+        url = reverse("track-order")
+        response = self.client.get(url, secure=True)
+        self.assertContains(response, "Awaiting confirmation")
+        self.assertNotContains(response, "Private address")
+        steps = {step["status"]: step["state"] for step in response.context["order_progress"]}
+        self.assertEqual(steps["placed"], "completed")
+        self.assertEqual(steps["confirmed"], "current")
+
+        admin = Client()
+        admin.force_login(get_user_model().objects.create_superuser("confirm-guest-order"))
+        response = admin.post(
+            reverse("admin:order-status", args=[self.order.public_id]),
+            {"status": "confirmed", "expected_status": "placed"},
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 302)
+        response = self.client.get(url, secure=True)
+        steps = {step["status"]: step["state"] for step in response.context["order_progress"]}
+        self.assertEqual(steps["confirmed"], "completed")
+        self.assertEqual(steps["processing"], "current")
+        self.assertNotContains(response, "Private address")
+
     def test_expired_and_changed_contact_links_fail(self):
         self.track()
         link = self.email_link()
