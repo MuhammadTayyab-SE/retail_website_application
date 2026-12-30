@@ -7,7 +7,7 @@
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=12">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=13">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
   <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=15"></script>
@@ -29,6 +29,11 @@
       <li><span aria-hidden="true">3</span><span>Review</span></li>
       <li><span aria-hidden="true">4</span><span>Complete</span></li>
     </ol>
+    {% if messages %}
+      <div class="checkout-policy-notice checkout-messages" role="status">
+        {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+      </div>
+    {% endif %}
     <div id="checkout-feedback" role="alert" tabindex="-1" hidden></div>
     <div class="checkout-delivery-progress" id="checkout-delivery-progress" hidden>
       <div class="checkout-delivery-progress-icon" aria-hidden="true">

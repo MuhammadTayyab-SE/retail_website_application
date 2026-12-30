@@ -283,5 +283,8 @@ request through support.
 Apply checkout migration 0009. The store transfers the current browser cart
 when a verified shopper signs in, and saves the combined cart to the account.
 An expired or unavailable line is reported during transfer or reordering.
+Buy Again, for one item or a whole order, adds the items and opens checkout. Checkout
+lists anything that differs from the original order: skipped items, changed prices, or
+items that were already in the cart. If nothing can be added, the order page explains why.
 The storefront uses current prices and stock, and checkout verifies them again
 before placing the order.

@@ -23,6 +23,7 @@
 .checkout-policy-notice,.checkout-delivery-progress{margin:0 0 22px;padding:15px 18px;border:1px solid #d7e8de;border-radius:14px;background:#eef7f2}
 .checkout-delivery-progress p{margin:0 0 10px;color:#135230;font-size:14px;font-weight:600}
 .checkout-delivery-progress progress{display:block;width:100%;height:8px;border:0;border-radius:999px;accent-color:#1c6f42}
+.checkout-messages p{margin:0}.checkout-messages p+p{margin-top:6px}
 .checkout-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,.95fr);gap:28px;align-items:start}
 .checkout-sections{display:grid;gap:22px;min-width:0}
 .checkout-section,.checkout-summary{background:#fff;border:1px solid #e5e7eb;border-radius:20px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
