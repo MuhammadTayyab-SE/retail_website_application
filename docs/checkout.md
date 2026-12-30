@@ -48,8 +48,8 @@ stepper, trash-icon deletion and Clear All. These controls edit the shared cart
 and trigger a new authoritative quote. Stock limits account for other variants of
 the same product. Extra measuring-unit labels are omitted; catalog product names
 and pack sizes are preserved. Eligible delivery and pickup shipping display Free,
-and zero tax is hidden. Coupon fields are a disabled visual section until coupon
-rules are implemented. View cart opens the shared drawer; Place order submits the
+and zero tax is hidden. Coupons are described under
+[Coupons](#coupons). View cart opens the shared drawer; Place order submits the
 existing checkout form. No security/encryption claims are copied from the reference.
 
 Cash on Delivery (COD) is offered according to `cash_on_delivery`. Bank Transfer
@@ -289,3 +289,22 @@ Validation evidence:
 - `git diff --check`
 - Headless browser verification at 1440px, 768px, and 390px for checkout ->
   review -> confirmation, including agreement gating and the four-step progress bar.
+
+## Coupons
+
+Admins manage coupons under Catalog > Coupons (`checkout.Coupon`): code, title,
+description, percentage off and an active switch. Codes are stored in capitals and
+matched without regard to case. Role permissions for coupons are assignable to workers.
+
+- One coupon can be used per order. The percentage comes off the item subtotal, not
+  the delivery or pickup fee. Tax is charged on the discounted amount.
+- Minimum order and free delivery are checked against the subtotal before the coupon.
+- Bundle deals are discounted only when the deal has "Allow additional discounts" on.
+- The quote endpoint takes `coupon_code` and returns `coupon`, `coupon_discount` and
+  `coupon_error`. An unusable coupon never blocks the quote; it is reported and left out.
+- The coupon is part of the signed quote and is checked again at review and placement.
+  If it was changed, switched off or deleted in the meantime, the order is refused and
+  the shopper sees the refreshed total first.
+- Orders keep `coupon_discount` and a `coupon_snapshot`, so editing or deleting a coupon
+  never changes a past order. `subtotal` stays the amount before the coupon.
+- Expiry dates and usage limits are not implemented.

@@ -57,7 +57,8 @@ class RetailAdminSite(AdminSite):
             0 if request.user.is_superuser and route == "index" else attention_count(request.user)
         )
         context["has_team_navigation"] = any(
-            app["app_label"] != "catalog" and any(model.get("admin_url") for model in app["models"])
+            app["app_label"] not in {"catalog", "checkout"}
+            and any(model.get("admin_url") for model in app["models"])
             for app in context["available_apps"]
         )
         product_editors = {
@@ -96,7 +97,9 @@ class RetailAdminSite(AdminSite):
         )
         context["is_catalog_navigation"] = (
             context["is_catalog_workspace"]
-            or route.startswith(("catalog_category_", "catalog_parent_", "catalog_brand_"))
+            or route.startswith(
+                ("catalog_category_", "catalog_parent_", "catalog_brand_", "checkout_coupon_")
+            )
             or (route.startswith("catalog_product_") and not context["is_inventory_workspace"])
         )
         context["is_order_navigation"] = route == "orders" or (
@@ -124,6 +127,10 @@ class RetailAdminSite(AdminSite):
             "catalog_deal_changelist": "Deals",
             "catalog_deal_add": "Deals / Add deal",
             "catalog_deal_change": "Deals / Details",
+            "checkout_coupon_changelist": "Coupons",
+            "checkout_coupon_add": "Coupons / Add coupon",
+            "checkout_coupon_change": "Coupons / Details",
+            "checkout_coupon_delete": "Coupons / Delete coupon",
             "deal-settings": "Settings / Deal of the Week",
             "catalog_parent_categories": "Parent Categories",
             "settings": "Settings",
@@ -199,6 +206,9 @@ class RetailAdminSite(AdminSite):
         context["can_view_deals"] = request.user.has_perm(
             "catalog.view_deal"
         ) or request.user.has_perm("catalog.change_deal")
+        context["can_view_coupons"] = request.user.has_perm(
+            "checkout.view_coupon"
+        ) or request.user.has_perm("checkout.change_coupon")
         context["can_view_deal_settings"] = request.user.has_perm(
             "catalog.view_dealsettings"
         ) or request.user.has_perm("catalog.change_dealsettings")

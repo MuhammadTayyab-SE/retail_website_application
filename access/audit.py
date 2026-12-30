@@ -81,6 +81,8 @@ class AuditMiddleware:
                         "order-receipt",
                     }:
                         module = "checkout.order"
+                    elif match.url_name.startswith("checkout_coupon_"):
+                        module = "checkout.coupon"
                     elif match.url_name == "order-settings":
                         module = "checkout.deliverypolicy"
                 outcome = (

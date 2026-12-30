@@ -1,0 +1,35 @@
+{% extends "admin/change_list.html" %}
+{% load admin_urls admin_list %}
+{% block bodyclass %}{{ block.super }} retail-management-list{% endblock %}
+{% block content_title %}
+<div class="retail-page-heading">
+  <div><span class="retail-eyebrow">YOUR RETAIL WORKSPACE</span><h1>Coupons</h1><p>Create codes that take a percentage off a shopper's order.</p></div>
+  {% if has_add_permission %}<a class="retail-button" href="{% url opts|admin_urlname:'add' %}">+ Add coupon</a>{% endif %}
+</div>
+{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block filters %}{% endblock %}
+{% block search %}
+<div class="management-table-heading" data-management-summary aria-live="polite"><h2>All coupons <span class="category-count">{{ cl.result_count }}</span></h2>{% if cl.result_count != cl.full_result_count %}<span>{{ cl.result_count }} of {{ cl.full_result_count }} coupons</span>{% endif %}</div>
+<form method="get" class="management-toolbar" data-management-filters role="search">
+  <div class="management-search"><label for="coupon-search">Search coupons</label><input id="coupon-search" name="q" type="search" value="{{ cl.query }}" placeholder="Code, title or description" autocomplete="off"></div>
+  <div><label for="coupon-status">Status</label><select id="coupon-status" name="is_active__exact"><option value="">All statuses</option><option value="1"{% if request.GET.is_active__exact == '1' %} selected{% endif %}>Active</option><option value="0"{% if request.GET.is_active__exact == '0' %} selected{% endif %}>Inactive</option></select></div>
+  <a href="{{ request.path }}" data-management-clear>Clear all</a><noscript><button class="retail-button" type="submit">Search</button></noscript>
+</form>
+<p role="status" aria-live="polite" data-management-status></p>
+{% endblock %}
+{% block result_list %}
+<div class="results"><table id="result_list" class="management-table">
+  <colgroup><col style="width:20%"><col style="width:44%"><col style="width:12%"><col style="width:12%"><col style="width:12%"></colgroup>
+  <thead><tr><th scope="col">Code</th><th scope="col">Title and description</th><th scope="col">Discount</th><th scope="col">Status</th><th scope="col" class="management-action">Actions</th></tr></thead>
+  <tbody>{% for coupon in cl.result_list %}<tr>
+    <th scope="row"><strong>{{ coupon.code }}</strong></th>
+    <td><strong>{{ coupon.title }}</strong>{% if coupon.description %}<small>{{ coupon.description|truncatechars:140 }}</small>{% endif %}</td>
+    <td>{{ coupon.percent_label }} off</td>
+    <td><span class="management-badge{% if not coupon.is_active %} neutral{% endif %}">{% if coupon.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+    <td class="management-action"><a class="management-row-button" href="{% url opts|admin_urlname:'change' coupon.pk %}" aria-label="Manage {{ coupon.code }}">Manage</a></td>
+  </tr>{% empty %}<tr><td colspan="5" class="management-empty">{% if cl.full_result_count %}No coupons match these filters.{% else %}No coupons yet. Add one to give shoppers a discount code.{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}
+{% block pagination %}{% pagination cl %}{% endblock %}
+{% block extrabody %}{{ block.super }}<script>{% include "retail_admin/management_filters_script.html" %}</script>{% endblock %}

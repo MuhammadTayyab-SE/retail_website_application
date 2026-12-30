@@ -3,12 +3,13 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
-from django.db.models.functions import Lower, Round
+from django.db.models.functions import Lower, Round, Upper
 from django.db.models.lookups import Exact
 from django.utils import timezone
 
+from access.models import AttributedModel
 from catalog.inventory import quantity_text
 from catalog.models import ProductVariant
 
@@ -140,6 +141,51 @@ class DeliveryPolicy(models.Model):
         ]
 
 
+class Coupon(AttributedModel):
+    code = models.CharField(
+        max_length=40,
+        unique=True,
+        validators=[
+            RegexValidator(
+                r"^[A-Za-z0-9_-]+\Z", "Use only letters, numbers, hyphens and underscores."
+            )
+        ],
+        help_text="Shoppers type this at checkout, in capital or small letters.",
+        error_messages={"unique": "A coupon with this code already exists."},
+    )
+    title = models.CharField(max_length=120)
+    description = models.TextField(max_length=500, blank=True, default="")
+    discount_percent = models.DecimalField(
+        "percentage off",
+        max_digits=5,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(100)],
+        help_text="Taken off the items, not the delivery or pickup fee.",
+    )
+    is_active = models.BooleanField(
+        "active", default=True, help_text="Shoppers can only use active coupons."
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(code=Upper("code")), name="checkout_coupon_code_uppercase"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(discount_percent__gt=0, discount_percent__lte=100),
+                name="checkout_coupon_percent_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return self.code
+
+    @property
+    def percent_label(self):
+        return f"{quantity_text(self.discount_percent)}%"
+
+
 class Order(models.Model):
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     idempotency_key = models.UUIDField(unique=True)
@@ -161,6 +207,12 @@ class Order(models.Model):
     payment_status = models.CharField(max_length=24, default="unpaid")
     status = models.CharField(max_length=24, default="placed")
     subtotal = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0"))
+    # Database defaults let checkouts without this field keep placing orders on a shared database.
+    coupon_discount = models.DecimalField(
+        max_digits=16, decimal_places=2, default=Decimal("0"), db_default=Decimal("0")
+    )
+    # A copy of the coupon as it was used, so later edits or deletion never change the order.
+    coupon_snapshot = models.JSONField(default=dict, db_default={}, blank=True)
     delivery_fee = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0"))
     tax = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0"))
     total = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0"))
@@ -180,6 +232,11 @@ class Order(models.Model):
             and self.policy_snapshot.get("delivery_radius_km") is not None
             and self.policy_snapshot.get("distance_verification") == "manual"
         )
+
+    @property
+    def coupon_label(self):
+        coupon = self.coupon_snapshot
+        return f"{coupon['code']} ({coupon['percent']}% off)" if coupon else ""
 
     @property
     def number(self):

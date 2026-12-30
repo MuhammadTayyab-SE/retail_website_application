@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-async function page({ payload, fail = false, pickup = false, empty = false, payment = 'cod', savedAddresses = null, placementError }) {
+async function page({ payload, fail = false, pickup = false, empty = false, payment = 'cod', savedAddresses = null, placementError, coupon = null }) {
   function element(value = '') {
     return {
       value, dataset: {}, attributes: {}, hidden: false, disabled: false, children: [], textContent: '', listeners: {},
@@ -61,6 +61,7 @@ async function page({ payload, fail = false, pickup = false, empty = false, paym
   phone.parentElement.append(phone);
   phone.setAttribute('aria-describedby', 'phone-hint');
   form.elements.phone = phone;
+  if (coupon != null) form.elements.coupon_code = element(coupon);
   if (savedAddresses) {
     for (const name of ['landmark', 'postal_code', 'notes', 'save_address', 'address_label']) {
       form.elements[name] = element();
@@ -413,4 +414,52 @@ test('review submits agreements and clears purchased cart items on success', asy
   assert.equal(ui.assigned[0], '/checkout/orders/done/');
   const remaining = JSON.parse(ui.storage['retail-preview-basket-v2']);
   assert.deepEqual(remaining, [['live-99:1', { quantity: 1, unit: 'each' }]]);
+});
+
+const discounted = {
+  ...quote(), coupon: { code: 'SAVE10', title: 'Ten off', description: 'Weekend offer', percent: '10' },
+  coupon_discount: '15.00', coupon_error: '', total: '335.00',
+};
+
+test('applying a coupon sends the code, shows the saving and submits it for review', async () => {
+  const ui = await page({ payload: discounted, coupon: '' });
+  ui.node('#checkout-coupon-input').value = ' save10 ';
+  await ui.node('#checkout-coupon-apply').listeners.click();
+  assert.equal(ui.request.coupon_code, 'save10');
+  assert.equal(ui.form.elements.coupon_code.value, 'SAVE10');
+  assert.equal(ui.node('#checkout-coupon-title').textContent, 'SAVE10: Ten off');
+  assert.equal(ui.node('#checkout-coupon-description').textContent, 'Weekend offer');
+  assert.equal(ui.node('#checkout-coupon-discount-row').hidden, false);
+  assert.equal(ui.node('#checkout-coupon-discount').textContent, '-PKR 15.00');
+  assert.equal(ui.node('#checkout-total').textContent, 'PKR 335.00');
+  await ui.submit();
+  assert.equal(ui.request.details.coupon_code, 'SAVE10');
+});
+
+test('a rejected coupon is explained and cleared without blocking checkout', async () => {
+  const payload = { ...quote(), coupon: null, coupon_discount: '0.00', coupon_error: 'This coupon code is not valid.' };
+  const ui = await page({ payload, coupon: '' });
+  ui.node('#checkout-coupon-input').value = 'NOPE';
+  await ui.node('#checkout-coupon-apply').listeners.click();
+  assert.equal(ui.node('#checkout-coupon-message').textContent, 'This coupon code is not valid.');
+  assert.equal(ui.node('#checkout-coupon-input').attributes['aria-invalid'], 'true');
+  assert.equal(ui.form.elements.coupon_code.value, '');
+  assert.equal(ui.node('#checkout-coupon-discount-row').hidden, true);
+  assert.equal(ui.node('#checkout-submit').disabled, false);
+});
+
+test('a saved coupon is quoted on load and can be removed', async () => {
+  const ui = await page({ payload: discounted, coupon: 'SAVE10' });
+  assert.equal(ui.request.coupon_code, 'SAVE10');
+  assert.equal(ui.node('#checkout-coupon-applied').hidden, false);
+  await ui.node('#checkout-coupon-remove').listeners.click();
+  assert.equal(ui.request.coupon_code, '');
+});
+
+test('an empty coupon box asks for a code instead of requesting a quote', async () => {
+  const ui = await page({ payload: quote(), coupon: '' });
+  const before = ui.requests.length;
+  await ui.node('#checkout-coupon-apply').listeners.click();
+  assert.equal(ui.requests.length, before);
+  assert.equal(ui.node('#checkout-coupon-message').textContent, 'Enter a coupon code.');
 });

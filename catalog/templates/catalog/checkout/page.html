@@ -7,10 +7,10 @@
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=11">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=12">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
-  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=14"></script>
+  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=15"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="checkout-page">
@@ -49,6 +49,7 @@
     <form id="checkout-form" method="post" class="checkout-layout" data-checkout-form data-quote-url="{% url 'checkout-quote' %}" data-review-url="{% url 'checkout-review' %}" data-draft-url="{% url 'checkout-draft' %}" data-enabled="{{ checkout_enabled|yesno:'true,false' }}">
       {% csrf_token %}
       {{ form.idempotency_key }}
+      {{ form.coupon_code }}
       {{ draft_fields|json_script:"checkout-draft-values" }}
       <div class="checkout-sections">
         <section class="checkout-section" aria-labelledby="checkout-contact-title">
@@ -177,15 +178,20 @@
             <span><strong>Click Here.</strong> Apply Coupon</span>
           </button>
           <div id="checkout-coupon-form" class="checkout-coupon-form" hidden>
-            <div class="checkout-coupon-row">
-              <input type="text" placeholder="Enter coupon code" aria-label="Coupon code" disabled>
-              <button type="button" disabled>Apply</button>
+            <div class="checkout-coupon-row" id="checkout-coupon-entry">
+              <input type="text" id="checkout-coupon-input" placeholder="Enter coupon code" aria-label="Coupon code" aria-describedby="checkout-coupon-message" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false">
+              <button type="button" id="checkout-coupon-apply">Apply</button>
             </div>
-            <small>Coupons are not available yet.</small>
+            <div class="checkout-coupon-applied" id="checkout-coupon-applied" hidden>
+              <div><strong id="checkout-coupon-title"></strong><p id="checkout-coupon-description"></p></div>
+              <button type="button" id="checkout-coupon-remove">Remove</button>
+            </div>
+            <small id="checkout-coupon-message" role="status"></small>
           </div>
         </div>
         <dl class="checkout-totals">
           <div><dt>Subtotal</dt><dd id="checkout-subtotal"></dd></div>
+          <div id="checkout-coupon-discount-row" class="review-saving-row" hidden><dt id="checkout-coupon-discount-label">Coupon</dt><dd id="checkout-coupon-discount"></dd></div>
           <div id="checkout-delivery-fee-row"><dt id="checkout-delivery-fee-label">Delivery fee</dt><dd id="checkout-delivery-fee"></dd></div>
           <div id="checkout-tax-row"><dt>Tax</dt><dd id="checkout-tax"></dd></div>
           <div class="checkout-grand-total"><dt>Total</dt><dd id="checkout-total"></dd></div>

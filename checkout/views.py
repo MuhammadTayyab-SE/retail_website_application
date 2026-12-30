@@ -21,6 +21,7 @@ from checkout.models import DeliveryPolicy, Order
 from checkout.receipts import receipt_details, receipt_pdf
 from checkout.services import (
     CheckoutError,
+    CouponError,
     cart_payload_and_fingerprint,
     normalized_cart_items,
     order_quote,
@@ -30,6 +31,7 @@ from checkout.services import (
     priced_item_id,
     priced_items,
     quote_snapshot,
+    redeemable_coupon,
 )
 
 ADDRESS_FIELDS = ("address", "landmark", "city", "postal_code", "notes")
@@ -44,6 +46,7 @@ CHECKOUT_DRAFT_FIELDS = (
     "delivery_method",
     "address_label",
     "save_address",
+    "coupon_code",
 )
 
 
@@ -55,9 +58,13 @@ def checkout_profile(request):
 
 def order_details(values):
     """Leave out the address-book choices, which are not part of the order itself."""
-    return {
+    details = {
         key: value for key, value in values.items() if key not in {"save_address", "address_label"}
     }
+    # Orders without a coupon keep the fingerprint they had before coupons existed.
+    if not details.get("coupon_code"):
+        details.pop("coupon_code", None)
+    return details
 
 
 def browser_owner(request):
@@ -233,8 +240,19 @@ def checkout_quote(request):
         lines = priced_items(data.get("items"))
         policy = DeliveryPolicy.objects.filter(pk=1).first()
         method = str(data.get("delivery_method", "delivery"))
+        coupon, coupon_error = None, ""
+        try:
+            coupon = redeemable_coupon(data.get("coupon_code"), lines)
+        except CouponError as error:
+            # The rest of the order is still valid, so quote it without the coupon.
+            coupon_error = str(error)
         totals = policy_totals(
-            lines, policy, str(data.get("city", "")), method, enforce_rules=False
+            lines,
+            policy,
+            str(data.get("city", "")),
+            method,
+            enforce_rules=False,
+            coupon=coupon,
         )
     except CheckoutError as error:
         return JsonResponse({"error": str(error)}, status=400)
@@ -261,6 +279,7 @@ def checkout_quote(request):
                 for line in lines
             ],
             **totals,
+            "coupon_error": coupon_error,
             "tax_rate": policy.tax_rate,
             "quote_token": signing.dumps(quote_snapshot(lines, totals), salt="checkout-quote"),
         }

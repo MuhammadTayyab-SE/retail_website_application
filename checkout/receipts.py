@@ -268,6 +268,11 @@ def receipt_pdf(order):
         ("Original item total", money(data["gross_subtotal"])),
         ("Item discount", f"- {money(data['item_discount'])}"),
         ("Net item subtotal", money(order.subtotal)),
+        *(
+            [(f"Coupon {order.coupon_label}", f"- {money(order.coupon_discount)}")]
+            if order.coupon_snapshot
+            else []
+        ),
         (
             "Pickup fee" if order.delivery_method == "pickup" else "Shipping fee",
             "Free (PKR 0.00)" if order.delivery_fee == 0 else money(order.delivery_fee),

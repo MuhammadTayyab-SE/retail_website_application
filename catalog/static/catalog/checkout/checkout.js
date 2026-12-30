@@ -20,6 +20,11 @@
   let savedTransactionId = (transactionInput?.value || '').trim();
   let lastQuotedCart = '';
   let quoteToken = '';
+  const couponCode = form.elements.coupon_code;
+  const couponInput = document.querySelector('#checkout-coupon-input');
+  const couponApply = document.querySelector('#checkout-coupon-apply');
+  const couponRemove = document.querySelector('#checkout-coupon-remove');
+  const couponMessage = document.querySelector('#checkout-coupon-message');
   const knownStock = new Map();
   const fieldErrors = new Map();
   function clearFieldError(name) {
@@ -237,6 +242,11 @@
       shipping.textContent = freeShipping ? 'Free' : money(data.delivery_fee);
       shipping.dataset.free = String(freeShipping);
     }
+    document.querySelector('#checkout-coupon-discount-row').hidden = !data.coupon;
+    if (data.coupon) {
+      document.querySelector('#checkout-coupon-discount-label').textContent = `Coupon (${data.coupon.percent}% off)`;
+      document.querySelector('#checkout-coupon-discount').textContent = `-${money(data.coupon_discount)}`;
+    }
     document.querySelector('#checkout-tax').textContent = money(data.tax);
     document.querySelector('#checkout-tax-row').hidden = data.tax == null || Number(data.tax) === 0;
     document.querySelector('#checkout-total').textContent = money(data.total);
@@ -267,6 +277,72 @@
     if (fill) { fill.style = fill.style || {}; fill.style.width = pct + '%'; }
     const percent = document.querySelector('#checkout-delivery-progress-percent');
     if (percent) percent.textContent = data.free_delivery_threshold == null ? '' : Math.round(pct) + '%';
+  }
+  function setCoupon(code) {
+    if (!couponCode) return;
+    couponCode.value = code;
+    draft.coupon_code = code;
+    if (form.dataset.draftUrl) scheduleDraft();
+  }
+  function openCoupon(open) {
+    document.querySelector('#checkout-coupon-form').hidden = !open;
+    document.querySelector('#checkout-coupon-toggle').setAttribute('aria-expanded', String(open));
+  }
+  function renderCoupon(data) {
+    if (!couponCode) return;
+    const { coupon } = data;
+    document.querySelector('#checkout-coupon-entry').hidden = Boolean(coupon);
+    document.querySelector('#checkout-coupon-applied').hidden = !coupon;
+    if (coupon) {
+      document.querySelector('#checkout-coupon-title').textContent = `${coupon.code}: ${coupon.title}`;
+      document.querySelector('#checkout-coupon-description').textContent = coupon.description;
+      if (couponCode.value !== coupon.code) setCoupon(coupon.code);
+      couponMessage.textContent = `Coupon applied. You save ${money(data.coupon_discount)}.`;
+      couponInput.value = '';
+      openCoupon(true);
+    } else if (data.coupon_error) {
+      setCoupon('');
+      couponMessage.textContent = data.coupon_error;
+      openCoupon(true);
+    }
+    couponMessage.dataset.error = String(Boolean(data.coupon_error));
+    if (data.coupon_error) couponInput.setAttribute('aria-invalid', 'true');
+    else couponInput.removeAttribute('aria-invalid');
+  }
+  function couponNotice(message) {
+    couponMessage.textContent = message;
+    couponMessage.dataset.error = 'false';
+    couponInput.removeAttribute('aria-invalid');
+  }
+  async function applyCoupon() {
+    if (placing || couponApply.disabled) return;
+    const code = couponInput.value.trim();
+    if (!code) {
+      couponMessage.textContent = 'Enter a coupon code.';
+      couponMessage.dataset.error = 'true';
+      couponInput.setAttribute('aria-invalid', 'true');
+      couponInput.focus();
+      return;
+    }
+    setCoupon(code);
+    couponNotice('Checking coupon...');
+    couponApply.disabled = true;
+    try { await quote(); } finally { couponApply.disabled = false; }
+    if (!document.querySelector('#checkout-coupon-applied').hidden) couponRemove.focus();
+    else {
+      // The order could not be priced at all, so the coupon was not checked.
+      if (couponCode.value) { setCoupon(''); couponNotice(''); }
+      couponInput.focus();
+    }
+  }
+  async function removeCoupon() {
+    if (placing) return;
+    setCoupon('');
+    document.querySelector('#checkout-coupon-entry').hidden = false;
+    document.querySelector('#checkout-coupon-applied').hidden = true;
+    couponNotice('Coupon removed.');
+    couponInput.focus();
+    await quote();
   }
   function renderPreview() {
     const items = cartRecords().map(([id, item]) => {
@@ -409,9 +485,10 @@
       return;
     }
     try {
-      const data = await post(form.dataset.quoteUrl, { items, city: form.elements.city.value, delivery_method: form.elements.delivery_method.value });
+      const data = await post(form.dataset.quoteUrl, { items, city: form.elements.city.value, delivery_method: form.elements.delivery_method.value, coupon_code: couponCode?.value || '' });
       if (version !== quoteVersion || placing) return;
       renderSummary(data);
+      renderCoupon(data);
       lastQuotedCart = JSON.stringify(items);
       quoteToken = data.quote_token;
       const saved = new Map(cartRecords());
@@ -531,13 +608,28 @@
     }
   });
   document.querySelector('#checkout-coupon-toggle')?.addEventListener('click', () => {
-    const box = document.querySelector('#checkout-coupon-form');
-    const toggle = document.querySelector('#checkout-coupon-toggle');
-    if (!box || !toggle) return;
-    const open = box.hidden;
-    box.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
+    const open = document.querySelector('#checkout-coupon-form').hidden;
+    openCoupon(open);
+    if (open && !document.querySelector('#checkout-coupon-entry').hidden) couponInput.focus();
   });
+  couponApply?.addEventListener('click', applyCoupon);
+  couponRemove?.addEventListener('click', removeCoupon);
+  couponInput?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    applyCoupon();
+  });
+  document.querySelector('.homepage-cart-coupon')?.addEventListener('click', event => {
+    // Already on checkout: swap the open cart drawer for the coupon box.
+    event.preventDefault();
+    document.querySelector('#homepage-cart-drawer').close();
+    openCoupon(true);
+    (couponCode.value ? couponRemove : couponInput).focus();
+  });
+  if (couponCode && window.location.hash === '#coupon') {
+    openCoupon(true);
+    couponInput.focus();
+  }
   updateFulfillment();
   updateBilling();
   updatePayment();

@@ -58,6 +58,9 @@ AUDITED_FIELDS = {
     "priority",
     "display_order",
     "archived_at",
+    "code",
+    "title",
+    "discount_percent",
 }
 
 

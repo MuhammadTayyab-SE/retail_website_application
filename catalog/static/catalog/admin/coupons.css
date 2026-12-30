@@ -1,0 +1,12 @@
+.retail-management-form .management-form-card .form-row .flex-container { flex-direction:column; align-items:stretch; }
+.retail-management-form .management-form-card textarea { width:100%; max-width:100%; box-sizing:border-box; }
+.retail-management-form .management-form-card .form-row .flex-container.checkbox-row { flex-direction:row; align-items:center; gap:10px; }
+.retail-management-form .management-form-card .checkbox-row label { margin:0; }
+.retail-management-form .management-form-card input[type=checkbox][role=switch] {
+  appearance:none; box-sizing:border-box; flex:none; width:42px; height:24px; margin:0; padding:3px;
+  border:0; border-radius:20px; background:#697986; cursor:pointer;
+}
+.retail-management-form input[role=switch]::before { content:""; display:block; width:18px; height:18px; border-radius:50%; background:#fff; }
+.retail-management-form .management-form-card input[type=checkbox][role=switch]:checked { background:var(--accent); }
+.retail-management-form input[role=switch]:checked::before { transform:translateX(18px); }
+.retail-management-form input[role=switch]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }

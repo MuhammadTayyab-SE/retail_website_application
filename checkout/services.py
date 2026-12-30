@@ -21,13 +21,17 @@ from catalog.models import (
     StockMovement,
 )
 from catalog.pricing import rounded_money
-from checkout.models import CustomerCart, DeliveryPolicy, Order, OrderItem
+from checkout.models import Coupon, CustomerCart, DeliveryPolicy, Order, OrderItem
 
 MAX_CART_QUANTITY = Decimal("2147483647")
 MAX_ORDER_TOTAL = Decimal("99999999999999.99")
 
 
 class CheckoutError(ValueError):
+    pass
+
+
+class CouponError(CheckoutError):
     pass
 
 
@@ -359,7 +363,35 @@ def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
     return lines
 
 
-def policy_totals(lines, policy, city="", delivery_method="delivery", *, enforce_rules=True):
+def coupon_eligible_total(lines):
+    """Bundle deals only take a coupon when the admin allows additional discounts on them."""
+    return sum(
+        (
+            line["line_total"]
+            for line in lines
+            if not line.get("deal") or line["deal"].allow_additional_discounts
+        ),
+        Decimal("0.00"),
+    )
+
+
+def redeemable_coupon(code, lines):
+    code = str(code or "").strip().upper()
+    if not code:
+        return None
+    coupon = None
+    if re.fullmatch(r"[A-Z0-9_-]{1,40}", code):
+        coupon = Coupon.objects.filter(code=code, is_active=True).first()
+    if not coupon:
+        raise CouponError("This coupon code is not valid or is no longer available.")
+    if not coupon_eligible_total(lines):
+        raise CouponError("Coupons cannot be used on the deals in your cart.")
+    return coupon
+
+
+def policy_totals(
+    lines, policy, city="", delivery_method="delivery", *, enforce_rules=True, coupon=None
+):
     if not policy or not policy.enabled:
         raise CheckoutError("Checkout is not available until delivery rules are configured.")
     if delivery_method not in ("delivery", "pickup"):
@@ -402,16 +434,34 @@ def policy_totals(lines, policy, city="", delivery_method="delivery", *, enforce
         if threshold is not None and subtotal >= threshold
         else policy.delivery_fee
     )
-    tax = rounded_money(subtotal * policy.tax_rate / 100)
-    if subtotal + delivery + tax > MAX_ORDER_TOTAL:
+    # Minimum order and free delivery use the subtotal before the coupon, so using
+    # one never blocks an order or adds a delivery fee.
+    coupon_discount = (
+        rounded_money(coupon_eligible_total(lines) * coupon.discount_percent / 100)
+        if coupon
+        else Decimal("0.00")
+    )
+    discounted = subtotal - coupon_discount
+    tax = rounded_money(discounted * policy.tax_rate / 100)
+    total = discounted + delivery + tax
+    if total > MAX_ORDER_TOTAL:
         raise CheckoutError("The order total is too large. Please reduce the quantities.")
     return {
         "can_place_order": not bool(eligibility_error),
         "error": eligibility_error,
         "subtotal": subtotal,
+        "coupon": {
+            "code": coupon.code,
+            "title": coupon.title,
+            "description": coupon.description,
+            "percent": quantity_text(coupon.discount_percent),
+        }
+        if coupon
+        else None,
+        "coupon_discount": coupon_discount,
         "delivery_fee": delivery,
         "tax": tax,
-        "total": subtotal + delivery + tax,
+        "total": total,
         "policy_revision": policy.updated_at.isoformat(),
         "delivery_method": delivery_method,
         "free_delivery_remaining": max(Decimal("0"), threshold - subtotal)
@@ -496,7 +546,7 @@ def _restore_order_inventory(order, *, outcome, actor=None):
 
 
 def quote_snapshot(lines, totals):
-    return {
+    snapshot = {
         "items": sorted(
             [
                 (
@@ -524,6 +574,9 @@ def quote_snapshot(lines, totals):
         "policy_revision": totals["policy_revision"],
         "delivery_method": totals["delivery_method"],
     }
+    if coupon := totals["coupon"]:
+        snapshot["coupon"] = [coupon["code"], coupon["percent"], str(totals["coupon_discount"])]
+    return snapshot
 
 
 def _validate_payment_policy(policy, payment_method, transaction_id):
@@ -554,7 +607,13 @@ def order_quote(items, details, accepted_quote=None):
         details.get("payment_transaction_id", ""),
     )
     lines = priced_items(items)
-    totals = policy_totals(lines, policy, details["city"], details["delivery_method"])
+    totals = policy_totals(
+        lines,
+        policy,
+        details["city"],
+        details["delivery_method"],
+        coupon=redeemable_coupon(details.get("coupon_code"), lines),
+    )
     if accepted_quote is not None and quote_snapshot(lines, totals) != accepted_quote:
         raise CheckoutError(_quote_changed_message(lines))
     return policy, lines, totals
@@ -630,11 +689,19 @@ def place_order(items, details, user, browser_owner, accepted_quote):
     policy = DeliveryPolicy.objects.filter(pk=1, enabled=True).first()
     _validate_payment_policy(policy, payment_method, transaction_id)
     lines = _price_cart(quantities, fractional, deal_quantities, lock=True)
-    totals = policy_totals(lines, policy, details["city"], details["delivery_method"])
+    totals = policy_totals(
+        lines,
+        policy,
+        details["city"],
+        details["delivery_method"],
+        coupon=redeemable_coupon(details.get("coupon_code"), lines),
+    )
     if quote_snapshot(lines, totals) != accepted_quote:
         raise CheckoutError(_quote_changed_message(lines))
     order.subtotal, order.delivery_fee = totals["subtotal"], totals["delivery_fee"]
     order.tax, order.total = totals["tax"], totals["total"]
+    order.coupon_discount = totals["coupon_discount"]
+    order.coupon_snapshot = totals["coupon"] or {}
     order.policy_snapshot = {
         "tax_rate": str(policy.tax_rate),
         "minimum_order": str(policy.minimum_order),
@@ -657,7 +724,16 @@ def place_order(items, details, user, browser_owner, accepted_quote):
         "distance_verification": policy.distance_verification,
     }
     order.save(
-        update_fields=["subtotal", "delivery_fee", "tax", "total", "policy_snapshot", "status"]
+        update_fields=[
+            "subtotal",
+            "coupon_discount",
+            "coupon_snapshot",
+            "delivery_fee",
+            "tax",
+            "total",
+            "policy_snapshot",
+            "status",
+        ]
     )
     for line in sorted(
         (line for line in lines if line["variant"] is not None),

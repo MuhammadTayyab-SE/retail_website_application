@@ -7,7 +7,7 @@
   <title>Review your order — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=11">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=12">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
   <script defer src="{% static 'catalog/checkout/review.js' %}?v=2"></script>
@@ -148,6 +148,7 @@
           <div><dt>Items subtotal</dt><dd>PKR {{ gross_total|floatformat:2 }}</dd></div>
           {% if item_discount > 0 %}<div class="review-saving-row"><dt>Item discount</dt><dd>-PKR {{ item_discount|floatformat:2 }}</dd></div>{% endif %}
           <div><dt>Subtotal after discounts</dt><dd>PKR {{ totals.subtotal|floatformat:2 }}</dd></div>
+          {% if totals.coupon %}<div class="review-saving-row"><dt>Coupon {{ totals.coupon.code }} ({{ totals.coupon.percent }}% off)</dt><dd>-PKR {{ totals.coupon_discount|floatformat:2 }}</dd></div>{% endif %}
           <div><dt>{% if is_pickup %}Pickup fee{% else %}Delivery fee{% endif %}</dt><dd>{% if totals.delivery_fee == 0 %}Free{% else %}PKR {{ totals.delivery_fee|floatformat:2 }}{% endif %}</dd></div>
           {% if totals.tax > 0 %}<div><dt>Tax</dt><dd>PKR {{ totals.tax|floatformat:2 }}</dd></div>{% endif %}
           <div class="checkout-grand-total"><dt>Grand total</dt><dd>PKR {{ totals.total|floatformat:2 }}</dd></div>

@@ -55,6 +55,7 @@ class CheckoutForm(forms.Form):
             }
         ),
     )
+    coupon_code = forms.CharField(required=False, max_length=40, widget=forms.HiddenInput)
     idempotency_key = forms.UUIDField(widget=forms.HiddenInput)
 
     def __init__(self, *args, policy=None, customer=None, **kwargs):
@@ -94,6 +95,9 @@ class CheckoutForm(forms.Form):
         if policy and policy.bank_transfer_available:
             payments.append(("bank_transfer", "Bank Transfer"))
         self.fields["payment_method"].choices = payments
+
+    def clean_coupon_code(self):
+        return self.cleaned_data["coupon_code"].upper()
 
     def clean(self):
         values = super().clean()

@@ -228,3 +228,18 @@
 #rtsb-cart-float-menu{display:none}
 .checkout-fields .international-phone__country summary,.checkout-fields .international-phone>input[type=tel]{min-height:50px}
 .review-summary .checkout-summary-heading .review-edit-link{color:#fff}
+
+/* Coupon entry and applied coupon. */
+.checkout-coupon [hidden]{display:none !important}
+.checkout-coupon-row button,.checkout-coupon-row button:is(:hover,:active,:focus){cursor:pointer;opacity:1 !important}
+.checkout-coupon-row button:disabled{cursor:progress;opacity:.7 !important}
+.checkout-coupon-row :is(input,button):focus-visible,.checkout-coupon-toggle:focus-visible,.checkout-coupon-applied button:focus-visible{outline:2px solid #1c6f42;outline-offset:2px}
+.checkout-coupon-row input[aria-invalid="true"]{border-color:#dc2626 !important}
+.checkout-coupon small:empty{display:none}
+.checkout-coupon small[data-error="true"]{color:#b91c1c}
+.checkout-coupon-applied{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px;border:1px solid #cfe5d8;border-radius:10px;background:#f1f8f4}
+.checkout-coupon-applied>div{min-width:0;overflow-wrap:anywhere}
+.checkout-coupon-applied strong{color:#1c6f42;font-size:13px}
+.checkout-coupon-applied p{margin:4px 0 0;color:#4b5563;font-size:12px;line-height:18px;white-space:pre-line}
+.checkout-coupon-applied p:empty{display:none}
+.checkout-coupon-applied button,.checkout-coupon-applied button:is(:hover,:active,:focus){flex:0 0 auto;min-height:36px;padding:6px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff !important;color:#374151 !important;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
