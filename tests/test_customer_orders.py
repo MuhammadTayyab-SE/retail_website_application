@@ -108,11 +108,13 @@ class CustomerOrderHistoryTests(TestCase):
                     "processing",
                     "ready_for_dispatch",
                     "ready_for_pickup",
+                    "failed",
+                    "pickup_failed",
                 },
             ),
             "on_the_way": ("On the way", {"shipped"}),
             "completed": ("Completed", {"delivered", "collected", "complete"}),
-            "cancelled": ("Cancelled", {"cancelled", "rejected", "failed"}),
+            "cancelled": ("Cancelled", {"cancelled", "rejected"}),
             "returned": ("Returned", {"returned"}),
         }
         self.assertCountEqual(
@@ -163,7 +165,7 @@ class CustomerOrderHistoryTests(TestCase):
         failed = orders["failed"]
         failed.status = "shipped"
         failed.save(update_fields=["status"])
-        for group, count in (("cancelled", 0), ("on_the_way", 1)):
+        for group, count in (("in_progress", 0), ("on_the_way", 1)):
             response = self.client.get(url, {"status": group, "q": failed.number}, secure=True)
             self.assertEqual(response.context["orders"].paginator.count, count)
 

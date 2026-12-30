@@ -287,6 +287,63 @@ class AdminOrdersTests(TestCase):
         self.assertEqual(self.order.payment_status, "unpaid")
         self.assertFalse(AuditEvent.objects.filter(action="cash_collected").exists())
 
+    def test_failed_attempt_options_are_specific_to_the_fulfillment_stage(self):
+        for name in ("failed", "pickup_failed"):
+            self.assertEqual(self.update_status(name).status_code, 400)
+
+        for method, start, failed, wrong, label, retry_label in (
+            ("delivery", "shipped", "failed", "pickup_failed", "Delivery failed", "Retry delivery"),
+            (
+                "pickup",
+                "ready_for_pickup",
+                "pickup_failed",
+                "failed",
+                "Pickup failed",
+                "Make ready for pickup again",
+            ),
+        ):
+            with self.subTest(method=method):
+                self.order.delivery_method = method
+                self.order.status = start
+                self.order.save(update_fields=["delivery_method", "status"])
+                initial = self.client.get(self.detail)
+                form = initial.context["status_form"]
+                revision = form["expected_status_event"].value() or ""
+                self.assertIn((failed, label), form.fields["status"].choices)
+                self.assertNotIn(wrong, dict(form.fields["status"].choices))
+                self.assertEqual(self.update_status(wrong).status_code, 400)
+                self.assertEqual(
+                    self.update_status(failed, expected_status_event=revision).status_code, 302
+                )
+                self.order.refresh_from_db()
+                self.assertEqual(self.order.status, failed)
+                self.assertEqual(self.order.payment_status, "unpaid")
+                self.assertEqual(self.product.default_variant.available_stock, 3)
+                attention = self.client.get(reverse("admin:order-workspace", args=["attention"]))
+                self.assertContains(attention, self.order.number)
+                self.assertEqual(attention.context["order_counts"]["failed"], 1)
+                self.assertFalse(
+                    StockMovement.objects.filter(kind=StockMovement.Kind.RESTOCK).exists()
+                )
+                detail = self.client.get(self.detail)
+                form = detail.context["status_form"]
+                self.assertContains(detail, label)
+                self.assertIn((start, retry_label), form.fields["status"].choices)
+                self.assertEqual(
+                    self.update_status(
+                        start, expected_status_event=form["expected_status_event"].value()
+                    ).status_code,
+                    302,
+                )
+                self.order.refresh_from_db()
+                self.assertEqual(self.order.status, start)
+                self.assertEqual(
+                    self.update_status(failed, expected_status_event=revision).status_code, 409
+                )
+                self.assertEqual(
+                    AuditEvent.objects.filter(action="status_change", details__to=failed).count(), 1
+                )
+
     def test_cancellation_is_available_until_fulfillment_is_complete(self):
         for status, delivery_method in (
             ("placed", "delivery"),
@@ -297,6 +354,7 @@ class AdminOrdersTests(TestCase):
             ("shipped", "delivery"),
             ("ready_for_pickup", "pickup"),
             ("failed", "delivery"),
+            ("pickup_failed", "pickup"),
         ):
             self.order.status = status
             self.order.delivery_method = delivery_method

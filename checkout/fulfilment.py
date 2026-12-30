@@ -13,6 +13,7 @@ ORDER_STATUSES = {
     "complete": "Complete",
     "cancelled": "Cancelled",
     "failed": "Delivery failed",
+    "pickup_failed": "Pickup failed",
 }
 
 STATUS_PATHS = {
@@ -33,7 +34,8 @@ PRE_DISPATCH_CANCELLATION_STATUSES = frozenset(
 
 
 COMPLETED_ORDER_STATUSES = frozenset({"delivered", "collected", "complete"})
-ACTIVE_ORDER_STATUSES = PRE_DISPATCH_CANCELLATION_STATUSES | {"shipped"}
+FAILED_ORDER_STATUSES = frozenset({"failed", "pickup_failed"})
+ACTIVE_ORDER_STATUSES = PRE_DISPATCH_CANCELLATION_STATUSES | FAILED_ORDER_STATUSES | {"shipped"}
 
 
 def fulfillment_steps(order, recorded_times):

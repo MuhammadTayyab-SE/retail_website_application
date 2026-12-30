@@ -27,6 +27,7 @@ from access.audit import record
 from access.models import AuditEvent
 from catalog.models import StorefrontSettings
 from checkout.fulfilment import (
+    FAILED_ORDER_STATUSES,
     ORDER_STATUSES,
     PRE_DISPATCH_CANCELLATION_STATUSES,
     STATUS_PATHS,
@@ -69,11 +70,11 @@ QUEUE_FILTERS = {
             "returned",
             "collected",
             "complete",
-            "failed",
+            *FAILED_ORDER_STATUSES,
         ]
     ),
     "payments": Q(payment_status="unpaid") & ~Q(status__in=["cancelled", "returned"]),
-    "attention": DISTANCE_REVIEW | Q(status__in=["failed", "cancelled", "rejected"]),
+    "attention": DISTANCE_REVIEW | Q(status__in=FAILED_ORDER_STATUSES | {"cancelled", "rejected"}),
 }
 STORE_TIMEZONE = ZoneInfo("Asia/Karachi")
 
@@ -123,6 +124,7 @@ class OrderFilters(forms.Form):
 
 class OrderStatusForm(forms.Form):
     expected_status = forms.CharField(widget=forms.HiddenInput)
+    expected_status_event = forms.IntegerField(required=False, widget=forms.HiddenInput)
     status = forms.ChoiceField(label="Update status to", choices=())
     distance_verified = forms.BooleanField(
         required=False, label="I verified this address is within the allowed driving distance."
@@ -155,16 +157,26 @@ class OrderStatusForm(forms.Form):
         )
         self.recommended_status = ORDER_STATUSES[next_status[0]] if next_status else ""
         can_cancel = order.status in PRE_DISPATCH_CANCELLATION_STATUSES
-        if (
-            order.delivery_method == "delivery"
-            and order.status in {"shipped", "failed"}
-            and order.payment_status == "unpaid"
-        ):
+        if order.payment_status == "unpaid" and (order.delivery_method, order.status) in {
+            ("delivery", "shipped"),
+            ("delivery", "failed"),
+            ("pickup", "pickup_failed"),
+        }:
             can_cancel = True
         if can_cancel:
             next_status.append("cancelled")
         if order.delivery_method == "delivery" and order.status == "shipped":
             next_status.append("returned")
+        alternate = {
+            ("delivery", "shipped"): "failed",
+            ("delivery", "failed"): "shipped",
+            ("pickup", "ready_for_pickup"): "pickup_failed",
+            ("pickup", "pickup_failed"): "ready_for_pickup",
+        }.get((order.delivery_method, order.status))
+        if alternate and order.status in FAILED_ORDER_STATUSES:
+            next_status.insert(0, alternate)
+        elif alternate:
+            next_status.append(alternate)
         requires_goods_received = order.delivery_method == "delivery" and (
             (order.status == "shipped" and "returned" in next_status)
             or (order.status in {"shipped", "failed"} and "cancelled" in next_status)
@@ -174,7 +186,14 @@ class OrderStatusForm(forms.Form):
         if "cancelled" not in next_status:
             del self.fields["confirm_cancellation"]
             del self.fields["cancellation_reason"]
-        self.fields["status"].choices = [(value, ORDER_STATUSES[value]) for value in next_status]
+        action_labels = {}
+        if order.status == "failed":
+            action_labels["shipped"] = "Retry delivery"
+        elif order.status == "pickup_failed":
+            action_labels["ready_for_pickup"] = "Make ready for pickup again"
+        self.fields["status"].choices = [
+            (value, action_labels.get(value, ORDER_STATUSES[value])) for value in next_status
+        ]
         self.fields["expected_status"].initial = order.status
         if not order.needs_distance_review:
             del self.fields["distance_verified"]
@@ -379,7 +398,7 @@ def _order_summary(orders):
             filter=Q(payment_status="unpaid") & ~Q(status__in=["cancelled", "returned"]),
         ),
         review=Count("pk", filter=DISTANCE_REVIEW),
-        failed=Count("pk", filter=Q(status="failed")),
+        failed=Count("pk", filter=Q(status__in=FAILED_ORDER_STATUSES)),
         cancelled=Count("pk", filter=Q(status="cancelled")),
         cod=Count("pk", filter=Q(payment_method="cod")),
         amount=Sum("total", filter=~Q(status="cancelled"), default=Decimal("0.00")),
@@ -510,6 +529,16 @@ def orders_dashboard(request, section="all"):
     )
 
 
+def _latest_order_status_event(order):
+    return (
+        AuditEvent.objects.filter(
+            module="checkout.order", target_id=str(order.pk), action="status_change"
+        )
+        .values_list("pk", flat=True)
+        .first()
+    )
+
+
 def _detail_context(request, order, form=None, payment_form=None, note_form=None):
     prefetch_related_objects([order], "items__variant__photos")
     receipt = receipt_details(order)
@@ -530,6 +559,11 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
             ],
         ).order_by("-occurred_at", "-pk")[:50]
     )
+    if form is None:
+        revision = next((event.pk for event in events if event.action == "status_change"), None)
+        if revision is None and len(events) == 50:
+            revision = _latest_order_status_event(order)
+        status_form.fields["expected_status_event"].initial = revision
     for event in events:
         event.summary = (
             (
@@ -600,6 +634,8 @@ def order_status(request, object_id):
     form = OrderStatusForm(request.POST, order=order)
     valid = form.is_valid()
     stale = form.cleaned_data.get("expected_status") != order.status
+    if valid and not stale and "expected_status_event" in request.POST:
+        stale = form.cleaned_data["expected_status_event"] != _latest_order_status_event(order)
     if stale:
         form.add_error(
             None, "This order changed since you opened it. Reload its details before updating."

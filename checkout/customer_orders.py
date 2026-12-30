@@ -12,6 +12,7 @@ from access.customer_views import account_form, account_page, customer_required
 from access.models import AuditEvent
 from checkout.fulfilment import (
     COMPLETED_ORDER_STATUSES,
+    FAILED_ORDER_STATUSES,
     ORDER_STATUSES,
     PRE_DISPATCH_CANCELLATION_STATUSES,
     fulfillment_steps,
@@ -22,11 +23,10 @@ from checkout.services import CheckoutError, restore_cancelled_order_inventory
 
 
 CUSTOMER_ORDER_STATUS_FILTERS = {
-    "in_progress": ("In progress", PRE_DISPATCH_CANCELLATION_STATUSES),
+    "in_progress": ("In progress", PRE_DISPATCH_CANCELLATION_STATUSES | FAILED_ORDER_STATUSES),
     "on_the_way": ("On the way", {"shipped"}),
     "completed": ("Completed", COMPLETED_ORDER_STATUSES),
-    # Failed delivery has no retry transition in the current fulfillment workflow.
-    "cancelled": ("Cancelled", {"cancelled", "rejected", "failed"}),
+    "cancelled": ("Cancelled", {"cancelled", "rejected"}),
     "returned": ("Returned", {"returned"}),
 }
 

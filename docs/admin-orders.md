@@ -60,10 +60,17 @@ activity. Cancellation is unavailable after Delivered, Picked Up or Complete.
 After dispatch, cancellation is available only for unpaid orders and requires
 confirmation that the store received all goods before stock is restored.
 
-Returned is available only from Out for Delivery. The admin must confirm receipt
+Returned is available from Out for Delivery. The admin must confirm receipt
 before the saved order quantities are restored to stock. This records a carrier
-return, does not change payment status and does not issue a refund. Customer-
-initiated returns, refunds and failed-delivery retry remain out of scope.
+return and preserves the payment status. Customer-initiated returns and refunds
+remain separate work.
+
+Staff can record Delivery failed from Out for Delivery or Pickup failed from
+Ready for pickup. Both appear in Needs attention. These updates record the
+attempt in order activity and retain its inventory reservation and payment status.
+Staff can retry delivery or make the order ready for pickup again. Cancelling
+an unpaid failed order follows the existing cancellation safeguards. A failed
+delivery still requires confirmation that the goods were received before restocking.
 
 The user also explicitly approved cash collection and internal notes:
 
