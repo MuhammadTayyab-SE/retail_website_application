@@ -4,12 +4,15 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-async function page({ payload, fail = false, pickup = false, empty = false, savedAddresses = null }) {
+async function page({ payload, fail = false, pickup = false, empty = false, savedAddresses = null, placementError }) {
   function element(value = '') {
     return {
       value, dataset: {}, attributes: {}, hidden: false, disabled: false, children: [], textContent: '', listeners: {},
       append(...nodes) { nodes.forEach(child => { child.parent = this; this.children.push(child); }); },
       setAttribute(name, value) { this.attributes[name] = value; },
+      getAttribute(name) { return this.attributes[name] ?? null; },
+      removeAttribute(name) { delete this.attributes[name]; },
+      remove() { this.parent.children = this.parent.children.filter(child => child !== this); },
       closest(selector) {
         const key = selector === '[data-checkout-action]' ? 'checkoutAction' : 'checkoutId';
         return this.dataset[key] != null ? this : this.parent?.closest(selector);
@@ -21,7 +24,7 @@ async function page({ payload, fail = false, pickup = false, empty = false, save
       },
       replaceChildren() { this.children = []; this.textContent = ''; },
       addEventListener(type, callback) { this.listeners[type] = callback; },
-      focus() {}, querySelectorAll() { return []; },
+      focus() { this.focused = true; }, querySelectorAll() { return []; },
     };
   }
   function descendants(node) { return node.children.flatMap(child => [child, ...descendants(child)]); }
@@ -32,7 +35,15 @@ async function page({ payload, fail = false, pickup = false, empty = false, save
   form.elements = {
     csrfmiddlewaretoken: element('test-token'), city: element('Lahore'), address: element('Address'),
     delivery_method: element(pickup ? 'pickup' : 'delivery'),
+    *[Symbol.iterator]() { yield* Object.values(this); },
   };
+  form.reportValidity = () => true;
+  const phone = element('invalid');
+  phone.name = 'phone';
+  phone.parentElement = element();
+  phone.parentElement.append(phone);
+  phone.setAttribute('aria-describedby', 'phone-hint');
+  form.elements.phone = phone;
   if (savedAddresses) {
     for (const name of ['landmark', 'postal_code', 'notes', 'save_address', 'address_label']) {
       form.elements[name] = element();
@@ -58,6 +69,7 @@ async function page({ payload, fail = false, pickup = false, empty = false, save
       dispatchEvent(event) { if (event.type === 'snapshot:edit-cart') edits.push(event.detail); },
     },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
+    FormData: class { *[Symbol.iterator]() { yield ['phone', phone.value]; } },
     sessionStorage: { getItem() { return JSON.stringify(records); } },
     clearTimeout() {},
     setTimeout() {},
@@ -65,6 +77,9 @@ async function page({ payload, fail = false, pickup = false, empty = false, save
     fetch: async (url, options) => {
       request = JSON.parse(options.body);
       if (fail) throw Error('Network unavailable');
+      if (url === form.dataset.orderUrl && placementError) {
+        return { ok: false, headers: { get() { return 'application/json'; } }, json: async () => placementError };
+      }
       return { ok: true, headers: { get() { return 'application/json'; } }, json: async () => payload };
     },
   };
@@ -171,4 +186,24 @@ test('choosing and clearing a saved address updates delivery fields and requotes
 test('checkout enables eligible orders without a phone verification control', async () => {
   const ui = await page({ payload: quote() });
   assert.equal(ui.node('#checkout-submit').disabled, false);
+});
+
+test('placement validation highlights and focuses a rejected field until it is edited', async () => {
+  const message = 'Enter a valid phone number, including its country code.';
+  const ui = await page({ payload: quote(), placementError: {
+    error: 'Please correct the highlighted fields.', fields: { phone: [{ message }] },
+  } });
+  await ui.form.listeners.submit({ preventDefault() {} });
+  const phone = ui.form.elements.phone;
+  assert.equal(phone.getAttribute('aria-invalid'), 'true');
+  assert.equal(phone.getAttribute('aria-describedby'), 'phone-hint checkout-field-error-phone');
+  assert.equal(phone.parentElement.children[1].textContent, message);
+  assert.equal(phone.focused, true);
+  assert.equal(ui.node('#checkout-feedback').textContent, message);
+
+  phone.value = '+923001234567';
+  ui.form.listeners.input({ target: phone });
+  assert.equal(phone.getAttribute('aria-invalid'), null);
+  assert.equal(phone.getAttribute('aria-describedby'), 'phone-hint');
+  assert.equal(phone.parentElement.children.length, 1);
 });

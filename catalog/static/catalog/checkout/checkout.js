@@ -11,6 +11,45 @@
   let lastQuotedCart = '';
   let quoteToken = '';
   const knownStock = new Map();
+  const fieldErrors = new Map();
+  function clearFieldError(name) {
+    const entry = fieldErrors.get(name);
+    if (!entry) return;
+    entry.field.removeAttribute('aria-invalid');
+    if (entry.description) entry.field.setAttribute('aria-describedby', entry.description);
+    else entry.field.removeAttribute('aria-describedby');
+    entry.message.remove();
+    fieldErrors.delete(name);
+  }
+  function showFieldErrors(fields) {
+    fieldErrors.forEach((_, name) => clearFieldError(name));
+    let firstField;
+    const summary = [];
+    for (const [name, errors] of Object.entries(fields)) {
+      const text = errors.map(item => item.message).join(' ');
+      if (!text) continue;
+      if (name === 'idempotency_key') {
+        summary.push('Reload checkout to start a new order.');
+        continue;
+      }
+      summary.push(text);
+      const field = [...form.elements].find(control =>
+        control.name === name && control.type !== 'hidden' && !control.disabled);
+      if (!field) continue;
+      const message = document.createElement('p');
+      message.id = 'checkout-field-error-' + name;
+      message.className = 'checkout-field-error';
+      message.textContent = text;
+      const description = field.getAttribute('aria-describedby');
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', [description, message.id].filter(Boolean).join(' '));
+      const container = field.closest('#checkout-delivery-options, #checkout-payment-options');
+      (container?.parentElement || field.parentElement).append(message);
+      fieldErrors.set(name, { field, description, message });
+      firstField ??= field;
+    }
+    return { text: summary.join(' '), firstField };
+  }
   const draftFields = new Set([
     'email', 'phone', 'first_name', 'last_name', 'address', 'landmark', 'city',
     'postal_code', 'notes', 'delivery_method', 'save_address', 'address_label',
@@ -225,18 +264,9 @@
     }
     const payload = await response.json();
     if (!response.ok) {
-      if (payload.fields) {
-        form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
-        for (const [name, messages] of Object.entries(payload.fields)) {
-          const field = form.elements.namedItem(name);
-          if (field instanceof HTMLElement) {
-            field.setAttribute('aria-invalid', 'true');
-            field.setCustomValidity(messages.map(item => item.message).join(' '));
-          }
-        }
-        form.reportValidity();
-      }
-      throw Error(payload.error || 'The request could not be completed.');
+      const failure = Error(payload.error || 'The request could not be completed.');
+      failure.fields = payload.fields;
+      throw failure;
     }
     return payload;
   }
@@ -283,7 +313,9 @@
   document.querySelector('#checkout-view-cart').addEventListener('click', () => {
     if (!placing) document.querySelector('.rtsb-cart-float-inner')?.click();
   });
-  form.addEventListener('input', event => { event.target.setCustomValidity?.(''); event.target.removeAttribute('aria-invalid'); });
+  const clearEditedField = event => clearFieldError(event.target.name);
+  form.addEventListener('input', clearEditedField);
+  form.addEventListener('change', clearEditedField);
   function updateFulfillment() {
     const pickup = form.elements.delivery_method.value === 'pickup';
     document.querySelectorAll('.checkout-delivery-only').forEach(section => {
@@ -304,6 +336,7 @@
     if (placing || quoting || submit.disabled || !form.reportValidity()) return;
     const items = cartItems();
     if (JSON.stringify(items) !== lastQuotedCart) { await quote(); error('Your cart changed. Review the updated total and place your order again.', true); return; }
+    fieldErrors.forEach((_, name) => clearFieldError(name));
     placing = true;
     submit.disabled = true;
     submit.textContent = 'Placing order…';
@@ -328,7 +361,13 @@
       submit.textContent = 'Place order';
       // Refresh prices and stock after an unsuccessful placement before another attempt.
       await quote();
-      error(failure.message, true);
+      if (failure.fields) {
+        const { text, firstField } = showFieldErrors(failure.fields);
+        error(text || failure.message, !firstField);
+        firstField?.focus();
+      } else {
+        error(failure.message, true);
+      }
     }
   });
   updateFulfillment();
