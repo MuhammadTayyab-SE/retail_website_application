@@ -156,6 +156,7 @@ class CustomerWorkspaceTests(TestCase):
         self.assertContains(account, 'id="storefront-account-drawer"')
         self.assertContains(account, 'id="storefront-mobile-menu"')
         self.assertContains(account, 'class="customer-account-sidebar"')
+        self.assertContains(account, "catalog/storefront/account-menu.js")
         self.assertNotContains(account, 'id="rtsb-cart-float-menu"')
         self.assertContains(account, 'aria-controls="homepage-cart-drawer"')
         self.assertContains(account, 'href="/account/addresses/" aria-current="page"', count=3)
