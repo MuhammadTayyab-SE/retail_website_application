@@ -1159,6 +1159,54 @@
   border-radius: 12px;
 }
 .homepage-deals-collection .homepage-deal-add { margin: 0; }
+@media (min-width: 1025px) {
+  .homepage-deals-banner + .homepage-deals-collection {
+    container: weekly-deals / size;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 20rem;
+  }
+  .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-layout {
+    flex: 1;
+    min-block-size: 0;
+    grid-template-rows: minmax(15rem, 1fr);
+    overflow-y: auto;
+  }
+  .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid {
+    grid-template-columns: none;
+    grid-template-rows: minmax(15rem, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 2 * 16px) / 3);
+    overflow: auto;
+  }
+  .homepage-deals-collection .homepage-spotlight-product:only-child { grid-column: 1 / -1; }
+  .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid:has(> :only-child) {
+    grid-auto-columns: 100%;
+  }
+  .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid:has(> :nth-child(2):last-child) {
+    grid-auto-columns: calc((100% - 16px) / 2);
+  }
+  .homepage-deals-collection .homepage-spotlight-grid:focus-visible {
+    outline: 2px solid #19815b;
+    outline-offset: -2px;
+  }
+  @container weekly-deals (min-height: 36rem) {
+    .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid:has(> :nth-child(4)) {
+      grid-template-rows: repeat(2, minmax(15rem, 1fr));
+    }
+  }
+  .homepage-deals-banner + .homepage-deals-collection .storefront-product-card__media {
+    flex: 1 1 0;
+    min-block-size: 44px;
+  }
+  .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid .storefront-product-card__media {
+    max-block-size: 128px;
+  }
+  .homepage-deals-banner + .homepage-deals-collection .storefront-product-card__body {
+    flex: 0 0 auto;
+    margin-top: auto;
+  }
+}
 .woocommerce .homepage-deals-collection .storefront-product-card .homepage-deal-add:enabled:hover {
   background: #dceee0;
 }
