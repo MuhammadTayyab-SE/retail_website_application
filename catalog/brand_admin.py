@@ -122,6 +122,7 @@ class BrandAdmin(admin.ModelAdmin):
         response["X-Content-Type-Options"] = "nosniff"
         return response
 
+    @transaction.atomic
     def delete_view(self, request, object_id, extra_context=None):
         if request.method == "POST" and request.POST.get("post") != "yes":
             return HttpResponseBadRequest("Confirm deletion before submitting.")
