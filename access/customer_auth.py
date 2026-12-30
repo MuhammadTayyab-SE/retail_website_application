@@ -1,6 +1,8 @@
 import logging
+import secrets
 from datetime import timedelta
 from smtplib import SMTPException
+from threading import Thread
 from uuid import uuid4
 
 from django.conf import settings
@@ -8,24 +10,26 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
 from django.core.mail import send_mail
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.crypto import salted_hmac
+from django.utils.crypto import constant_time_compare, salted_hmac
 
 from access.audit import record
 from access.models import (
     CustomerAuthSettings,
     CustomerAuthThrottle,
+    CustomerEmailCode,
     CustomerEmailRequest,
     CustomerProfile,
 )
 
 logger = logging.getLogger(__name__)
 
-EMAIL_VERIFICATION_SALT = "customer-email-verification"
-EMAIL_VERIFICATION_SECONDS = 3600
+EMAIL_CODE_MINUTES = 10
+EMAIL_CODE_MAX_ATTEMPTS = 5
 EMAIL_CHANGE_SALT = "customer-email-change"
+EMAIL_CHANGE_SECONDS = 3600
 
 
 def normalize_email(value):
@@ -108,20 +112,37 @@ def register_customer(name, email, password, phone=""):
         raise
 
 
-def verification_token(profile):
-    return signing.dumps([profile.pk, profile.email], salt=EMAIL_VERIFICATION_SALT)
+def email_code_verifier(profile, code):
+    return salted_hmac(
+        "customer-email-code", f"{profile.pk}:{profile.email}:{code}", algorithm="sha256"
+    ).hexdigest()
 
 
-def verification_matches(profile, token):
-    if not profile or profile.email_verified_at:
-        return False
-    try:
-        value = signing.loads(
-            token, salt=EMAIL_VERIFICATION_SALT, max_age=EMAIL_VERIFICATION_SECONDS
+def verify_email_code(email, code):
+    with transaction.atomic():
+        # Locking the customer makes concurrent guesses count one at a time.
+        profile = (
+            customers()
+            .select_for_update(of=("self", "user"))
+            .filter(email=email, email_verified_at__isnull=True)
+            .first()
         )
-    except signing.BadSignature:
-        return False
-    return value == [profile.pk, profile.email]
+        current = CustomerEmailCode.objects.filter(customer=profile).first() if profile else None
+        if (
+            not current
+            or current.expires_at <= timezone.now()
+            or current.attempts >= EMAIL_CODE_MAX_ATTEMPTS
+        ):
+            return False
+        if not constant_time_compare(current.verifier, email_code_verifier(profile, code)):
+            current.attempts += 1
+            current.save(update_fields=("attempts",))
+            return False
+        profile.email_verified_at = timezone.now()
+        profile.save(update_fields=("email_verified_at",))
+        current.delete()
+        record("customer_email_verified", "access.customerprofile", profile.pk)
+    return True
 
 
 def email_key(email):
@@ -129,9 +150,22 @@ def email_key(email):
 
 
 def queue_account_email(profile, *, verify):
-    CustomerEmailRequest.objects.create(
+    job = CustomerEmailRequest.objects.create(
         customer=profile, email_key=email_key(profile.email), verify=verify
     )
+    if verify:
+        # Shoppers wait for the code, but sending it in the request would reveal by its
+        # duration which addresses have accounts. The scheduled command retries failures.
+        transaction.on_commit(
+            lambda: Thread(target=deliver_in_background, args=(job.pk,), daemon=True).start()
+        )
+
+
+def deliver_in_background(job_id):
+    try:
+        deliver_account_email(job_id)
+    finally:
+        connection.close()
 
 
 def queue_email_change(profile, *, previous_email=""):
@@ -154,21 +188,38 @@ def email_change_matches(profile, token):
     if not profile.pending_email or not profile.email_change_id:
         return False
     try:
-        proof = signing.loads(token, salt=EMAIL_CHANGE_SALT, max_age=EMAIL_VERIFICATION_SECONDS)
+        proof = signing.loads(token, salt=EMAIL_CHANGE_SALT, max_age=EMAIL_CHANGE_SECONDS)
     except signing.BadSignature:
         return False
     return proof == email_change_proof(profile)
 
 
-def send_account_email(profile, *, verify):
-    if verify:
-        path = reverse("customer:verify", args=[profile.pk, verification_token(profile)])
-        subject = "Verify your customer email"
-    else:
-        token = default_token_generator.make_token(profile.user)
-        path = reverse("customer:reset-confirm", args=[profile.pk, token])
-        subject = "Reset your customer password"
-    return send_customer_email(profile, profile.email, subject, path=path)
+def send_verification_code(profile):
+    code = f"{secrets.randbelow(10**6):06d}"
+    sent = send_customer_email(
+        profile,
+        profile.email,
+        "Verify your customer email",
+        message=f"Your verification code is {code}\n\n"
+        f"It expires in {EMAIL_CODE_MINUTES} minutes and can be used once. "
+        "If you did not request it, ignore this email and do not share the code.",
+    )
+    if sent:
+        CustomerEmailCode.objects.update_or_create(
+            customer=profile,
+            defaults={
+                "verifier": email_code_verifier(profile, code),
+                "expires_at": timezone.now() + timedelta(minutes=EMAIL_CODE_MINUTES),
+                "attempts": 0,
+            },
+        )
+    return sent
+
+
+def send_password_reset(profile):
+    token = default_token_generator.make_token(profile.user)
+    path = reverse("customer:reset-confirm", args=[profile.pk, token])
+    return send_customer_email(profile, profile.email, "Reset your customer password", path=path)
 
 
 def send_customer_email(profile, email, subject, *, path="", message="", link_window="one hour"):
@@ -212,16 +263,15 @@ def account_email_delivery(job, profile):
         not job.verify and not can_reset_password(profile)
     ):
         return True
-    return send_account_email(profile, verify=job.verify)
+    return send_verification_code(profile) if job.verify else send_password_reset(profile)
 
 
-def deliver_account_email():
+def deliver_account_email(job_id=None):
+    jobs = CustomerEmailRequest.objects.filter(available_at__lte=timezone.now())
+    if job_id is not None:
+        jobs = jobs.filter(pk=job_id)
     with transaction.atomic():
-        job = (
-            CustomerEmailRequest.objects.select_for_update(skip_locked=True)
-            .filter(available_at__lte=timezone.now())
-            .first()
-        )
+        job = jobs.select_for_update(skip_locked=True).first()
         if job is None:
             return False
         profile = customers().filter(pk=job.customer_id).first()

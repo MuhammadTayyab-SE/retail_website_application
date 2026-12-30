@@ -4,11 +4,9 @@
   <span class="storefront-tool-label"><small>Saved items</small><b>Wishlist</b></span>
 </a>
 <button type="button" class="item-icon rt-cart-float-inner rtsb-cart-float-menu storefront-header-cart" aria-label="Open cart" aria-haspopup="dialog" aria-controls="homepage-cart-drawer" aria-expanded="false">
-  <span class="rt-cart-icon" aria-hidden="true">
-    {% include 'catalog/home02/snapshot/cart-icon.html' %}
-    <span class="cart-number-wrapper" hidden><span class="rtsb-cart-icon-num">0</span></span>
-  </span>
-  <span class="storefront-tool-label storefront-tool-label--cart"><small>My cart</small><b data-header-cart-total>PKR 0.00</b></span>
+  <span class="rt-cart-icon" aria-hidden="true">{% include 'catalog/home02/snapshot/cart-icon.html' %}</span>
+  <span class="cart-number-wrapper" hidden><span class="rtsb-cart-icon-num">0</span></span>
+  <span class="storefront-tool-label"><small>My cart</small><b data-header-cart-total>PKR 0.00</b></span>
 </button>
 {% if user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
   {% if mobile_account %}

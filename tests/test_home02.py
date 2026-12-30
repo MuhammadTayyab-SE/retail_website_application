@@ -41,7 +41,11 @@ class Home02QARegressionTests(SimpleTestCase):
                 self.assertEqual(html.count('href="/" data-live-catalogue>Home</a>'), 2)
                 self.assertEqual(html.count('href="/shop/" data-live-shop>Shop</a>'), 2)
                 self.assertEqual(html.count('aria-label="Open cart"'), 2)
+                self.assertEqual(html.count('class="rtsb-cart-icon-num"'), 2)
                 self.assertEqual(html.count("data-header-cart-total"), 2)
+                self.assertEqual(
+                    html.count("<small>My cart</small><b data-header-cart-total>PKR 0.00</b>"), 2
+                )
                 self.assertEqual(html.count('aria-label="Shera Store home"'), 2)
                 for destination in (
                     "/deals/",

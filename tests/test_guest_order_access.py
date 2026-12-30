@@ -62,27 +62,77 @@ class GuestOrderAccessTests(TestCase):
             phone_verified_at=timezone.now() if phone else None,
         )
 
-    def test_generic_tracking_requires_email_possession_and_single_use_confirmation(self):
-        url = reverse("track-order")
-        self.assertEqual(self.track("wrong@example.test")["Location"], url)
+    def test_guest_tracking_shows_status_only_for_matching_reference_and_email(self):
+        from decimal import Decimal
+
+        self.order.total = Decimal("1234.00")
+        self.order.save(update_fields=("total",))
+        mismatch = self.track("wrong@example.test")
+        self.assertEqual(mismatch.status_code, 200)
+        self.assertContains(mismatch, "could not find an order matching")
+        # Submitted values stay in the form; no tracking result is shown.
+        self.assertNotContains(mismatch, "Current order status")
         self.assertFalse(OrderAccessChallenge.objects.exists())
-        self.assertNotContains(self.client.get(url, secure=True), self.order.number)
-        self.assertEqual(self.track()["Location"], url)
-        challenge = OrderAccessChallenge.objects.get()
-        self.assertIsNone(challenge.sent_at)
-        self.assertNotContains(self.client.get(url, secure=True), self.order.number)
-        link = self.email_link()
-        self.assertEqual(mail.outbox[-1].to, [EMAIL])
-        self.assertContains(self.client.get(link, secure=True), "Confirm order access")
-        self.assertNotContains(self.client.get(url, secure=True), self.order.number)
-        self.assertRedirects(
-            self.client.post(link, secure=True), url, fetch_redirect_response=False
+        found = self.track()
+        self.assertEqual(found.status_code, 200)
+        self.assertContains(found, self.order.number)
+        self.assertContains(found, "Order Confirmed")
+        self.assertContains(found, "Track another order")
+        self.assertNotContains(found, "Private address")
+        self.assertNotContains(found, PHONE)
+        self.assertNotContains(found, "1,234.00")
+        self.assertNotContains(found, "1234.00")
+        self.assertNotContains(found, "<dt>Payment method</dt>")
+
+    def test_guest_tracking_also_matches_signed_in_orders_by_reference_and_email(self):
+        user = get_user_model().objects.create_user("owner", email=EMAIL)
+        owned = Order.objects.create(
+            idempotency_key=uuid4(),
+            browser_owner=uuid4(),
+            request_fingerprint="synthetic",
+            user=user,
+            contact={"email": EMAIL, "phone": PHONE},
+            address={"address": "Private address"},
+            payment_method="cod",
+            status="shipped",
         )
-        confirmed = self.client.get(url, secure=True)
-        self.assertContains(confirmed, self.order.number)
-        self.assertContains(confirmed, "Order Confirmed")
-        self.assertNotContains(confirmed, "Private address")
-        self.assertContains(Client().post(link, secure=True), "invalid or expired")
+        found = self.client.post(
+            reverse("track-order"),
+            {"reference": owned.number, "email": EMAIL},
+            secure=True,
+        )
+        self.assertContains(found, owned.number)
+        self.assertContains(found, "Out for Delivery")
+        self.assertNotContains(found, "Private address")
+        self.assertNotContains(found, PHONE)
+
+    def test_guest_tracking_rejects_missing_and_invalid_fields(self):
+        url = reverse("track-order")
+        missing = self.client.post(url, {"reference": "", "email": ""}, secure=True)
+        self.assertContains(missing, "This field is required")
+        self.assertNotContains(missing, self.order.number)
+        invalid = self.client.post(
+            url, {"reference": self.order.number, "email": "not-an-email"}, secure=True
+        )
+        # The submitted reference is preserved in the form; no result is shown.
+        self.assertNotContains(invalid, "Current order status")
+        self.assertFalse(OrderAccessChallenge.objects.exists())
+
+    def test_expired_and_changed_contact_links_fail(self):
+        profile = self.customer("shopper", EMAIL)
+        self.client.force_login(profile.user)
+        route = reverse("customer:claim-order")
+        self.client.post(route, {"reference": self.order.number}, secure=True)
+        link = self.email_link()
+        self.order.contact = {"email": "changed@example.test", "phone": PHONE}
+        self.order.save(update_fields=("contact",))
+        self.assertContains(self.client.post(link, secure=True), "invalid or expired")
+        self.order.contact = {"email": EMAIL, "phone": PHONE}
+        self.order.save(update_fields=("contact",))
+        self.client.post(route, {"reference": self.order.number}, secure=True)
+        new_link = self.email_link()
+        OrderAccessChallenge.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertContains(self.client.post(new_link, secure=True), "invalid or expired")
 
     def test_verified_guest_progress_advances_when_admin_confirms_order(self):
         self.order.status = "placed"
@@ -115,17 +165,6 @@ class GuestOrderAccessTests(TestCase):
         self.assertEqual(steps["confirmed"], "completed")
         self.assertEqual(steps["processing"], "current")
         self.assertNotContains(response, "Private address")
-
-    def test_expired_and_changed_contact_links_fail(self):
-        self.track()
-        link = self.email_link()
-        self.order.contact = {"email": "changed@example.test", "phone": PHONE}
-        self.order.save(update_fields=("contact",))
-        self.assertContains(self.client.post(link, secure=True), "invalid or expired")
-        self.track("changed@example.test")
-        new_link = self.email_link()
-        OrderAccessChallenge.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
-        self.assertContains(self.client.post(new_link, secure=True), "invalid or expired")
 
     def test_claim_uses_verified_email_without_phone_and_preserves_snapshots(self):
         profile = self.customer("shopper", EMAIL)

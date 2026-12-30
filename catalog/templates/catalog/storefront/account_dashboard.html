@@ -32,7 +32,7 @@
     {% include 'catalog/storefront/account_order_progress.html' with steps=order_activity only %}
     <div class="customer-account-order-footer">
       <div><small>Order total</small><strong>PKR {{ active_order.total|floatformat:2 }}</strong></div>
-      <a class="customer-account-button" data-live-shop href="{{ active_url }}#order-timeline">{% include 'catalog/storefront/account_icon.html' with icon='truck' only %} Track order</a>
+      <a class="customer-account-button" data-live-shop href="{% url 'track-order' %}?filter=all&amp;order={{ active_order.public_id }}">{% include 'catalog/storefront/account_icon.html' with icon='truck' only %} Track order</a>
     </div>
   </section>
 {% endif %}

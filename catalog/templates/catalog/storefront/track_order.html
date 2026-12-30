@@ -1,21 +1,134 @@
 {% extends "catalog/storefront/account_form.html" %}
 
-{% block account_content %}
-  {% if tracked_order %}
-    <section class="customer-account-card">
-      <h2>{{ tracked_order.number }}</h2>
-      <p>{% include 'catalog/storefront/order_status_badge.html' with order=tracked_order label=order_status only %} · {{ tracked_order.payment_status|capfirst }}</p>
-      {% include "catalog/checkout/order_timeline.html" %}
-    </section>
-    <p><a data-live-shop href="{% url 'track-order' %}?new=1">Track another order</a></p>
-  {% elif form %}
-    <p>Enter the reference and email address from your order receipt.</p>
-    <form method="post" class="customer-form" data-live-form>
-      {% csrf_token %}{{ form.as_div }}
-      <button type="submit" data-live-shop>Send tracking link</button>
-    </form>
+{% block page_heading %}
+  {% if tracking_count is not None %}
+    <div class="ot-page-head">
+      <div><h1>Track your order</h1><p>View the latest delivery updates for your orders.</p></div>
+      <a class="customer-account-button customer-account-button--outline ot-page-head-btn" data-live-shop href="{% url 'customer:orders' %}">My orders</a>
+    </div>
   {% else %}
-    <p>Tracking email is temporarily unavailable.</p>
+    {{ block.super }}
   {% endif %}
-  <p><a data-live-shop href="{% url 'customer:orders' %}">See orders linked to your account</a></p>
+{% endblock %}
+
+{% block account_content %}
+  {% if selected_order %}
+    <div class="ot-layout">
+      <section class="customer-account-card ot-orders">
+        <div class="ot-orders-head">
+          <h2>Your orders</h2>
+          <span class="ot-count">{{ tracking_count }}</span>
+        </div>
+        <form method="get" action="{% url 'track-order' %}" class="ot-mobile-select" data-live-form>
+          <input type="hidden" name="filter" value="all">
+          <div class="ot-mobile-head"><h2>Select order</h2><span class="ot-count">{{ tracking_active_count }} active</span></div>
+          <label class="ot-sr" for="tracking-order-select">Select order</label>
+          <select id="tracking-order-select" name="order" onchange="window.location.search='filter=all&order='+this.value">
+            {% for order in tracking_all_orders %}
+              <option value="{{ order.public_id }}" {% if order.public_id == selected_order.public_id %}selected{% endif %}>#{{ order.number }} &middot; {{ order.customer_status }}</option>
+            {% endfor %}
+          </select>
+          <noscript><button type="submit">View order</button></noscript>
+        </form>
+        <div class="ot-tabs" role="group" aria-label="Order filter">
+          <a data-live-shop href="?filter=active{% if tracking_query %}&q={{ tracking_query|urlencode }}{% endif %}"{% if tracking_tab == 'active' %} aria-current="true"{% endif %}>Active</a>
+          <a data-live-shop href="?filter=past{% if tracking_query %}&q={{ tracking_query|urlencode }}{% endif %}"{% if tracking_tab == 'past' %} aria-current="true"{% endif %}>Past</a>
+          <a data-live-shop href="?filter=all{% if tracking_query %}&q={{ tracking_query|urlencode }}{% endif %}"{% if tracking_tab == 'all' %} aria-current="true"{% endif %}>All</a>
+        </div>
+        <form method="get" action="{% url 'track-order' %}" class="ot-search" data-live-form>
+          <input type="hidden" name="filter" value="{{ tracking_tab }}">
+          <label class="ot-sr" for="tracking-q">Search order number</label>
+          <input id="tracking-q" name="q" value="{{ tracking_query }}" placeholder="Search order number" autocomplete="off">
+        </form>
+        <div class="ot-choices">
+          {% for order in tracking_orders %}
+            <a data-live-shop class="ot-choice{% if order.public_id == selected_order.public_id %} is-active{% endif %}" href="?filter={{ tracking_tab }}{% if tracking_query %}&q={{ tracking_query|urlencode }}{% endif %}&order={{ order.public_id }}" aria-current="{% if order.public_id == selected_order.public_id %}true{% else %}false{% endif %}">
+              <strong>#{{ order.number }}</strong>
+              <span>{{ order.created_at|date:'j M Y' }} &middot; PKR {{ order.total|floatformat:2 }}</span>
+              {% include 'catalog/storefront/order_status_badge.html' with order=order label=order.customer_status|default:order.status only %}
+            </a>
+          {% empty %}
+            <p class="customer-account-empty">No orders found. Choose a different filter or order number.</p>
+          {% endfor %}
+        </div>
+      </section>
+      <div class="ot-detail">
+        {% include "catalog/checkout/order_tracking_detail.html" %}
+        <section class="customer-account-card ot-card">
+          <h2>Order information</h2>
+          <dl class="ot-meta-grid">
+            <div><dt>Order number</dt><dd>#{{ tracked_order.number }}</dd></div>
+            <div><dt>Order date</dt><dd>{{ tracked_order.created_at|date:'j M Y, H:i' }}</dd></div>
+            <div><dt>Delivery method</dt><dd>{{ tracked_order.get_delivery_method_display }}</dd></div>
+            <div><dt>Payment method</dt><dd>{{ tracked_order.payment_method }}</dd></div>
+            <div><dt>Payment status</dt><dd>{{ tracked_order.payment_status|capfirst }}</dd></div>
+            <div><dt>Order total</dt><dd>PKR {{ tracked_order.total|floatformat:2 }}</dd></div>
+          </dl>
+          <div class="customer-account-actions ot-actions">
+            <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:order-detail' tracked_order.public_id %}">View order details</a>
+            <a class="customer-account-button customer-account-button--outline" href="{% url 'checkout-receipt' tracked_order.public_id %}" download>Download summary</a>
+          </div>
+        </section>
+      </div>
+    </div>
+  {% elif tracking_orders is not None and not tracked_order and tracking_count is not None %}
+    {% if tracking_count == 0 %}
+      <section class="customer-account-card ot-empty">
+        <h2>No orders yet</h2>
+        <p>When you place an order, its tracking details will appear here.</p>
+        <p><a class="customer-account-button" data-live-shop href="{% url 'shop' %}">Continue shopping</a></p>
+      </section>
+    {% else %}
+      <section class="customer-account-card ot-empty">
+        <h2>No orders found</h2>
+        <p>Choose a different filter or order number.</p>
+        <p><a data-live-shop href="{% url 'track-order' %}">Clear filters</a></p>
+      </section>
+    {% endif %}
+  {% elif tracked_order %}
+    <section class="ot-guest-result">
+      <div class="ot-guest-head">
+        <div><h2>Order status</h2><p>Here is the latest update for your guest order.</p></div>
+        <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'track-order' %}?new=1">Track another order</a>
+      </div>
+      {% include "catalog/checkout/order_tracking_detail.html" %}
+      <section class="customer-account-card ot-card">
+        <h2>Order information</h2>
+        <dl class="ot-meta-grid">
+          <div><dt>Order number</dt><dd>#{{ tracked_order.number }}</dd></div>
+          <div><dt>Order date</dt><dd>{{ tracked_order.created_at|date:'j M Y, H:i' }}</dd></div>
+          <div><dt>Current status</dt><dd>{% include 'catalog/storefront/order_status_badge.html' with order=tracked_order label=order_status only %}</dd></div>
+          <div><dt>Last updated</dt><dd>{{ last_updated|date:'j M Y, H:i' }}</dd></div>
+        </dl>
+        <p class="ot-note">Guest lookup shows status only. Sign in or use the secure link in your order confirmation email for full order details.</p>
+        <p class="customer-account-actions">
+          <a data-live-shop href="{% url 'storefront-contact' %}">Help Center</a>
+          <a data-live-shop href="{% url 'customer:login' %}">Sign in</a>
+        </p>
+      </section>
+    </section>
+  {% else %}
+    <section class="customer-account-card ot-guest-card">
+      <h2>Find your order</h2>
+      <p>Use the details from your order confirmation email.</p>
+      <form method="post" class="customer-form ot-guest-form" data-live-form>
+        {% csrf_token %}
+        {% if tracking_error %}<p class="errorlist" role="alert">{{ tracking_error }}</p>{% endif %}
+        <div>
+          <label for="{{ form.reference.id_for_label }}">Order number *</label>
+          {{ form.reference }}
+          {% if form.reference.errors %}{{ form.reference.errors }}{% endif %}
+          <span class="helptext">You can find your order number (for example SHR-XXXXXXXXXXXX) in your confirmation email or receipt.</span>
+        </div>
+        <div>
+          <label for="{{ form.email.id_for_label }}">Email address *</label>
+          {{ form.email }}
+          {% if form.email.errors %}{{ form.email.errors }}{% endif %}
+          <span class="helptext">Use the email address entered at checkout.</span>
+        </div>
+        <button type="submit" data-live-shop>Track order</button>
+      </form>
+      <p>Already have an account? <a data-live-shop href="{% url 'customer:login' %}">Sign in</a></p>
+    </section>
+  {% endif %}
 {% endblock %}

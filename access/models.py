@@ -171,6 +171,18 @@ class CheckoutPhoneChallenge(models.Model):
         default_permissions = ()
 
 
+class CustomerEmailCode(models.Model):
+    customer = models.OneToOneField(
+        CustomerProfile, on_delete=models.CASCADE, primary_key=True, related_name="email_code"
+    )
+    verifier = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        default_permissions = ()
+
+
 class CustomerEmailRequest(models.Model):
     class Purpose(models.TextChoices):
         EMAIL_CHANGE = "change", "Verify new address"
