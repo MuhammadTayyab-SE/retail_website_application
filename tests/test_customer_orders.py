@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -13,6 +13,7 @@ from catalog.models import StockMovement
 from checkout.fulfilment import ORDER_STATUSES
 from checkout.models import Order
 from checkout.services import place_order, policy_totals, priced_items, quote_snapshot
+from config.dashboard import STORE_TIMEZONE
 from tests.test_checkout import details, fixture
 
 
@@ -83,7 +84,7 @@ class CustomerOrderHistoryTests(TestCase):
         response = self.client.get(url, {"page": 2}, secure=True)
         self.assertEqual(list(response.context["orders"]), newest[10:])
         self.assertContains(response, self.order.number)
-        start = timezone.localtime(self.order.created_at).date().isoformat()
+        start = timezone.localtime(self.order.created_at, STORE_TIMEZONE).date().isoformat()
         self.assertContains(
             self.client.get(url, {"start": start}, secure=True),
             f'href="?start={start}&amp;page=2"',
@@ -153,7 +154,7 @@ class CustomerOrderHistoryTests(TestCase):
                     [(status, ORDER_STATUSES[status]) for status in statuses],
                 )
                 order = orders[min(statuses)]
-                day = timezone.localtime(order.created_at).date()
+                day = timezone.localtime(order.created_at, STORE_TIMEZONE).date()
                 combined = {
                     "status": group,
                     "q": order.number,
@@ -194,7 +195,7 @@ class CustomerOrderHistoryTests(TestCase):
 
     def test_history_date_filters_keep_values_and_report_an_invalid_range(self):
         url = reverse("customer:orders")
-        same_day = timezone.localtime(self.order.created_at).date()
+        same_day = timezone.localtime(self.order.created_at, STORE_TIMEZONE).date()
         next_day = same_day + timedelta(days=1)
         query = {"q": self.order.number, "start": same_day.isoformat(), "end": same_day.isoformat()}
         response = self.client.get(url, query, secure=True)
@@ -211,6 +212,20 @@ class CustomerOrderHistoryTests(TestCase):
             url, {"q": "", "status": "", "start": "", "end": ""}, secure=True
         )
         self.assertNotContains(response, "Clear filters")
+
+    def test_order_times_and_date_filters_use_the_store_timezone(self):
+        placed = datetime(2026, 12, 30, 19, 23, tzinfo=UTC)
+        Order.objects.filter(pk=self.order.pk).update(created_at=placed)
+        history = reverse("customer:orders")
+        detail = self.client.get(self.detail_url(), secure=True)
+        self.assertContains(detail, "31 Dec 2026, 12:23 AM PKT")
+        # Once in Order progress and once in Order activity.
+        self.assertContains(detail, ">31 Dec 2026, 00:23</time>", count=2)
+        for url in (history, reverse("customer:home")):
+            self.assertContains(self.client.get(url, secure=True), "31 Dec 2026")
+        for day, count in (("2026-12-31", 1), ("2026-12-30", 0)):
+            response = self.client.get(history, {"start": day, "end": day}, secure=True)
+            self.assertEqual(response.context["orders"].paginator.count, count)
 
     def test_timeline_uses_recorded_events_and_item_snapshots(self):
         original_item = self.order.items.get()
