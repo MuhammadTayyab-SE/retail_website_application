@@ -637,12 +637,12 @@
           const template = document.createElement('template');
           template.innerHTML = await response.text();
           const section = template.content.firstElementChild;
-          const carousel = section?.querySelector('.rtsb-carousel-slider');
-          if (!section?.matches('.homepage-category-section') || !carousel) {
+          const carousels = section?.querySelectorAll('.rtsb-carousel-slider');
+          if (!section?.matches('.homepage-category-section') || !carousels.length) {
             throw new Error('Invalid category section');
           }
           loader.before(section);
-          initializeProductCarousel(carousel);
+          carousels.forEach(initializeProductCarousel);
           keepCategoryArtworkClickable();
         }
         urls.shift();

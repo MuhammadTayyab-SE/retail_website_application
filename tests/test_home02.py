@@ -1,8 +1,10 @@
 from decimal import Decimal
 
 from django.core.paginator import Paginator
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 
@@ -251,6 +253,66 @@ class Home02DatabaseTests(TestCase):
         filtered = self.client.get(reverse("home"), {"q": "apple"})
         self.assertEqual(filtered.context["homepage_category_section_urls"], [])
 
+    def section_rows(self, response):
+        return [
+            (row["category"], [product.name for product in row["products"]])
+            for row in response.context["rows"]
+        ]
+
+    def test_category_section_shows_one_unnamed_row_per_child_category(self):
+        rice = Category.objects.create(name="Live rice", parent=self.parent, position=2)
+        oil = Category.objects.create(name="Live oil", parent=self.parent, position=1)
+        Category.objects.create(name="Live empty", parent=self.parent)
+        hidden = Category.objects.create(name="Live hidden", parent=self.parent, is_active=False)
+        create_product(name="Basmati", category=rice)
+        create_product(name="Sunflower", category=oil)
+        olive = Category.objects.create(name="Live olive oil", parent=oil)
+        create_product(name="Extra virgin", category=olive)
+        # Products saved before their category became a parent stay on that parent.
+        gift = create_product(name="Gift box", category=rice)
+        Product.objects.filter(pk=gift.pk).update(category=self.parent)
+        create_product(name="Secret", category=hidden)
+
+        response = self.client.get(reverse("homepage-category-section", args=[self.parent.pk]))
+        self.assertEqual(
+            self.section_rows(response),
+            [
+                (oil, ["Extra virgin", "Sunflower"]),
+                (rice, ["Basmati"]),
+                (self.parent, ["Gift box"]),
+            ],
+        )
+        html = response.content.decode()
+        self.assertEqual(html.count("<h2"), 1)
+        self.assertEqual(html.count("rtsb-carousel-slider"), 3)
+        self.assertInHTML(
+            f'<h2 id="homepage-category-{self.parent.pk}" class="entry-title">Live food</h2>', html
+        )
+        self.assertNotContains(response, "Secret")
+
+    def test_category_section_counts_a_product_with_several_variants_once(self):
+        for index in range(12):
+            product = create_product(name=f"Apple {index:02}", category=self.category)
+            product.variants.create(sku=f"SECOND-{index}", regular_price=Decimal("5"))
+        response = self.client.get(reverse("homepage-category-section", args=[self.parent.pk]))
+        self.assertEqual(
+            self.section_rows(response),
+            [(self.category, [f"Apple {index:02}" for index in range(12)])],
+        )
+
+    def test_category_section_queries_do_not_grow_with_rows(self):
+        url = reverse("homepage-category-section", args=[self.parent.pk])
+        create_product(name="Apple", category=self.category)
+        with CaptureQueriesContext(connection) as one_row:
+            self.client.get(url)
+        for index in range(4):
+            child = Category.objects.create(name=f"Child {index}", parent=self.parent)
+            create_product(name=f"Item {index}", category=child)
+        with CaptureQueriesContext(connection) as five_rows:
+            response = self.client.get(url)
+        self.assertEqual(len(response.context["rows"]), 5)
+        self.assertEqual(len(five_rows), len(one_row))
+
     def test_category_section_limits_visible_descendant_products(self):
         child = Category.objects.create(name="Live citrus", parent=self.category)
         products = [
@@ -262,7 +324,10 @@ class Home02DatabaseTests(TestCase):
 
         url = reverse("homepage-category-section", args=[self.parent.pk])
         response = self.client.get(url)
-        self.assertEqual(response.context["products"], products[:24])
+        self.assertEqual(
+            self.section_rows(response),
+            [(self.category, [product.name for product in products[:12]])],
+        )
         self.assertContains(response, f"/shop/?category={self.parent.pk}")
         self.assertNotContains(response, "swiper-button-next")
         self.assertNotContains(response, "Outside product")

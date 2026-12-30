@@ -1,6 +1,18 @@
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, Exists, F, Q, When, prefetch_related_objects
+from django.db.models import (
+    Case,
+    Count,
+    Exists,
+    F,
+    IntegerField,
+    Q,
+    Value,
+    When,
+    Window,
+    prefetch_related_objects,
+)
+from django.db.models.functions import RowNumber
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -25,6 +37,7 @@ from catalog.storefront_pages import POLICY_PAGES_BY_SLUG
 from config.admin import site
 
 HOMEPAGE_CAROUSEL_SIZE = 24
+HOMEPAGE_CATEGORY_ROW_SIZE = 12
 DIRECTORY_PAGE_SIZE = 20
 
 
@@ -247,26 +260,59 @@ def homepage_category_section(request, pk):
     )
     if category is None:
         raise Http404
-    scope = storefront_category_scope(categories, pk)
-    products = list(
-        Product.objects.visible(category_ids=scope).prefetch_related(VARIANTS_WITH_STOCK)[
-            :HOMEPAGE_CAROUSEL_SIZE
-        ]
-    )
-    if not products:
+    rows = homepage_category_rows(categories, category)
+    if not rows:
         return HttpResponse(status=204)
-    for product in products:
-        product.homepage_category = category
     banners = resolve_banners(categories, category_id=category.pk, known_products=True)
     return render(
         request,
         "catalog/home02/dynamic/category-section.html",
         {
             "category": category,
-            "products": products,
+            "rows": rows,
             "category_banners": banners.get(CATEGORY_RAIL),
         },
     )
+
+
+def homepage_category_rows(categories, root):
+    """Return one bounded product row per populated direct child of a root category."""
+    # Deeper categories join their direct child's row; the root's own products come last.
+    row_ids = {root.pk: root.pk}
+    rows = {}
+    for entry in categories:
+        category = entry["category"]
+        if category.parent_id == root.pk:
+            row_ids[category.pk] = category.pk
+            rows[category.pk] = {"category": category, "products": []}
+        elif category.parent_id in row_ids:
+            row_ids[category.pk] = row_ids[category.parent_id]
+    rows[root.pk] = {"category": root, "products": []}
+    # The subquery keeps the variant join from numbering a product more than once.
+    products = (
+        Product.objects.filter(
+            pk__in=Product.objects.visible(category_ids=row_ids).order_by().values("pk")
+        )
+        .annotate(
+            row_id=Case(
+                *[When(category_id=pk, then=Value(row_id)) for pk, row_id in row_ids.items()],
+                output_field=IntegerField(),
+            )
+        )
+        .annotate(
+            row_position=Window(
+                RowNumber(), partition_by=F("row_id"), order_by=[F("name").asc(), F("pk").asc()]
+            )
+        )
+        .filter(row_position__lte=HOMEPAGE_CATEGORY_ROW_SIZE)
+        .select_related("category")
+        .prefetch_related(VARIANTS_WITH_STOCK)
+        .order_by("name", "pk")
+    )
+    for product in products:
+        product.homepage_category = root
+        rows[product.row_id]["products"].append(product)
+    return [row for row in rows.values() if row["products"]]
 
 
 @require_safe
