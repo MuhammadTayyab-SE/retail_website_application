@@ -267,31 +267,18 @@ class AdminVisualIntegrationTests(TestCase):
                 self.assertContains(response, f'aria-label="Delete {escape(item.name)}"')
                 self.assertContains(response, 'viewBox="0 0 24 24"')
 
-    def test_category_lists_pin_names_and_hide_photos_on_mobile_and_tablet(self):
+    def test_category_lists_use_shared_cards_and_keep_row_controls(self):
         for url in (
             reverse("admin:catalog_category_changelist"),
             reverse("admin:catalog_parent_categories"),
         ):
             with self.subTest(url=url):
                 response = self.client.get(url)
-                self.assertContains(
-                    response,
-                    ".column-photo_thumbnail,.retail-admin.model-category.change-list "
-                    "#result_list .field-photo_thumbnail { display:none; }",
-                )
-                self.assertContains(
-                    response,
-                    ".column-name,.retail-admin.model-category.change-list #result_list "
-                    ".field-name { position:sticky; left:0; border-right:1px solid #dce8e3;",
-                )
-                self.assertContains(
-                    response,
-                    ".retail-admin.model-category.change-list #result_list .field-name { width:18%; }",
-                )
-                self.assertContains(
-                    response,
-                    ".retail-admin.model-category.change-list #result_list .field-name { width:14%; }",
-                )
+                self.assertContains(response, "catalog/admin/list-pages.css")
+                self.assertContains(response, '<div class="list-cards">')
+                self.assertContains(response, 'name="form-0-position"')
+                self.assertContains(response, 'class="field-name"')
+                self.assertNotContains(response, ".field-name { position:sticky;")
                 self.assertContains(
                     response,
                     ".retail-admin #header { position:sticky; top:0; z-index:30;",
