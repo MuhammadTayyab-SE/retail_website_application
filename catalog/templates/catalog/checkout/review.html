@@ -1,0 +1,186 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review your order — Shera Store</title>
+  {% include 'catalog/home02/snapshot/styles.html' %}
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=105">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=10">
+  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=70"></script>
+  <script defer src="{% static 'catalog/checkout/review.js' %}?v=2"></script>
+</head>
+{% include 'catalog/home02/snapshot/header.html' %}
+<main class="checkout-page checkout-page--review">
+  <div class="container">
+    <div class="checkout-heading">
+      <div>
+        <p class="checkout-eyebrow">ALMOST THERE</p>
+        <h1>Review your order</h1>
+        <p>Check your details and total before placing your order.</p>
+      </div>
+      <a href="{% url 'checkout' %}" class="checkout-back" data-live-catalogue>Edit checkout details</a>
+    </div>
+    <ol class="checkout-progress" aria-label="Checkout progress">
+      <li class="is-complete"><span aria-hidden="true">&#10003;</span><span>Cart</span></li>
+      <li class="is-complete"><a class="checkout-progress-link" href="{% url 'checkout' %}" data-live-catalogue><span aria-hidden="true">&#10003;</span><span>Checkout</span></a></li>
+      <li aria-current="step" class="is-current"><span aria-hidden="true">3</span><span>Review</span></li>
+      <li><span aria-hidden="true">4</span><span>Complete</span></li>
+    </ol>
+    <div id="review-feedback" class="{% if review_error %}review-feedback--error{% elif quote_updated %}review-feedback--warning{% endif %}" role="alert" tabindex="-1"{% if not review_error and not quote_updated %} hidden{% endif %}>
+      {% if review_error %}{{ review_error }}{% elif quote_updated %}Prices or delivery charges were refreshed. Please review the updated total before placing your order.{% endif %}
+    </div>
+    {% if review_error %}
+      <section class="checkout-section review-empty" aria-labelledby="review-unavailable-title">
+        <h2 id="review-unavailable-title">This review could not be loaded</h2>
+        <p>Return to checkout to confirm your details and refresh the order summary.</p>
+        <a class="review-primary-link" href="{% url 'checkout' %}">Back to checkout</a>
+      </section>
+    {% else %}
+    <div class="checkout-layout review-layout">
+      <div class="checkout-sections review-sections">
+        <section class="checkout-section" aria-labelledby="review-contact-title">
+          <div class="checkout-section-heading review-section-heading">
+            <div>
+              <h2 id="review-contact-title"><span>1</span> Contact information</h2>
+              <p>The details we will use for your order updates.</p>
+            </div>
+            <a href="{% url 'checkout' %}" class="review-edit-link" data-live-catalogue>Edit</a>
+          </div>
+          <dl class="review-details review-details--rows">
+            <div><dt>Full name</dt><dd>{{ details.first_name }} {{ details.last_name }}</dd></div>
+            <div><dt>Email address</dt><dd>{{ details.email }}</dd></div>
+            <div><dt>Phone number</dt><dd>{{ details.phone }}</dd></div>
+          </dl>
+        </section>
+
+        <section class="checkout-section" aria-labelledby="review-address-title">
+          <div class="checkout-section-heading review-section-heading">
+            <div>
+              <h2 id="review-address-title"><span>2</span> {% if is_pickup %}Pickup details{% else %}Delivery address{% endif %}</h2>
+              <p>{% if is_pickup %}You will collect this order from the store.{% else %}Where your groceries will be delivered.{% endif %}</p>
+            </div>
+            <a href="{% url 'checkout' %}" class="review-edit-link" data-live-catalogue>Edit</a>
+          </div>
+          <dl class="review-details review-details--rows">
+            {% if is_pickup %}
+              <div><dt>Fulfillment</dt><dd>Store Pickup</dd></div>
+              <div><dt>Pickup note</dt><dd>The store will confirm when your order is ready for collection.</dd></div>
+            {% else %}
+              <div><dt>Street address</dt><dd>{{ details.address }}</dd></div>
+              {% if details.landmark %}<div><dt>Apartment / landmark</dt><dd>{{ details.landmark }}</dd></div>{% endif %}
+              <div><dt>City</dt><dd>{{ details.city }}</dd></div>
+              {% if details.postal_code %}<div><dt>Postal code</dt><dd>{{ details.postal_code }}</dd></div>{% endif %}
+            {% endif %}
+            {% if details.notes %}<div><dt>Delivery instructions</dt><dd>{{ details.notes|linebreaksbr }}</dd></div>{% endif %}
+          </dl>
+        </section>
+
+        <section class="checkout-section" aria-labelledby="review-billing-title">
+          <div class="checkout-section-heading review-section-heading">
+            <div>
+              <h2 id="review-billing-title"><span>3</span> Billing address</h2>
+              <p>{% if details.billing_same_as_delivery %}Same as delivery address.{% else %}The billing address for this order.{% endif %}</p>
+            </div>
+            <a href="{% url 'checkout' %}" class="review-edit-link" data-live-catalogue>Edit</a>
+          </div>
+          <dl class="review-details review-details--rows">
+            <div><dt>Name</dt><dd>{{ details.billing_first_name }} {{ details.billing_last_name }}</dd></div>
+            <div><dt>Address</dt><dd>{% if details.billing_address %}{{ details.billing_address }}{% else %}<span class="review-muted">Same as delivery / pickup details</span>{% endif %}</dd></div>
+            {% if details.billing_landmark %}<div><dt>Apartment / landmark</dt><dd>{{ details.billing_landmark }}</dd></div>{% endif %}
+            {% if details.billing_city %}<div><dt>City</dt><dd>{{ details.billing_city }}</dd></div>{% endif %}
+            {% if details.billing_postal_code %}<div><dt>Postal code</dt><dd>{{ details.billing_postal_code }}</dd></div>{% endif %}
+          </dl>
+        </section>
+
+        <section class="checkout-section" aria-labelledby="review-payment-title">
+          <div class="checkout-section-heading review-section-heading">
+            <div>
+              <h2 id="review-payment-title"><span>4</span> Delivery and payment</h2>
+              <p>Confirm the method and payment details for this order.</p>
+            </div>
+            <a href="{% url 'checkout' %}" class="review-edit-link" data-live-catalogue>Edit</a>
+          </div>
+          <dl class="review-details review-details--rows">
+            <div><dt>Delivery method</dt><dd>{{ delivery_label }}</dd></div>
+            <div><dt>Payment method</dt><dd>{{ payment_label }}</dd></div>
+            {% if transaction_id %}<div><dt>Transaction ID</dt><dd><span class="review-transaction-id">{{ transaction_id }}</span></dd></div>{% endif %}
+          </dl>
+        </section>
+      </div>
+
+      <aside class="checkout-summary review-summary" aria-labelledby="review-summary-title">
+        <div class="checkout-summary-heading">
+          <div class="checkout-summary-title-copy">
+            <h2 id="review-summary-title">Order summary</h2>
+            <span>Total items in cart: {{ item_count }}</span>
+          </div>
+          <a href="{% url 'checkout' %}" class="review-edit-link" data-open-cart data-live-catalogue>Edit cart</a>
+        </div>
+        <div id="checkout-items" class="review-order-items">
+          {% for item in review_lines %}
+          <div class="checkout-order-item review-order-item">
+            <div class="checkout-order-photo">
+              {% if item.image %}<img src="{{ item.image }}" alt="{{ item.name }}" loading="lazy">{% else %}<span>No photo</span>{% endif %}
+            </div>
+            <div class="checkout-order-details">
+              <h3>{{ item.name }}</h3>
+              {% if item.sku %}<p class="review-item-sku">SKU: {{ item.sku }}</p>{% endif %}
+              <div class="checkout-order-prices">
+                {% if item.line_discount > 0 %}<del>PKR {{ item.regular_price|floatformat:2 }}</del>{% endif %}
+                <strong>PKR {{ item.unit_price|floatformat:2 }}</strong>
+              </div>
+              <p class="review-item-meta">Quantity: {{ item.quantity_label }}</p>
+              {% if item.line_discount > 0 %}<p class="review-item-saving">Item discount: -PKR {{ item.line_discount|floatformat:2 }}</p>{% endif %}
+              {% include 'catalog/checkout/bundle_contents.html' %}
+            </div>
+            <div class="review-line-total">
+              <span>Line total</span>
+              <strong>PKR {{ item.line_total|floatformat:2 }}</strong>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <dl class="checkout-totals review-totals">
+          <div><dt>Items subtotal</dt><dd>PKR {{ gross_total|floatformat:2 }}</dd></div>
+          {% if item_discount > 0 %}<div class="review-saving-row"><dt>Item discount</dt><dd>-PKR {{ item_discount|floatformat:2 }}</dd></div>{% endif %}
+          <div><dt>Subtotal after discounts</dt><dd>PKR {{ totals.subtotal|floatformat:2 }}</dd></div>
+          <div><dt>{% if is_pickup %}Pickup fee{% else %}Delivery fee{% endif %}</dt><dd>{% if totals.delivery_fee == 0 %}Free{% else %}PKR {{ totals.delivery_fee|floatformat:2 }}{% endif %}</dd></div>
+          {% if totals.tax > 0 %}<div><dt>Tax</dt><dd>PKR {{ totals.tax|floatformat:2 }}</dd></div>{% endif %}
+          <div class="checkout-grand-total"><dt>Grand total</dt><dd>PKR {{ totals.total|floatformat:2 }}</dd></div>
+        </dl>
+
+        <form id="review-place-form" class="review-place-form" data-place-url="{% url 'checkout-place' %}" data-checkout-url="{% url 'checkout' %}" data-review-items="{{ review_items_json|force_escape }}">
+          {% csrf_token %}
+          <fieldset class="review-agreements">
+            <legend>Before placing your order</legend>
+            <p class="review-agreements-copy">Please confirm that you agree to our store policies.</p>
+            <label class="review-agreement">
+              <input type="checkbox" name="accept_terms" value="1" required>
+              <span>I agree to the <a href="{% url 'legal-page' 'terms-of-use' %}" target="_blank" rel="noopener">Terms &amp; Conditions</a>.</span>
+            </label>
+            <label class="review-agreement">
+              <input type="checkbox" name="accept_returns" value="1" required>
+              <span>I agree to the <a href="{% url 'legal-page' 'returns-and-exchanges' %}" target="_blank" rel="noopener">Return Policy</a>.</span>
+            </label>
+            <p class="review-agreement-error" id="review-agreement-error" role="alert" hidden></p>
+          </fieldset>
+          <p class="review-submit-note" id="review-submit-note">By placing your order, you confirm your details and the total shown above.</p>
+          <button type="submit" id="review-place-order" class="review-place-button">Place order</button>
+          <p class="review-secure"><i class="fas fa-lock" aria-hidden="true"></i><span>Secure checkout</span></p>
+          {% if quote_updated %}<p class="review-refresh-note">Prices or delivery charges were refreshed. The total shown above is current. Confirm it before placing your order.</p>{% endif %}
+        </form>
+      </aside>
+    </div>
+    {% endif %}
+  </div>
+</main>
+</div>
+{% include 'catalog/home02/snapshot/overlays.html' %}
+<dialog id="snapshot-dialog" aria-labelledby="snapshot-dialog-title"><button class="snapshot-dialog-close" aria-label="Close">&times;</button><h2 id="snapshot-dialog-title"></h2><p id="snapshot-dialog-message"></p></dialog>
+<div id="snapshot-status" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

@@ -22,7 +22,10 @@ function editor(original = '') {
     'input[name$="-clear"]': clear };
   const revoked = [], created = [], windowEvents = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../catalog/static/catalog/admin/brands.js'), 'utf8'), {
-    document: { querySelectorAll: () => [{ querySelector: selector => nodes[selector] }] },
+    document: {
+      querySelectorAll: selector => selector === '[data-brand-editor]' ? [{ querySelector: item => nodes[item] }] : [],
+      getElementById: () => null, addEventListener() {},
+    },
     window: { addEventListener(type, callback) { windowEvents[type] = callback; } },
     URL: { createObjectURL(file) { created.push(file); return `blob:brand-${created.length}`; },
       revokeObjectURL(url) { revoked.push(url); } }, queueMicrotask,

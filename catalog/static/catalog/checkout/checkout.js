@@ -4,10 +4,20 @@
   const form = document.querySelector('#checkout-form');
   const submit = document.querySelector('#checkout-submit');
   const feedback = document.querySelector('#checkout-feedback');
+  const bankDetails = document.querySelector('#checkout-bank-details');
+  const bankIdStatus = document.querySelector('#checkout-bank-id-status');
+  const bankIdButton = document.querySelector('[data-open-transaction-dialog]');
+  const paymentRequirement = document.querySelector('#checkout-payment-requirement');
+  const transactionDialog = document.querySelector('#checkout-transaction-dialog');
+  const transactionError = document.querySelector('#checkout-transaction-error');
+  const transactionInput = form.elements.payment_transaction_id || document.querySelector('#id_payment_transaction_id');
+  const transactionSave = document.querySelector('#checkout-transaction-save');
   const money = value => value == null || !Number.isFinite(Number(value)) ? 'Pending' : `PKR ${Number(value).toFixed(2)}`;
   let quoteVersion = 0;
   let quoting = false;
   let placing = false;
+  let quoteReady = false;
+  let savedTransactionId = (transactionInput?.value || '').trim();
   let lastQuotedCart = '';
   let quoteToken = '';
   const knownStock = new Map();
@@ -131,7 +141,7 @@
   function renderSummary(data) {
     const host = document.querySelector('#checkout-items');
     const focusAction = document.activeElement?.dataset?.checkoutAction;
-    const focusId = document.activeElement?.closest('[data-checkout-id]')?.dataset.checkoutId;
+    const focusId = document.activeElement?.closest('[data-checkout-id]')?.dataset?.checkoutId;
     host.replaceChildren();
     const count = quantities.count(data.items);
     data.items.forEach(item => {
@@ -217,9 +227,16 @@
     document.querySelector('#checkout-clear-cart').disabled = !count || placing;
     document.querySelector('#checkout-subtotal').textContent = money(data.subtotal);
     const shipping = document.querySelector('#checkout-delivery-fee');
+    const shippingRow = document.querySelector('#checkout-delivery-fee-row');
+    const shippingLabel = document.querySelector('#checkout-delivery-fee-label');
+    const isPickup = (data.delivery_method || form.elements.delivery_method?.value) === 'pickup';
     const freeShipping = data.delivery_fee != null && Number(data.delivery_fee) === 0;
-    shipping.textContent = freeShipping ? 'Free' : money(data.delivery_fee);
-    shipping.dataset.free = String(freeShipping);
+    if (shippingRow) shippingRow.hidden = Boolean(isPickup);
+    if (shippingLabel) shippingLabel.textContent = isPickup ? 'Pickup fee' : 'Delivery fee';
+    if (shipping) {
+      shipping.textContent = freeShipping ? 'Free' : money(data.delivery_fee);
+      shipping.dataset.free = String(freeShipping);
+    }
     document.querySelector('#checkout-tax').textContent = money(data.tax);
     document.querySelector('#checkout-tax-row').hidden = data.tax == null || Number(data.tax) === 0;
     document.querySelector('#checkout-total').textContent = money(data.total);
@@ -229,10 +246,27 @@
         ? `Add ${money(data.free_delivery_remaining)} more to unlock free delivery.` : 'Free delivery unlocked.';
     const progress = document.querySelector('#checkout-delivery-progress');
     progress.hidden = data.free_delivery_threshold == null;
-    document.querySelector('#checkout-delivery-progress-label').textContent = note.textContent;
+    const label = document.querySelector('#checkout-delivery-progress-label');
     const threshold = Number(data.free_delivery_threshold);
-    document.querySelector('#checkout-delivery-progress-bar').value = threshold > 0
-      ? Math.min(100, Number(data.subtotal) / threshold * 100) : 100;
+    const pct = threshold > 0 ? Math.min(100, Number(data.subtotal) / threshold * 100) : 100;
+    if (label) {
+      const remaining = Number(data.free_delivery_remaining);
+      if (data.free_delivery_threshold != null && remaining > 0) {
+        const msg = 'Add ' + money(remaining) + ' more to unlock FREE Standard Home Delivery!';
+        label.textContent = msg;
+        label.innerHTML = 'Add <strong style="color:#1c6f42">' + money(remaining) + '</strong> more to unlock <strong style="color:#111827">FREE Standard Home Delivery!</strong>';
+      } else if (data.free_delivery_threshold != null) {
+        label.textContent = 'Free delivery unlocked.';
+        label.innerHTML = '<strong style="color:#1c6f42">Free delivery unlocked!</strong>';
+      } else {
+        label.textContent = note.textContent;
+      }
+    }
+    document.querySelector('#checkout-delivery-progress-bar').value = pct;
+    const fill = document.querySelector('#checkout-delivery-progress-fill');
+    if (fill) { fill.style = fill.style || {}; fill.style.width = pct + '%'; }
+    const percent = document.querySelector('#checkout-delivery-progress-percent');
+    if (percent) percent.textContent = data.free_delivery_threshold == null ? '' : Math.round(pct) + '%';
   }
   function renderPreview() {
     const items = cartRecords().map(([id, item]) => {
@@ -252,6 +286,97 @@
     feedback.textContent = message;
     feedback.hidden = !message;
     if (focus) feedback.focus();
+  }
+  function paymentMethod() {
+    return form.elements.payment_method?.value || '';
+  }
+  function paymentReady() {
+    return paymentMethod() !== 'bank_transfer' || savedTransactionId !== '';
+  }
+  function updateSubmit() {
+    submit.disabled = placing || quoting || form.dataset.enabled !== 'true' || !quoteReady || !paymentReady();
+  }
+  function updatePayment() {
+    const bank = paymentMethod() === 'bank_transfer';
+    const hasId = savedTransactionId !== '';
+    if (bankDetails) bankDetails.hidden = !bank;
+    if (bank) {
+      if (bankIdButton) bankIdButton.textContent = hasId ? 'Update transaction ID' : 'Enter transaction ID';
+      if (bankIdStatus) {
+        bankIdStatus.textContent = hasId
+          ? `Transaction ID: ${savedTransactionId}`
+          : 'Transaction ID required before placing your order.';
+      }
+      if (paymentRequirement) {
+        paymentRequirement.hidden = hasId;
+        paymentRequirement.textContent = hasId ? '' : 'Enter your bank transfer transaction ID to continue.';
+      }
+    } else {
+      if (bankIdStatus) bankIdStatus.textContent = '';
+      if (paymentRequirement) {
+        paymentRequirement.hidden = true;
+        paymentRequirement.textContent = '';
+      }
+    }
+    updateSubmit();
+  }
+  function clearTransactionError() {
+    if (!transactionError) return;
+    transactionError.textContent = '';
+    transactionError.hidden = true;
+  }
+  function showTransactionError(message) {
+    if (!transactionError) return;
+    transactionError.textContent = message;
+    transactionError.hidden = !message;
+  }
+  function openTransactionDialog(message = '') {
+    if (transactionInput) transactionInput.value = savedTransactionId;
+    showTransactionError(message);
+    if (!transactionDialog) {
+      transactionInput?.focus?.();
+      return;
+    }
+    if (typeof transactionDialog.showModal === 'function') {
+      if (!transactionDialog.open) transactionDialog.showModal();
+    } else {
+      transactionDialog.open = true;
+      transactionDialog.setAttribute?.('open', '');
+    }
+    transactionInput?.focus?.();
+  }
+  function closeTransactionDialog(returnFocus = false) {
+    if (!transactionDialog) return;
+    if (typeof transactionDialog.close === 'function') {
+      if (transactionDialog.open !== false) transactionDialog.close();
+    } else {
+      transactionDialog.open = false;
+      transactionDialog.removeAttribute?.('open');
+    }
+    if (returnFocus && bankIdButton && !bankDetails?.hidden) bankIdButton.focus?.();
+  }
+  function cancelTransactionDialog() {
+    if (transactionInput) transactionInput.value = savedTransactionId;
+    clearTransactionError();
+    updatePayment();
+    closeTransactionDialog(true);
+  }
+  function saveTransactionId() {
+    const value = (transactionInput?.value || '').trim();
+    if (!value) {
+      showTransactionError('Enter your bank transfer transaction ID before continuing.');
+      transactionInput?.focus?.();
+      return false;
+    }
+    if (transactionInput) {
+      transactionInput.value = value;
+      transactionInput.setCustomValidity?.('');
+    }
+    savedTransactionId = value;
+    clearTransactionError();
+    updatePayment();
+    closeTransactionDialog(true);
+    return true;
   }
   async function post(url, data) {
     const response = await fetch(url, {
@@ -273,11 +398,13 @@
   async function quote() {
     const version = ++quoteVersion;
     quoting = true;
-    submit.disabled = true;
+    quoteReady = false;
+    updateSubmit();
     const items = cartItems();
     renderPreview();
     if (!items.length) {
       quoting = false;
+      updateSubmit();
       error('Your cart is empty.');
       return;
     }
@@ -293,9 +420,9 @@
         saved.get(item.id)?.salePrice !== Math.round(Number(item.unit_price) * 100) ||
         saved.get(item.id)?.price !== Math.round(Number(item.regular_price) * 100)));
       error(data.error || (changed ? 'Bundle contents or prices changed. Review the updated order before submitting.' : ''));
-      submit.disabled = form.dataset.enabled !== 'true' || data.can_place_order !== true;
+      quoteReady = data.can_place_order === true;
     } catch (failure) { if (version === quoteVersion) { error(failure.message); document.querySelector('#checkout-total-note').textContent = 'Cart prices are shown for reference. Your order must be verified before submission.'; } }
-    finally { if (version === quoteVersion) quoting = false; }
+    finally { if (version === quoteVersion) { quoting = false; updateSubmit(); } }
   }
   document.querySelector('#checkout-items').addEventListener('click', event => {
     const button = event.target.closest('[data-checkout-action]');
@@ -316,6 +443,30 @@
   const clearEditedField = event => clearFieldError(event.target.name);
   form.addEventListener('input', clearEditedField);
   form.addEventListener('change', clearEditedField);
+  transactionInput?.addEventListener('input', () => {
+    transactionInput.setCustomValidity?.('');
+    clearTransactionError();
+  });
+  transactionInput?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    saveTransactionId();
+  });
+  transactionSave?.addEventListener('click', saveTransactionId);
+  bankIdButton?.addEventListener('click', () => openTransactionDialog());
+  document.querySelectorAll('[data-close-transaction-dialog]').forEach(button => {
+    button.addEventListener('click', cancelTransactionDialog);
+  });
+  transactionDialog?.addEventListener('cancel', event => {
+    event.preventDefault();
+    cancelTransactionDialog();
+  });
+  document.querySelectorAll('[name="payment_method"]').forEach(option => {
+    option.addEventListener('change', () => {
+      updatePayment();
+      if (paymentMethod() !== 'bank_transfer') closeTransactionDialog();
+    });
+  });
   function updateFulfillment() {
     const pickup = form.elements.delivery_method.value === 'pickup';
     document.querySelectorAll('.checkout-delivery-only').forEach(section => {
@@ -325,7 +476,22 @@
     form.elements.address.required = !pickup;
     form.elements.city.required = !pickup;
     updateAddressLabel();
+    updateBilling();
   }
+  function billingSame() {
+    return Boolean(form.elements.billing_same_as_delivery?.checked);
+  }
+  function updateBilling() {
+    const same = billingSame();
+    const box = document.querySelector('#checkout-billing-fields');
+    if (box) {
+      box.hidden = same;
+      box.querySelectorAll('input, select, textarea').forEach(field => { field.disabled = same; });
+    }
+    const required = ['billing_first_name', 'billing_last_name', 'billing_address', 'billing_city'];
+    required.forEach(name => { if (form.elements[name]) form.elements[name].required = !same; });
+  }
+  form.elements.billing_same_as_delivery?.addEventListener('change', updateBilling);
   document.querySelectorAll('[name="delivery_method"]').forEach(option => {
     option.addEventListener('change', () => { updateFulfillment(); quote(); });
   });
@@ -333,32 +499,26 @@
   document.addEventListener('snapshot:basket-changed', quote);
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (placing || quoting || submit.disabled || !form.reportValidity()) return;
+    if (placing || quoting || !paymentReady() || submit.disabled || !form.reportValidity()) {
+      if (paymentMethod() === 'bank_transfer' && !paymentReady()) {
+        openTransactionDialog('Enter your bank transfer transaction ID before continuing to review.');
+      }
+      return;
+    }
     const items = cartItems();
     if (JSON.stringify(items) !== lastQuotedCart) { await quote(); error('Your cart changed. Review the updated total and place your order again.', true); return; }
     fieldErrors.forEach((_, name) => clearFieldError(name));
     placing = true;
-    submit.disabled = true;
-    submit.textContent = 'Placing order…';
+    updateSubmit();
+    submit.textContent = 'Checking details…';
     try {
-      clearTimeout(draftTimer);
-      await draftPromise.catch(() => {});
-      const data = await post(form.dataset.orderUrl, { items, quote_token: quoteToken, details: Object.fromEntries(new FormData(form)) });
-      try {
-        const purchased = new Map(items.map(item => [item.id, item.quantity]));
-        const remaining = (globalThis.retailBasketRecords?.()
-          ?? JSON.parse(sessionStorage.getItem('retail-preview-basket-v2') || '[]'))
-          .map(([id, item]) => [id, { ...item, quantity: quantities.number(
-            quantities.ticks(item.quantity, item.unit) - quantities.ticks(purchased.get(id) || 0, item.unit)) }])
-          .filter(([, item]) => item.quantity > 0);
-        if (!globalThis.retailOwnedBasket) {
-          sessionStorage.setItem('retail-preview-basket-v2', JSON.stringify(remaining));
-        }
-      } catch { /* The order exists even if browser storage became unavailable. */ }
-      window.location.assign(data.confirmation_url);
+      if (form.dataset.draftUrl) await saveDraft().catch(() => {});
+      const data = await post(form.dataset.reviewUrl, { items, quote_token: quoteToken, details: Object.fromEntries(new FormData(form)) });
+      window.location.assign(data.review_url);
     } catch (failure) {
       placing = false;
-      submit.textContent = 'Place order';
+      submit.removeAttribute('aria-busy');
+      submit.textContent = 'Continue to review';
       // Refresh prices and stock after an unsuccessful placement before another attempt.
       await quote();
       if (failure.fields) {
@@ -370,6 +530,16 @@
       }
     }
   });
+  document.querySelector('#checkout-coupon-toggle')?.addEventListener('click', () => {
+    const box = document.querySelector('#checkout-coupon-form');
+    const toggle = document.querySelector('#checkout-coupon-toggle');
+    if (!box || !toggle) return;
+    const open = box.hidden;
+    box.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  });
   updateFulfillment();
+  updateBilling();
+  updatePayment();
   quote();
 })();

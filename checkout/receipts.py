@@ -34,6 +34,38 @@ def receipt_details(order):
     discount = gross - sum((item.line_total for item in lines), Decimal("0.00"))
     pickup = order.delivery_method == "pickup"
     pending = order.needs_distance_review
+    bank_transfer = order.payment_method == "bank_transfer"
+    if bank_transfer:
+        payment = "Bank transfer"
+    else:
+        payment = "Cash on collection" if pickup else "Cash on delivery"
+    if order.payment_status == "paid":
+        message = "Payment received. Keep this receipt for your records."
+    elif bank_transfer:
+        message = (
+            "Your order is pending delivery-distance review. "
+            "The store will verify your address and confirm delivery. "
+            if pending
+            else "Your order has been received. "
+        ) + "We will verify your bank transfer using the transaction ID you provided."
+    elif pickup:
+        message = (
+            "Your pickup order has been received. "
+            "The store will confirm when it is ready for collection. Payment is due at pickup."
+        )
+    elif pending:
+        message = (
+            "Your order is pending delivery-distance review. "
+            "The store will verify your address and confirm delivery. Payment is due on delivery."
+        )
+    else:
+        message = "Your order has been received. Payment is due on delivery."
+    if order.payment_status == "paid":
+        payment_status = "Paid"
+    elif bank_transfer:
+        payment_status = "Not verified"
+    else:
+        payment_status = order.payment_status.replace("_", " ").capitalize()
     return {
         "items": lines,
         "gross_subtotal": gross,
@@ -44,26 +76,15 @@ def receipt_details(order):
             "%d %b %Y, %I:%M %p PKT"
         ),
         "fulfillment": "Store Pickup" if pickup else "Standard Home Delivery",
-        "payment": "Cash on collection" if pickup else "Cash on delivery",
-        "payment_status": order.payment_status.replace("_", " ").capitalize(),
+        "payment": payment,
+        "payment_status": payment_status,
+        "transaction_id": order.payment_transaction_id if bank_transfer else "",
         "status": (
             "Pending delivery-distance review"
             if pending
             else ORDER_STATUSES.get(order.status, order.status)
         ),
-        "message": "Payment received. Keep this receipt for your records."
-        if order.payment_status == "paid"
-        else (
-            "Your pickup order has been received. "
-            "The store will confirm when it is ready for collection. Payment is due at pickup."
-        )
-        if pickup
-        else (
-            "Your order is pending delivery-distance review. "
-            "The store will verify your address and confirm delivery. Payment is due on delivery."
-        )
-        if pending
-        else "Your order has been received. Payment is due on delivery.",
+        "message": message,
     }
 
 
@@ -177,6 +198,8 @@ def receipt_pdf(order):
         paragraph(data["payment"]),
         paragraph(f"Payment status: {data['payment_status']}"),
     ]
+    if data["transaction_id"]:
+        payment.append(paragraph(f"Transaction ID: {data['transaction_id']}"))
     metadata = Table([[customer, address_cell], [mode, payment]], colWidths=[width / 2] * 2)
     metadata.setStyle(
         TableStyle(

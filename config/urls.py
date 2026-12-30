@@ -65,6 +65,7 @@ urlpatterns = [
     path("checkout/", checkout_views.checkout_page, name="checkout"),
     path("checkout/draft/", checkout_views.checkout_draft, name="checkout-draft"),
     path("checkout/quote/", checkout_views.checkout_quote, name="checkout-quote"),
+    path("checkout/review/", checkout_views.checkout_review, name="checkout-review"),
     path("checkout/place/", checkout_views.checkout_place, name="checkout-place"),
     path("contact-phone/validate/", validate_contact_phone, name="validate-contact-phone"),
     path(

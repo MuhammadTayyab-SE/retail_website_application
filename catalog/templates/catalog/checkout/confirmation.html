@@ -1,10 +1,16 @@
 {% load static storefront %}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Order {{ order.number }} - Shera Store</title>{% include 'catalog/home02/snapshot/footer_styles.html' %}<link rel="stylesheet" href="{% static 'catalog/checkout/receipt.css' %}?v=8"><script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script><script defer src="{% static 'catalog/home02/snapshot.js' %}?v=70"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Order {{ order.number }} - Shera Store</title>{% include 'catalog/home02/snapshot/footer_styles.html' %}<link rel="stylesheet" href="{% static 'catalog/checkout/receipt.css' %}?v=10"><script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script><script defer src="{% static 'catalog/home02/snapshot.js' %}?v=70"></script></head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="receipt-page" id="content"><div class="receipt-container">
   <nav class="receipt-top-nav" aria-label="Receipt navigation">{% if account_order %}<a href="{% url 'customer:orders' %}">&larr; My orders</a>{% else %}<a href="{% url 'shop' %}">&larr; Continue shopping</a>{% endif %}<span>Shera Store order receipt</span></nav>
+  <ol class="checkout-progress receipt-progress" aria-label="Checkout progress">
+    <li class="is-complete"><span aria-hidden="true">&#10003;</span><span>Cart</span></li>
+    <li class="is-complete"><span aria-hidden="true">&#10003;</span><span>Checkout</span></li>
+    <li class="is-complete"><span aria-hidden="true">&#10003;</span><span>Review</span></li>
+    <li aria-current="step" class="is-complete is-current"><span aria-hidden="true">&#10003;</span><span>Complete</span></li>
+  </ol>
   {% include 'catalog/checkout/receipt_content.html' %}
 </div></main>
 {% storefront_footer %}

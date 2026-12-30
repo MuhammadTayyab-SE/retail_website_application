@@ -1,56 +1,133 @@
 {% extends "admin/base_site.html" %}
-{% block content_title %}
-<div class="retail-page-heading"><div><h1>Settings</h1><p>Manage account security, order preferences, and storefront content.</p></div></div>
-{% endblock %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=9">{% endblock %}
+{% block content_title %}{% endblock %}
 {% block content %}
-<div class="settings-grid">
-  <section class="retail-card settings-card">
-    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg></span>
-    <div><h2>Account &amp; security</h2><p>{% if user.has_usable_password %}Manage the password for your administrator account.{% else %}Your sign-in provider manages your password.{% endif %}</p>
-    {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">Change password</a>{% endif %}</div>
-  </section>
-  {% if perms.access.view_customerauthsettings or perms.access.change_customerauthsettings %}
-  <section class="retail-card settings-card">
-    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 6l8 7 8-7"/></svg></span>
-    <div><h2>Customer authentication</h2><p>Manage registration, Google sign-in, and email delivery.</p><a href="{% url 'admin:access_customerauthsettings_change' 1 %}">Open customer authentication</a></div>
-  </section>
-  {% endif %}
-  {% if can_view_order_settings %}
-  <section class="retail-card settings-card">
-    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8m-8 5h8m-8 5h5"/></svg></span>
-    <div><h2>Order settings</h2><p>Configure checkout, delivery, pickup, and payment rules.</p><a href="{% url 'admin:order-settings' %}">Open order settings</a></div>
-  </section>
-  {% endif %}
-  {% if can_view_storefront_settings %}
-  <section class="retail-card settings-card">
-    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8m-8 4h8m-8 4h5"/></svg></span>
-    <div><h2>Storefront details &amp; policies</h2><p>View customer-facing contact information, social links, and policy pages.</p><a href="{% url 'admin:catalog_storefrontsettings_change' 1 %}">{% if can_change_storefront_settings %}Manage{% else %}View{% endif %} storefront details</a></div>
-  </section>
-  {% endif %}
-  {% if can_view_banners %}
-  <section class="retail-card settings-card">
-    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4"/></svg></span>
-    <div><h2>Storefront &amp; banners</h2><p>Manage promotional artwork, homepage placements, and banner visibility.</p><a href="{% url 'admin:catalog_banner_changelist' %}">Manage banners</a></div>
-  </section>
-  {% endif %}
-  {% if can_view_homepage_news %}
-  <section class="retail-card settings-card">
-    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
-    <div><h2>Announcements</h2><p>Write, publish, and order the messages customers see on your homepage.</p><a href="{% url 'admin:catalog_homepagenews_changelist' %}">Manage announcements</a></div>
-  </section>
-  {% endif %}
-  {% if can_view_deals or can_view_deal_settings %}
-  <section class="retail-card settings-card">
-    <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12v8H4v-8m16-4H4v4h16V8zM12 20V8m0 0H8.5A2.5 2.5 0 1 1 12 4.5V8zm0 0h3.5A2.5 2.5 0 1 0 12 4.5V8z"/></svg></span>
+<div class="settings-page">
+  {% include "retail_admin/settings_tabs.html" %}
+  <div class="retail-page-heading">
     <div>
-      <h2>Deal of the Week</h2>
-      <p>Choose a promotional banner and featured deal for the homepage, or edit your bundle offers.</p>
-      <div style="display: flex; flex-wrap: wrap; gap: 8px 20px">
-        {% if can_view_deal_settings %}<a href="{% url 'admin:deal-settings' %}">Homepage display &amp; banner</a>{% endif %}
-        {% if can_view_deals %}<a href="{% url 'admin:catalog_deal_changelist' %}">Manage bundle deals</a>{% endif %}
-      </div>
+      <p class="retail-eyebrow">Store settings</p>
+      <h1>Settings</h1>
+      <p>Manage your account security and the settings customers see at checkout and on the storefront.</p>
     </div>
-  </section>
-  {% endif %}
+  </div>
+
+  <div class="settings-grid">
+    <section class="retail-card settings-card">
+      <div class="settings-card-top">
+        <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg></span>
+        <div class="settings-card-copy">
+          <p class="settings-card-kicker">Account</p>
+          <h2>Account &amp; security</h2>
+          <p>{% if user.has_usable_password %}Update the password you use to sign in to this admin account.{% else %}Your sign-in is managed by your login provider, so password changes are not available here.{% endif %}</p>
+        </div>
+      </div>
+      <div class="settings-card-actions">
+        {% if user.has_usable_password %}
+          <a href="{% url 'admin:password_change' %}" class="settings-action">Change password</a>
+        {% else %}
+          <span class="settings-action is-muted" aria-disabled="true">Managed by sign-in provider</span>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if perms.access.view_customerauthsettings or perms.access.change_customerauthsettings %}
+    <section class="retail-card settings-card">
+      <div class="settings-card-top">
+        <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 6l8 7 8-7"/></svg></span>
+        <div class="settings-card-copy">
+          <p class="settings-card-kicker">Customers</p>
+          <h2>Customer authentication</h2>
+          <p>Manage registration, Google sign-in, and email delivery.</p>
+        </div>
+      </div>
+      <div class="settings-card-actions">
+        <a href="{% url 'admin:access_customerauthsettings_change' 1 %}" class="settings-action">Open customer authentication</a>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if can_view_order_settings %}
+    <section class="retail-card settings-card">
+      <div class="settings-card-top">
+        <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8m-8 5h8m-8 5h5"/></svg></span>
+        <div class="settings-card-copy">
+          <p class="settings-card-kicker">Checkout</p>
+          <h2>Order settings</h2>
+          <p>Set delivery, pickup, payment methods, fees, and checkout rules.</p>
+        </div>
+      </div>
+      <div class="settings-card-actions">
+        <a href="{% url 'admin:order-settings' %}" class="settings-action">Open order settings</a>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if can_view_storefront_settings %}
+    <section class="retail-card settings-card">
+      <div class="settings-card-top">
+        <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8m-8 4h8m-8 4h5"/></svg></span>
+        <div class="settings-card-copy">
+          <p class="settings-card-kicker">Storefront</p>
+          <h2>Storefront details &amp; policies</h2>
+          <p>Review contact details, social links, and the policy pages customers see.</p>
+        </div>
+      </div>
+      <div class="settings-card-actions">
+        <a href="{% url 'admin:catalog_storefrontsettings_change' 1 %}" class="settings-action">{% if can_change_storefront_settings %}Manage storefront details{% else %}View storefront details{% endif %}</a>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if can_view_banners %}
+    <section class="retail-card settings-card">
+      <div class="settings-card-top">
+        <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4"/></svg></span>
+        <div class="settings-card-copy">
+          <p class="settings-card-kicker">Storefront</p>
+          <h2>Banners</h2>
+          <p>Manage promotional images and where they appear on the homepage.</p>
+        </div>
+      </div>
+      <div class="settings-card-actions">
+        <a href="{% url 'admin:catalog_banner_changelist' %}" class="settings-action">Manage banners</a>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if can_view_homepage_news %}
+    <section class="retail-card settings-card">
+      <div class="settings-card-top">
+        <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
+        <div class="settings-card-copy">
+          <p class="settings-card-kicker">Storefront</p>
+          <h2>Announcements</h2>
+          <p>Update the messages shown to customers on your homepage.</p>
+        </div>
+      </div>
+      <div class="settings-card-actions">
+        <a href="{% url 'admin:catalog_homepagenews_changelist' %}" class="settings-action">Manage announcements</a>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if can_view_deals or can_view_deal_settings %}
+    <section class="retail-card settings-card">
+      <div class="settings-card-top">
+        <span class="settings-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12v8H4v-8m16-4H4v4h16V8zM12 20V8m0 0H8.5A2.5 2.5 0 1 1 12 4.5V8zm0 0h3.5A2.5 2.5 0 1 0 12 4.5V8z"/></svg></span>
+        <div class="settings-card-copy">
+          <p class="settings-card-kicker">Promotions</p>
+          <h2>Deal of the Week</h2>
+          <p>Control the homepage deal section and manage bundle offers.</p>
+        </div>
+      </div>
+      <div class="settings-card-actions settings-card-actions-split">
+        {% if can_view_deal_settings %}<a href="{% url 'admin:deal-settings' %}" class="settings-action">Homepage display</a>{% endif %}
+        {% if can_view_deals %}<a href="{% url 'admin:catalog_deal_changelist' %}" class="settings-action secondary">Bundle deals</a>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

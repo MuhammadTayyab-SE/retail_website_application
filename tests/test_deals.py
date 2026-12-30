@@ -86,8 +86,8 @@ class DealTests(TestCase):
         data = response.json()
         self.assertEqual(data["subtotal"], "150.00")
 
-        response = self.client.post(
-            reverse("checkout-place"),
+        prepare = self.client.post(
+            reverse("checkout-review"),
             data=json.dumps(
                 {
                     "items": items,
@@ -95,6 +95,12 @@ class DealTests(TestCase):
                     "quote_token": data["quote_token"],
                 }
             ),
+            content_type="application/json",
+        )
+        self.assertEqual(prepare.status_code, 200)
+        response = self.client.post(
+            reverse("checkout-place"),
+            data=json.dumps({"accept_terms": True, "accept_returns": True}),
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
@@ -435,8 +441,8 @@ class DealTests(TestCase):
         )
         self.client.force_login(user)
         overview = self.client.get(reverse("admin:settings"))
-        self.assertContains(overview, "Homepage display &amp; banner")
-        self.assertContains(overview, "Manage bundle deals")
+        self.assertContains(overview, "Homepage display")
+        self.assertContains(overview, "Bundle deals")
         settings_page = self.client.get(reverse("admin:deal-settings"))
         self.assertContains(settings_page, "800 px wide by 1200 px tall")
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):

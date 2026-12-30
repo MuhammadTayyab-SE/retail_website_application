@@ -1,16 +1,144 @@
 {% extends "admin/change_list.html" %}
 {% load static admin_urls admin_list %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=3">{% endblock %}
-{% block content_title %}<div class="retail-page-heading"><div><span class="retail-eyebrow">CATALOG MANAGEMENT</span><h1>Brands</h1><p>Manage brand details and see their associated products.</p></div>{% if has_add_permission %}<a class="retail-button" href="{% url opts|admin_urlname:'add' %}">Add brand</a>{% endif %}</div>{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=20">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/brands.js' %}?v=10"></script>{% endblock %}
+{% block content_title %}
+<div class="brand-page-heading">
+  <p class="retail-eyebrow">Catalog</p>
+  <div class="brand-heading-row">
+    <h1>Brands</h1>
+    {% if has_add_permission %}<a class="retail-button brand-add-button" href="{% url opts|admin_urlname:'add' %}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Add brand</a>{% endif %}
+  </div>
+  <p class="brand-heading-desc">Manage brand details, status, and linked products.</p>
+</div>
+{% endblock %}
 {% block object-tools %}{% endblock %}
 {% block filters %}{% endblock %}
 {% block search %}
-<div class="brand-list-heading"><h2>Brand list <span class="brand-count">{{ cl.result_count }}</span></h2><span>Showing {{ cl.result_list|length }} of {{ cl.result_count }}</span></div>
-<form method="get" class="brand-filter-bar" role="search">
-  <div><label for="brand-search">Search brands</label><input id="brand-search" type="search" name="q" value="{{ cl.query }}" placeholder="Search name or description" autocomplete="off"></div>
-  <div><label for="brand-status">Status</label><select id="brand-status" name="is_active__exact"><option value="">All statuses</option><option value="1"{% if request.GET.is_active__exact == '1' %} selected{% endif %}>Active</option><option value="0"{% if request.GET.is_active__exact == '0' %} selected{% endif %}>Inactive</option></select></div>
-  <div class="brand-filter-actions"><button class="retail-button" type="submit">Search</button>{% if cl.query or cl.has_active_filters %}<a href="{% url opts|admin_urlname:'changelist' %}">Clear filters</a>{% endif %}</div>
+<div class="brand-list-heading">
+  <h2>Brand list <span class="brand-count">{{ cl.result_count }}</span></h2>
+  <span class="brand-showing">Showing {{ cl.result_list|length }} of {{ cl.result_count }}</span>
+</div>
+<form method="get" class="brand-filter-bar" role="search" id="brand-filter-form">
+  <div class="brand-search-field">
+    <label class="visually-hidden" for="brand-search">Search brands</label>
+    <div class="brand-search-input">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input id="brand-search" type="search" name="q" value="{{ cl.query }}" placeholder="Search brands" aria-label="Search brands" autocomplete="off">
+      {% if cl.query %}<a class="brand-search-clear" href="{% url opts|admin_urlname:'changelist' %}{% if request.GET.is_active__exact %}?is_active__exact={{ request.GET.is_active__exact }}{% endif %}" aria-label="Clear search">&times;</a>{% endif %}
+    </div>
+  </div>
+  <div class="brand-status-field">
+    <label class="visually-hidden" for="brand-status">Status</label>
+    <div class="brand-select-wrap">
+      <select id="brand-status" name="is_active__exact" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option value="1"{% if request.GET.is_active__exact == '1' %} selected{% endif %}>Active</option>
+        <option value="0"{% if request.GET.is_active__exact == '0' %} selected{% endif %}>Inactive</option>
+      </select>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+    </div>
+  </div>
 </form>
 {% endblock %}
-{% block result_list %}<div class="results"><table class="brand-table" id="result_list"><thead><tr><th scope="col">Brand</th><th scope="col">Status</th><th scope="col">Products</th><th scope="col">Actions</th></tr></thead><tbody>{% for brand in cl.result_list %}<tr><th scope="row"><div class="brand-list-identity">{% if brand.logo %}<img class="brand-logo" src="{% url 'admin:catalog_brand_logo' brand.pk %}" alt="">{% else %}<span class="brand-list-fallback" aria-hidden="true">{{ brand.name|first|upper }}</span>{% endif %}<strong>{{ brand.name }}</strong></div></th><td><span class="brand-status{% if not brand.is_active %} brand-status-inactive{% endif %}">{% if brand.is_active %}Active{% else %}Inactive{% endif %}</span></td><td>{% if can_view_brand_products %}<a href="{% url 'admin:catalog_product_changelist' %}?brand__id__exact={{ brand.pk }}">{{ brand.associated_product_count }} product{{ brand.associated_product_count|pluralize }}</a>{% else %}{{ brand.associated_product_count }} product{{ brand.associated_product_count|pluralize }}{% endif %}</td><td><a class="brand-edit-link" href="{% url opts|admin_urlname:'change' brand.pk %}">{% if can_edit_brands %}Edit{% else %}View{% endif %}<span class="visually-hidden"> {{ brand.name }}</span></a></td></tr>{% empty %}<tr><td colspan="4" class="brand-empty-list">No brands match these filters.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
-{% block pagination %}{% pagination cl %}{% endblock %}
+{% block result_list %}
+<div class="results">
+  <table class="brand-table" id="result_list">
+    <thead>
+      <tr>
+        <th scope="col">Brand</th>
+        <th scope="col" class="brand-col-products">Linked products</th>
+        <th scope="col">Status</th>
+        <th scope="col" class="brand-col-actions"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for brand in cl.result_list %}
+      <tr>
+        <th scope="row">
+          <div class="brand-list-identity">
+            {% if brand.logo %}<img class="brand-logo" src="{% url 'admin:catalog_brand_logo' brand.pk %}" alt="">{% else %}<span class="brand-list-fallback" aria-hidden="true">{{ brand.name|first|upper }}</span>{% endif %}
+            <div class="brand-name-wrap">
+              <a class="brand-list-name-link" href="{% url opts|admin_urlname:'change' brand.pk %}"><strong class="brand-list-name">{{ brand.name }}</strong></a>
+              <span class="brand-meta">{% if can_view_brand_products %}<a href="{% url 'admin:catalog_product_changelist' %}?brand__id__exact={{ brand.pk }}">{{ brand.associated_product_count }} product{{ brand.associated_product_count|pluralize }}</a>{% else %}{{ brand.associated_product_count }} product{{ brand.associated_product_count|pluralize }}{% endif %}</span>
+            </div>
+          </div>
+        </th>
+        <td class="brand-col-products">{% if can_view_brand_products %}<a href="{% url 'admin:catalog_product_changelist' %}?brand__id__exact={{ brand.pk }}">{{ brand.associated_product_count }} product{{ brand.associated_product_count|pluralize }}</a>{% else %}{{ brand.associated_product_count }} product{{ brand.associated_product_count|pluralize }}{% endif %}</td>
+        <td><span class="brand-status{% if not brand.is_active %} brand-status-inactive{% endif %}"><span class="brand-status-dot" aria-hidden="true"></span>{% if brand.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+        <td class="brand-col-actions">
+          <div class="brand-menu-wrap">
+            <button type="button" class="brand-more" aria-haspopup="menu" aria-expanded="false" aria-controls="brand-menu-{{ brand.pk }}" aria-label="Actions for {{ brand.name }}">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>
+            </button>
+            <div class="brand-menu" id="brand-menu-{{ brand.pk }}" role="menu" hidden>
+              <a role="menuitem" class="brand-menu-item" href="{% url opts|admin_urlname:'change' brand.pk %}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-4-4L5 15z"/></svg>
+                {% if can_edit_brands %}Edit brand{% else %}View brand{% endif %}
+              </a>
+              {% if can_edit_brands %}
+              <form method="post" action="{% url 'admin:catalog_brand_deactivate' brand.pk %}" class="brand-menu-form">
+                {% csrf_token %}
+                <button type="submit" role="menuitem" class="brand-menu-item">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6"/><circle cx="{% if brand.is_active %}15{% else %}9{% endif %}" cy="12" r="3"/></svg>
+                  {% if brand.is_active %}Deactivate{% else %}Activate{% endif %}
+                </button>
+              </form>
+              {% endif %}
+              {% if can_delete_brands %}
+              <a role="menuitem" class="brand-menu-item danger" href="{% url opts|admin_urlname:'delete' brand.pk %}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>
+                Delete brand
+              </a>
+              {% endif %}
+            </div>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="brand-empty-list">No brands match these filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block pagination %}
+{% if cl.paginator.num_pages > 1 %}
+<nav class="brand-pagination" aria-label="Pagination">
+  <span class="brand-pagination-status">Page {{ cl.page_num }} of {{ cl.paginator.num_pages }}</span>
+  <div class="brand-pages">
+    {% if cl.page_num > 1 %}
+      <a class="brand-page-btn" href="{% querystring p=cl.page_num|add:'-1' %}" aria-label="Previous page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+    {% else %}
+      <span class="brand-page-btn is-disabled" aria-disabled="true" aria-label="Previous page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </span>
+    {% endif %}
+
+    {% for p in cl.paginator.page_range %}
+      {% if p == cl.page_num %}
+        <span class="brand-page-btn current" aria-current="page">{{ p }}</span>
+      {% elif p >= cl.page_num|add:'-1' and p <= cl.page_num|add:'1' %}
+        <a class="brand-page-btn" href="{% querystring p=p %}">{{ p }}</a>
+      {% elif cl.page_num == 1 and p <= 3 %}
+        <a class="brand-page-btn" href="{% querystring p=p %}">{{ p }}</a>
+      {% elif cl.page_num == cl.paginator.num_pages and p >= cl.paginator.num_pages|add:'-2' %}
+        <a class="brand-page-btn" href="{% querystring p=p %}">{{ p }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if cl.page_num < cl.paginator.num_pages %}
+      <a class="brand-page-btn" href="{% querystring p=cl.page_num|add:'1' %}" aria-label="Next page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    {% else %}
+      <span class="brand-page-btn is-disabled" aria-disabled="true" aria-label="Next page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}
+{% endblock %}

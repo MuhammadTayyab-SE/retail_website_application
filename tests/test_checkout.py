@@ -105,10 +105,23 @@ class CheckoutTests(TestCase):
             "quote_token": quote["quote_token"],
         }
 
-    def place(self, payload, client=None):
+    def prepare(self, payload, client=None):
+        return (client or self.client).post(
+            reverse("checkout-review"), data=json.dumps(payload), content_type="application/json"
+        )
+
+    def place(self, payload, client=None, agreements=None):
         client = client or self.client
+        prepared = self.prepare(payload, client=client)
+        if prepared.status_code != 200:
+            return prepared
+        body = {}
+        if agreements is None:
+            body = {"accept_terms": True, "accept_returns": True}
+        else:
+            body = agreements
         return client.post(
-            reverse("checkout-place"), data=json.dumps(payload), content_type="application/json"
+            reverse("checkout-place"), data=json.dumps(body), content_type="application/json"
         )
 
     def test_save_checkout_address_is_opt_in_and_idempotent(self):
@@ -631,30 +644,275 @@ class CheckoutTests(TestCase):
         for name in ("card", "wallet", "jazzcash", "easypaisa"):
             payload["details"]["payment_method"] = name
             self.assertEqual(self.place(payload).status_code, 400)
+        payload["details"].update(
+            payment_method="bank_transfer", payment_transaction_id="TX-DISABLED"
+        )
+        self.assertEqual(self.place(payload).status_code, 400)
         payload["details"].update(payment_method="cod", delivery_method="instant")
         self.assertEqual(self.place(payload).status_code, 400)
         self.assertFalse(Order.objects.exists())
 
-    def test_template_shows_slots_and_noncollecting_online_payment_previews(self):
+    def test_template_shows_current_checkout_without_footer_instant_or_removed_options(self):
         self.policy.pickup_enabled = True
         self.policy.save()
         response = self.client.get(reverse("checkout"))
         for text in (
             "Cart Item",
             "Standard",
-            "Instant",
             "Store Pickup",
+            "Shipping / Pickup method",
+            "Payment method",
+            "Cash on Delivery (COD) / Pickup",
+            "Review your groceries and delivery details.",
+        ):
+            self.assertContains(response, text)
+        for removed in (
+            "Instant",
             "Credit / Debit Card",
             "JazzCash / Easypaisa / Raast",
             "Card number",
             "Expiry date",
             "CVV / CVC",
             "Mobile wallet account number",
+            "Bank Transfer",
+        ):
+            self.assertNotContains(response, removed)
+        self.assertContains(response, 'id="masthead"')
+        self.assertContains(response, 'class="checkout-progress"')
+        self.assertNotContains(response, "checkout-breadcrumb")
+        self.assertNotContains(response, 'id="footer-3"')
+        self.assertNotContains(response, "storefront-footer-green")
+        self.assertNotContains(response, "card_number")
+        self.assertNotContains(response, "jazzcash")
+
+    def enable_bank_transfer(self):
+        self.policy.bank_transfer_enabled = True
+        self.policy.bank_name = "Shera Test Bank"
+        self.policy.bank_account_title = "Shera Store (Pvt) Ltd"
+        self.policy.bank_account_number = "PK00TEST1234567890"
+        self.policy.bank_iban = "PK00TEST0000000000000000"
+        self.policy.bank_instructions = "Share the transfer receipt with customer support."
+        self.policy.save()
+
+    def test_template_shows_admin_bank_details_and_transaction_dialog(self):
+        self.enable_bank_transfer()
+        response = self.client.get(reverse("checkout"))
+        for text in (
+            "Bank Transfer",
+            "Shera Test Bank",
+            "Shera Store (Pvt) Ltd",
+            "PK00TEST1234567890",
+            "PK00TEST0000000000000000",
+            "Share the transfer receipt with customer support.",
+            "Enter transaction ID",
+            "Transaction ID required before placing your order.",
+            "Enter your transaction ID",
+            "Save transaction ID",
+            "Transaction ID",
         ):
             self.assertContains(response, text)
-        self.assertContains(response, '<fieldset disabled class="checkout-fields">')
-        self.assertNotContains(response, 'name="card_number"')
-        self.assertNotContains(response, 'name="cvv"')
+        self.assertContains(response, 'value="bank_transfer"')
+        self.assertContains(response, 'id="checkout-transaction-dialog"')
+        self.assertContains(response, 'name="payment_transaction_id"')
+        self.assertContains(response, 'form="checkout-form"')
+        self.assertContains(response, 'id="masthead"')
+        self.assertNotContains(response, 'id="footer-3"')
+        form = response.context["form"]
+        self.assertEqual(
+            list(form.fields["payment_method"].choices),
+            [("cod", "Cash on delivery / pickup"), ("bank_transfer", "Bank Transfer")],
+        )
+
+    def test_bank_transfer_requires_transaction_id_and_persists_receipt_details(self):
+        self.enable_bank_transfer()
+        payload = self.payload()
+        payload["details"].update(payment_method="bank_transfer", payment_transaction_id="   ")
+        response = self.place(payload)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("payment_transaction_id", response.json()["fields"])
+        self.assertFalse(Order.objects.exists())
+        payload["details"].pop("payment_transaction_id")
+        self.assertEqual(self.place(payload).status_code, 400)
+        self.assertFalse(Order.objects.exists())
+        payload["details"]["payment_transaction_id"] = "  TXN-9001  "
+        response = self.place(payload)
+        self.assertEqual(response.status_code, 200)
+        order = Order.objects.get()
+        self.assertEqual(order.payment_method, "bank_transfer")
+        self.assertEqual(order.payment_transaction_id, "TXN-9001")
+        self.assertEqual(order.payment_status, "unpaid")
+        self.assertEqual(order.total, Decimal("307.50"))
+        confirmation = self.client.get(response.json()["confirmation_url"])
+        self.assertContains(confirmation, "Bank transfer")
+        self.assertContains(confirmation, "Transaction ID: TXN-9001")
+        self.assertContains(
+            confirmation,
+            "We will verify your bank transfer using the transaction ID you provided.",
+        )
+        self.assertNotContains(confirmation, "Payment is due on delivery")
+        pdf = self.client.get(reverse("checkout-receipt", args=[order.public_id]))
+        reader = PdfReader(BytesIO(b"".join(pdf.streaming_content)))
+        text = "\n".join(page.extract_text() for page in reader.pages)
+        self.assertIn("Bank transfer", text)
+        self.assertIn("Transaction ID: TXN-9001", text)
+        self.assertIn("We will verify your bank transfer", text)
+        self.assertNotIn("Cash on delivery", text)
+        self.assertEqual(self.place(payload).status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
+        changed = json.loads(json.dumps(payload))
+        changed["details"]["payment_transaction_id"] = "TXN-OTHER"
+        self.assertEqual(self.place(changed).status_code, 409)
+        self.assertEqual(Order.objects.count(), 1)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.default_variant.available_stock, 3)
+
+    def test_bank_transfer_works_without_cod_and_requires_bank_details(self):
+        self.policy.cash_on_delivery = False
+        self.enable_bank_transfer()
+        page = self.client.get(reverse("checkout"))
+        self.assertTrue(page.context["checkout_enabled"])
+        self.assertEqual(page.context["form"]["payment_method"].value(), "bank_transfer")
+        self.assertContains(page, "Bank Transfer")
+        payload = self.payload()
+        payload["details"].update(payment_method="cod")
+        self.assertEqual(self.place(payload).status_code, 400)
+        payload["details"].update(
+            payment_method="bank_transfer", payment_transaction_id="TXN-COD-OFF"
+        )
+        self.assertEqual(self.place(payload).status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
+        DeliveryPolicy.objects.filter(pk=1).update(
+            bank_transfer_enabled=True, bank_name="", bank_account_title="", bank_account_number=""
+        )
+        page = self.client.get(reverse("checkout"))
+        self.assertFalse(page.context["checkout_enabled"])
+        self.assertIsNone(page.context["bank_details"])
+        self.assertNotContains(page, "Bank Transfer")
+        payload = self.payload()
+        payload["details"].update(
+            payment_method="bank_transfer", payment_transaction_id="TXN-NO-BANK"
+        )
+        self.assertEqual(self.place(payload).status_code, 400)
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_place_order_service_rejects_unavailable_or_unidentified_bank_transfer(self):
+        items = self.items
+        lines = priced_items(items)
+        accepted = quote_snapshot(lines, policy_totals(lines, self.policy, "Lahore"))
+        submitted = details()
+        submitted.update(payment_method="bank_transfer", payment_transaction_id="TXN-1")
+        with self.assertRaisesRegex(CheckoutError, "not available"):
+            place_order(items, submitted, AnonymousUser(), uuid.uuid4(), accepted)
+        self.assertFalse(Order.objects.exists())
+        self.enable_bank_transfer()
+        accepted_bank = quote_snapshot(lines, policy_totals(lines, self.policy, "Lahore"))
+        submitted["payment_transaction_id"] = "  "
+        with self.assertRaisesRegex(CheckoutError, "transaction ID"):
+            place_order(items, submitted, AnonymousUser(), uuid.uuid4(), accepted_bank)
+        self.assertFalse(Order.objects.exists())
+        submitted["payment_transaction_id"] = "TXN-2"
+        order = place_order(items, submitted, AnonymousUser(), uuid.uuid4(), accepted_bank)
+        self.assertEqual(order.payment_method, "bank_transfer")
+        self.assertEqual(order.payment_transaction_id, "TXN-2")
+
+    def test_checkout_progress_and_review_flow(self):
+        self.enable_bank_transfer()
+        page = self.client.get(reverse("checkout"))
+        self.assertContains(page, 'class="checkout-progress"', count=1)
+        self.assertContains(page, "Cart")
+        self.assertContains(page, "Checkout")
+        self.assertContains(page, "Review")
+        self.assertContains(page, "Complete")
+        self.assertContains(page, "Continue to review")
+        self.assertNotContains(page, ">Place order<")
+
+        payload = self.payload()
+        payload["details"].update(
+            payment_method="bank_transfer",
+            payment_transaction_id="TXN-REVIEW-1",
+        )
+        prepared = self.prepare(payload)
+        self.assertEqual(prepared.status_code, 200)
+        self.assertEqual(prepared.json()["review_url"], reverse("checkout-review"))
+
+        review = self.client.get(reverse("checkout-review"))
+        self.assertEqual(review.status_code, 200)
+        self.assertContains(review, 'id="masthead"')
+        self.assertNotContains(review, 'id="footer-3"')
+        self.assertContains(review, "Review your order")
+        self.assertContains(review, "Contact information")
+        self.assertContains(review, "Delivery address")
+        self.assertContains(review, "Bank Transfer")
+        self.assertContains(review, "TXN-REVIEW-1")
+        self.assertContains(review, "Checkout milk")
+        self.assertContains(review, "Terms &amp; Conditions")
+        self.assertContains(review, "Return Policy")
+        self.assertContains(review, reverse("legal-page", args=["terms-of-use"]))
+        self.assertContains(review, reverse("legal-page", args=["returns-and-exchanges"]))
+        self.assertContains(review, "Secure checkout")
+        self.assertContains(review, "Place order")
+        self.assertContains(review, "is-complete")
+        self.assertContains(review, 'aria-current="step"')
+
+        blocked = self.client.post(
+            reverse("checkout-place"),
+            data=json.dumps({"accept_terms": True, "accept_returns": False}),
+            content_type="application/json",
+        )
+        self.assertEqual(blocked.status_code, 400)
+        self.assertIn("accept_returns", blocked.json()["fields"])
+        self.assertFalse(Order.objects.filter(payment_transaction_id="TXN-REVIEW-1").exists())
+
+        placed = self.client.post(
+            reverse("checkout-place"),
+            data=json.dumps({"accept_terms": True, "accept_returns": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(placed.status_code, 200)
+        Order.objects.get()
+        confirmation = self.client.get(placed.json()["confirmation_url"])
+        self.assertContains(confirmation, "Complete")
+        self.assertContains(confirmation, "receipt-progress")
+        self.assertContains(confirmation, "is-complete")
+        self.assertContains(confirmation, 'id="footer-3"')
+
+    def test_returning_from_review_restores_reviewed_details_and_newer_edits(self):
+        self.enable_bank_transfer()
+        payload = self.payload()
+        payload["details"].update(
+            payment_method="bank_transfer",
+            payment_transaction_id="TXN-BACK",
+            billing_address_section="1",
+            billing_first_name="Billing",
+            billing_last_name="Person",
+            billing_address="9 Billing Road",
+            billing_city="Karachi",
+        )
+        self.assertEqual(self.prepare(payload).status_code, 200)
+        self.client.post(
+            reverse("checkout-draft"), {"first_name": "Newer"}, content_type="application/json"
+        )
+        form = self.client.get(reverse("checkout")).context["form"]
+        self.assertEqual(form["first_name"].value(), "Newer")
+        self.assertEqual(form["address"].value(), payload["details"]["address"])
+        self.assertEqual(form["payment_method"].value(), "bank_transfer")
+        self.assertEqual(form["payment_transaction_id"].value(), "TXN-BACK")
+        self.assertEqual(form["billing_address"].value(), "9 Billing Road")
+        self.assertFalse(form["billing_same_as_delivery"].value())
+
+    def test_review_requires_draft_and_shows_refreshed_quote_message(self):
+        self.assertRedirects(self.client.get(reverse("checkout-review")), reverse("checkout"))
+        payload = self.payload()
+        prepared = self.prepare(payload)
+        self.assertEqual(prepared.status_code, 200)
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(
+            regular_price=200,
+            sale_price=150,
+        )
+        review = self.client.get(reverse("checkout-review"))
+        self.assertEqual(review.status_code, 200)
+        self.assertContains(review, "Prices or delivery charges were refreshed")
+        self.assertContains(review, "PKR 300.00")
 
 
 class CheckoutConcurrencyTests(TransactionTestCase):

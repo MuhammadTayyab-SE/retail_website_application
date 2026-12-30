@@ -65,11 +65,40 @@ class DeliveryPolicy(models.Model):
         choices=[("manual", "Manual distance review"), ("routing", "Routing provider")],
     )
     cash_on_delivery = models.BooleanField(default=True)
+    bank_transfer_enabled = models.BooleanField(default=False)
+    bank_name = models.CharField(max_length=120, blank=True, default="")
+    bank_account_title = models.CharField(max_length=150, blank=True, default="")
+    bank_account_number = models.CharField(max_length=100, blank=True, default="")
+    bank_iban = models.CharField(max_length=100, blank=True, default="")
+    bank_instructions = models.TextField(max_length=1000, blank=True, default="")
     return_address = models.TextField(max_length=1000, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 
+    @property
+    def bank_transfer_configured(self):
+        return bool(
+            self.bank_name.strip()
+            and self.bank_account_title.strip()
+            and self.bank_account_number.strip()
+        )
+
+    @property
+    def bank_transfer_available(self):
+        return self.bank_transfer_enabled and self.bank_transfer_configured
+
     def clean(self):
         super().clean()
+        if self.bank_transfer_enabled:
+            errors = {}
+            for name, message in (
+                ("bank_name", "Enter the bank name before enabling bank transfer."),
+                ("bank_account_title", "Enter the account title before enabling bank transfer."),
+                ("bank_account_number", "Enter the account number before enabling bank transfer."),
+            ):
+                if not str(getattr(self, name) or "").strip():
+                    errors[name] = message
+            if errors:
+                raise ValidationError(errors)
         if (
             self.enabled
             and self.delivery_radius_km is not None
@@ -121,7 +150,9 @@ class Order(models.Model):
     browser_owner = models.UUIDField()
     contact = models.JSONField()
     address = models.JSONField()
+    billing_address = models.JSONField(default=dict, blank=True)
     payment_method = models.CharField(max_length=24)
+    payment_transaction_id = models.CharField(max_length=100, blank=True, default="")
     delivery_method = models.CharField(
         max_length=16,
         default="delivery",

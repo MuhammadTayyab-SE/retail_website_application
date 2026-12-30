@@ -1011,6 +1011,12 @@ class AdminOrdersTests(TestCase):
         values.update(
             enabled="on",
             cash_on_delivery="on",
+            bank_transfer_enabled="on" if policy.bank_transfer_enabled else "",
+            bank_name=policy.bank_name,
+            bank_account_title=policy.bank_account_title,
+            bank_account_number=policy.bank_account_number,
+            bank_iban=policy.bank_iban,
+            bank_instructions=policy.bank_instructions,
             allowed_cities="Lahore",
             expected_revision=policy.updated_at.isoformat(),
         )
@@ -1041,6 +1047,128 @@ class AdminOrdersTests(TestCase):
         self.assertEqual(self.client.post(url, self.settings_data()).status_code, 403)
         self.client.force_login(self.worker("orders-editor-only", ["change_order"]))
         self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_settings_manage_bank_transfer_details_validation_and_audit(self):
+        url = reverse("admin:order-settings")
+        data = self.settings_data()
+        data.update(
+            bank_transfer_enabled="on",
+            bank_name=" ",
+            bank_account_title="",
+            bank_account_number="",
+        )
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 400)
+        html = response.content.decode()
+        self.assertEqual(html.count("Enter the bank name before enabling bank transfer."), 1)
+        self.assertIn("Enter the account title before enabling bank transfer.", html)
+        self.assertIn("Enter the account number before enabling bank transfer.", html)
+        policy = DeliveryPolicy.objects.get(pk=1)
+        self.assertFalse(policy.bank_transfer_enabled)
+        self.assertFalse(AuditEvent.objects.filter(action="order_settings_change").exists())
+        data.update(
+            bank_name="Shera Test Bank",
+            bank_account_title="Shera Store (Pvt) Ltd",
+            bank_account_number="PK00TEST1234567890",
+            bank_iban="PK00TEST0000000000000000",
+            bank_instructions="Share the transfer receipt with customer support.",
+        )
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302)
+        policy.refresh_from_db()
+        self.assertTrue(policy.bank_transfer_enabled)
+        self.assertTrue(policy.bank_transfer_available)
+        self.assertEqual(policy.bank_name, "Shera Test Bank")
+        self.assertEqual(policy.bank_account_title, "Shera Store (Pvt) Ltd")
+        self.assertEqual(policy.bank_account_number, "PK00TEST1234567890")
+        self.assertEqual(policy.bank_iban, "PK00TEST0000000000000000")
+        self.assertEqual(
+            policy.bank_instructions, "Share the transfer receipt with customer support."
+        )
+        event = AuditEvent.objects.get(action="order_settings_change")
+        for name in (
+            "bank_transfer_enabled",
+            "bank_name",
+            "bank_account_title",
+            "bank_account_number",
+            "bank_iban",
+            "bank_instructions",
+        ):
+            self.assertIn(name, event.details["changes"])
+        page = self.client.get(url)
+        for value in (
+            "Shera Test Bank",
+            "Shera Store (Pvt) Ltd",
+            "PK00TEST1234567890",
+            "PK00TEST0000000000000000",
+            "Share the transfer receipt with customer support.",
+        ):
+            self.assertContains(page, value)
+        checkout = self.client.get(reverse("checkout"))
+        self.assertContains(checkout, "Bank Transfer")
+        self.assertContains(checkout, "Shera Test Bank")
+
+    def test_order_settings_page_groups_fields_and_uses_on_off_switches(self):
+        url = reverse("admin:order-settings")
+        response = self.client.get(url)
+        html = response.content.decode()
+        for heading in (
+            "Checkout &amp; payment methods",
+            "Bank transfer details",
+            "Delivery charges &amp; order limits",
+            "Fulfillment options",
+            "Delivery distance &amp; dispatch",
+            "Order workflow",
+        ):
+            self.assertContains(response, heading)
+        self.assertContains(response, 'class="order-settings-grid"')
+        self.assertEqual(html.count('role="switch"'), 7)
+        self.assertEqual(html.count('class="orders-boolean-switch"'), 7)
+        self.assertEqual(html.count('class="orders-switch-state"'), 7)
+        for name in (
+            "enabled",
+            "cash_on_delivery",
+            "bank_transfer_enabled",
+            "bank_name",
+            "bank_account_title",
+            "bank_account_number",
+            "bank_iban",
+            "bank_instructions",
+            "minimum_order",
+            "delivery_fee",
+            "free_delivery_threshold",
+            "tax_rate",
+            "delivery_enabled",
+            "pickup_enabled",
+            "pickup_fee",
+            "pickup_minimum_order",
+            "allowed_cities",
+            "origin_latitude",
+            "origin_longitude",
+            "delivery_radius_km",
+            "return_address",
+        ):
+            self.assertContains(response, f'id="id_{name}"')
+        self.client.force_login(self.worker("settings-reader", ["view_deliverypolicy"]))
+        readonly = self.client.get(url)
+        self.assertContains(readonly, '<fieldset class="order-settings-fieldset" disabled>')
+        self.assertNotContains(readonly, "Save order settings")
+        self.assertContains(readonly, "Your role has read-only access to these settings.")
+
+    def test_bank_transfer_order_shows_transaction_id_and_can_confirm_payment(self):
+        Order.objects.filter(pk=self.order.pk).update(
+            payment_method="bank_transfer", payment_transaction_id="TXN-9001"
+        )
+        detail = self.client.get(self.detail)
+        self.assertContains(detail, "Bank transfer")
+        self.assertContains(detail, "TXN-9001")
+        self.assertContains(detail, "Mark payment as paid")
+        self.assertContains(self.client.get(self.url), "Bank Transfer")
+        url = reverse("admin:order-payment", args=[self.order.public_id])
+        response = self.client.post(url, {"expected_payment_status": "unpaid", "confirmed": "on"})
+        self.assertEqual(response.status_code, 302)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_status, "paid")
 
     def test_super_admin_can_assign_settings_permissions_through_existing_role_form(self):
         permission = Permission.objects.get(

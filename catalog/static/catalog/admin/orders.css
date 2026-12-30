@@ -187,3 +187,65 @@
 .retail-admin .return-toggle input[type=checkbox][role=switch]:checked { background: var(--accent); }
 .retail-admin .return-toggle input[role=switch]:checked::before { transform: translateX(18px); }
 .retail-admin .return-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Order settings: grouped policy cards and on/off switches. */
+.order-settings-page { max-width: 1320px; }
+.order-settings-page .orders-settings-tabs { flex-wrap: wrap; margin-bottom: 24px; }
+.order-settings-page .retail-page-heading { margin-bottom: 24px; }
+.order-settings-form { display: grid; gap: 18px; }
+.order-settings-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.order-settings-grid { column-count: 2; column-gap: 18px; }
+.order-settings-section { width: 100%; min-width: 0; margin: 0 0 18px; break-inside: avoid; overflow: hidden; }
+.order-settings-section:last-child { margin-bottom: 0; }
+.order-settings-section-heading { padding: 20px 22px; border-bottom: 1px solid var(--border); }
+.retail-admin #content .order-settings-section-heading h2 { margin: 0; padding: 0; color: var(--text); font-size: 17px; font-weight: 650; line-height: 1.3; }
+.order-settings-section-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.order-settings-section-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; padding: 20px 22px; }
+.order-settings-page .orders-setting-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.order-settings-page .orders-setting-wide,
+.order-settings-page .orders-setting-toggle { grid-column: 1 / -1; }
+.order-settings-page .orders-setting-copy { min-width: 0; }
+.order-settings-page .orders-setting-copy label,
+.order-settings-page .orders-setting-copy .orders-setting-label { display: block; margin: 0; padding: 0; color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.order-settings-page .orders-setting-copy small { display: block; max-width: none; margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.order-settings-page .orders-setting-control { width: 100%; min-width: 0; }
+.order-settings-page .orders-setting-control input:not([type=checkbox]):not([type=hidden]),
+.order-settings-page .orders-setting-control select,
+.order-settings-page .orders-setting-control textarea { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; font-size: 14px; }
+.order-settings-page .orders-setting-control textarea { min-height: 86px; resize: vertical; }
+.order-settings-page .orders-setting-field ul.errorlist { margin: 7px 0 0; padding: 9px 11px; font-size: 12px; }
+.order-settings-page .orders-setting-toggle { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; padding: 0 0 16px; border-bottom: 1px solid #eef2f5; }
+.order-settings-page .orders-setting-toggle:last-child { padding-bottom: 0; border-bottom: 0; }
+.order-settings-page .orders-setting-toggle .orders-setting-copy { flex: 1; }
+.order-settings-page .orders-setting-toggle .orders-setting-control { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; width: auto; }
+.order-settings-page .orders-setting-toggle .orders-setting-control > .errorlist { max-width: 260px; }
+.order-settings-page .orders-switch { display: inline-flex; align-items: center; gap: 10px; }
+.order-settings-page .orders-setting-control input.orders-boolean-switch { appearance: none; box-sizing: border-box; display: block; flex: 0 0 46px; width: 46px; height: 26px; min-height: 0; margin: 0; padding: 3px; border: 1px solid #7c8ea3; border-radius: 999px; background: #8496a8 radial-gradient(circle closest-side, white 94%, transparent) 3px center / 20px 20px no-repeat; box-shadow: inset 0 0 0 1px rgb(23 38 56 / 4%); cursor: pointer; transition: background-color .18s ease, background-position .18s ease, border-color .18s ease; }
+.order-settings-page .orders-setting-control input.orders-boolean-switch:checked { border-color: var(--accent); background-color: var(--accent); background-position: right 3px center; }
+.order-settings-page .orders-setting-control input.orders-boolean-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.order-settings-page .orders-setting-control input.orders-boolean-switch:disabled { opacity: .55; cursor: default; }
+.order-settings-page .orders-switch-state { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--page-bg); color: var(--muted); font-size: 11px; font-weight: 650; line-height: 1.2; pointer-events: none; }
+.order-settings-page .orders-switch-state::before { content: "Off"; }
+.order-settings-page input.orders-boolean-switch:checked + .orders-switch-state { border-color: #a7f3d0; background: var(--selected); color: var(--accent-hover); }
+.order-settings-page input.orders-boolean-switch:checked + .orders-switch-state::before { content: "On"; }
+.order-settings-page .order-settings-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; padding: 16px 22px; border: 1px solid var(--border); border-radius: 12px; background: var(--card-bg); }
+.order-settings-page .order-settings-footer p { margin: 0; max-width: 760px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.order-settings-page .order-settings-footer .button { flex: 0 0 auto; margin: 0; }
+@media (max-width: 1100px) {
+  .order-settings-grid { column-count: 1; }
+  .order-settings-section:last-child { margin-bottom: 0; }
+}
+@media (max-width: 700px) {
+  .order-settings-section-heading { padding: 16px; }
+  .order-settings-section-body { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+  .order-settings-page .orders-setting-toggle { gap: 16px; }
+  .order-settings-page .order-settings-footer { padding: 14px 16px; }
+  .order-settings-page .order-settings-footer .button { width: 100%; }
+}
+@media (max-width: 420px) {
+  .order-settings-page .orders-setting-toggle { align-items: flex-start; }
+  .order-settings-page .orders-switch-state { min-width: 32px; padding: 3px 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-settings-page input.orders-boolean-switch { transition: none; }
+}

@@ -261,7 +261,9 @@ class BannerAdminTests(TestCase):
         self.assertNotIn(banner_list, sidebar)
         self.assertIn('href="/admin/settings/" aria-current="location"', sidebar)
         self.assertContains(
-            self.client.get(reverse("admin:settings")), f'href="{banner_list}">Manage banners'
+            self.client.get(reverse("admin:settings")),
+            f'<a href="{banner_list}" class="settings-action">Manage banners</a>',
+            html=True,
         )
 
     def test_placement_directory_links_keep_category_scope_and_prefill_add(self):
