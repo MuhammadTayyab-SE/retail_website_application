@@ -144,18 +144,46 @@
 .customer-account-empty { margin: 0; padding: 18px 0; text-align: center; }
 .customer-account-message { padding: .65rem 1rem; background: var(--account-mint); color: var(--account-deep); border-radius: 8px; }
 .customer-account-filters {
-  display: grid; grid-template-columns: minmax(8rem, 2fr) repeat(3, minmax(0, 1fr));
-  align-items: end; gap: 10px; max-width: none; padding-bottom: 15px; border-bottom: 1px solid var(--account-line);
+  display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  align-items: start; gap: 12px; max-width: none; margin-top: 14px;
 }
 .customer-account-filters > div { margin: 0; min-width: 0; }
+.customer-account-filters label { margin-bottom: 5px; font-size: .875rem; }
+.customer-account-filters :is(input, select) {
+  box-sizing: border-box; min-height: 44px; max-width: 100%; margin: 0;
+  background-color: #fff; color: var(--account-ink); font: inherit;
+}
+.customer-account-filters .errorlist { margin: 6px 0 0; padding: 0; list-style: none; font-size: .875rem; }
+.customer-account-filters > .errorlist { grid-column: 1 / -1; }
+.customer-orders-select { position: relative; }
+.customer-orders-select select {
+  appearance: none; padding-inline-end: 32px;
+  background-image: none !important;
+  white-space: nowrap; text-overflow: ellipsis;
+}
+.customer-orders-select::after {
+  content: ""; position: absolute; inset-inline-end: 14px; top: 50%;
+  width: 7px; height: 7px; border: solid var(--account-green); border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg); pointer-events: none;
+}
 .customer-account-filter-actions { grid-column: 1 / -1; }
-.customer-account-order-list { display: grid; gap: 12px; margin: 15px 0; }
-.customer-account-order-list > article { padding: 16px; }
+.customer-orders-result-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.customer-orders-result-heading h2 { margin: 0; font-size: 1.125rem; }
+.customer-orders-result-heading p { margin: 0; color: var(--account-muted); font-size: .875rem; }
+.customer-account-order-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 12px; }
+.customer-account-order-list > article { display: flex; flex-direction: column; }
+.customer-account-order-list > .customer-account-empty { grid-column: 1 / -1; }
+.customer-account-order-list .customer-account-order-top { flex-wrap: wrap; align-items: flex-start; }
+.customer-account-order-top h3 { margin: 0; font-size: 1rem; }
+.customer-account-order-top p { margin: 4px 0 0; font-size: .875rem; }
+.customer-account-order-list .customer-account-actions { margin-top: auto; }
+.customer-orders-results .customer-account-actions > a:not(.customer-account-button) { display: inline-flex; align-items: center; min-height: 44px; }
+.customer-orders-pagination { justify-content: center; }
 .customer-account-order-summary {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   border-radius: 8px; background: #f6f8f7; margin: 12px 0; padding: 12px;
 }
-.customer-account-order-summary dt { font-size: 12px; color: var(--account-muted); }
+.customer-account-order-summary dt { font-size: .875rem; color: var(--account-muted); }
 .customer-account-order-summary dd { margin: 0; font-size: 14px; font-weight: 650; }
 @media (max-width: 1040px) {
   .customer-account-layout { grid-template-columns: 215px minmax(0, 1fr); gap: 17px; }
@@ -189,8 +217,19 @@
   .customer-account-main .receipt-table tbody td:first-child { display: block; }
   .customer-account-main .receipt-table td[data-label]::before { content: attr(data-label); }
 }
-@media (max-width: 600px) {
+@media (max-width: 1100px) {
+  .customer-account-order-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 850px) {
   .customer-account-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .customer-orders-search, .customer-orders-status { grid-column: 1 / -1; }
+}
+@media (max-width: 360px) {
+  .customer-account-filters { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
   .customer-account-welcome { flex-wrap: wrap; padding: 19px; }
   .customer-account-quick-grid { gap: 8px; }
   .customer-account-quick { flex-direction: column; align-items: flex-start; gap: 6px; padding: 9px; font-size: 13px; }

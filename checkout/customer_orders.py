@@ -21,16 +21,34 @@ from checkout.services import CheckoutError, restore_cancelled_order_inventory
 
 
 class OrderFilters(forms.Form):
-    q = forms.CharField(label="Order number, product or SKU", required=False, max_length=100)
+    q = forms.CharField(
+        label="Search orders",
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(attrs={"placeholder": "Order number, product or SKU"}),
+    )
     status = forms.ChoiceField(
         required=False, choices=[("", "All statuses"), *ORDER_STATUSES.items()]
     )
     start = forms.DateField(
-        required=False, label="From", widget=forms.DateInput(attrs={"type": "date"})
+        required=False,
+        label="From date",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
     end = forms.DateField(
-        required=False, label="To", widget=forms.DateInput(attrs={"type": "date"})
+        required=False,
+        label="To date",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
+
+    def __init__(self, *args, repeat=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if repeat:
+            self.fields["status"].choices = [
+                (value, label)
+                for value, label in self.fields["status"].choices
+                if not value or value in COMPLETED_ORDER_STATUSES
+            ]
 
     def clean(self):
         values = super().clean()
@@ -84,8 +102,9 @@ def order_history(request, profile, *, repeat=False):
     orders = Order.objects.filter(user_id=profile.user_id)
     if repeat:
         orders = orders.filter(status__in=COMPLETED_ORDER_STATUSES)
-    form = OrderFilters(request.GET)
-    if form.is_valid():
+    form = OrderFilters(request.GET, repeat=repeat)
+    filters_valid = form.is_valid()
+    if filters_valid:
         data = form.cleaned_data
         if data["q"]:
             query = data["q"]
@@ -106,12 +125,16 @@ def order_history(request, profile, *, repeat=False):
             orders = orders.filter(created_at__date__gte=data["start"])
         if data["end"]:
             orders = orders.filter(created_at__date__lte=data["end"])
+    else:
+        orders = orders.none()
     summary = orders.annotate(item_count=Count("items")).order_by("-created_at", "-pk")
     page = Paginator(summary, 12).get_page(request.GET.get("page"))
     for order in page:
         order.customer_status = order_status_label(order)
     query = request.GET.copy()
-    query.pop("page", None)
+    for key in list(query):
+        if key not in form.fields or not query[key].strip():
+            query.pop(key)
     return render(
         request,
         "catalog/storefront/account_orders.html",
@@ -121,6 +144,7 @@ def order_history(request, profile, *, repeat=False):
             "repeat": repeat,
             "account_navigation": True,
             "filters": form,
+            "filters_valid": filters_valid,
             "orders": page,
             "query": query.urlencode(),
         },

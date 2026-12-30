@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -71,6 +72,11 @@ class CustomerOrderHistoryTests(TestCase):
         url = reverse("customer:orders")
         self.assertNotContains(self.client.get(url, secure=True), self.order.number)
         self.assertContains(self.client.get(url, {"page": 2}, secure=True), self.order.number)
+        start = timezone.localtime(self.order.created_at).date().isoformat()
+        self.assertContains(
+            self.client.get(url, {"start": start}, secure=True),
+            f'href="?start={start}&amp;page=2"',
+        )
         self.assertContains(
             self.client.get(url, {"status": "placed"}, secure=True), self.order.number
         )
@@ -90,6 +96,29 @@ class CustomerOrderHistoryTests(TestCase):
         self.order.save(update_fields=["status"])
         self.assertContains(self.client.get(repeat, secure=True), self.order.number)
         self.assertContains(self.client.get(repeat, secure=True), "Buy order again")
+        page = self.client.get(repeat, secure=True)
+        self.assertNotContains(page, '<option value="placed">')
+        self.assertContains(page, '<option value="delivered">')
+
+    def test_history_date_filters_keep_values_and_report_an_invalid_range(self):
+        url = reverse("customer:orders")
+        same_day = timezone.localtime(self.order.created_at).date()
+        next_day = same_day + timedelta(days=1)
+        query = {"q": self.order.number, "start": same_day.isoformat(), "end": same_day.isoformat()}
+        response = self.client.get(url, query, secure=True)
+        self.assertContains(response, self.order.number)
+        self.assertContains(response, f'value="{same_day.isoformat()}"', count=2)
+        self.assertEqual(response.context["orders"].paginator.count, 1)
+
+        response = self.client.get(url, {**query, "start": next_day.isoformat()}, secure=True)
+        self.assertContains(response, "Choose an end date on or after the start date.")
+        self.assertEqual(response.context["orders"].paginator.count, 0)
+        self.assertContains(response, "Clear filters")
+
+        response = self.client.get(
+            url, {"q": "", "status": "", "start": "", "end": ""}, secure=True
+        )
+        self.assertNotContains(response, "Clear filters")
 
     def test_timeline_uses_recorded_events_and_item_snapshots(self):
         original_item = self.order.items.get()
