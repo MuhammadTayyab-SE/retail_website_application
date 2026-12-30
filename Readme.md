@@ -199,8 +199,8 @@ For local signup testing without SMTP, set `DJANGO_DEBUG=true`, restrict
 `CUSTOMER_ACCOUNT_ORIGIN=http://127.0.0.1:8001` and
 `CUSTOMER_DEV_EMAIL_OUTBOX=true` for both Django and the email worker. Start
 Django on the matching port and enable registration in Retail Admin. Open
-**Create account** from the storefront sign-in page. The email worker puts
-verification messages in the ignored `.local/customer-outbox` directory.
+**Create account** from the storefront sign-in page. Django puts verification
+codes in the ignored `.local/customer-outbox` directory as they are requested.
 
 Apply the access migrations before enabling registration. In Retail Admin, open
 **Settings Overview ? Customer authentication**. Registration starts closed.
@@ -214,17 +214,24 @@ configuration. Confirm provider delivery separately before opening registration.
 The storefront origin must use an allowed host. Production account requests
 require a configured HTTPS origin and HTTPS transport. Configure the reverse
 proxy to report HTTPS to Django through trusted deployment settings before
-enabling signup. Exclude verification and reset URL paths from request logs or
+enabling signup. Exclude email change and reset URL paths from request logs or
 redact their token suffixes. Keep browser access to the existing storefront and
 the email origin on the same host. Tests use Django's in-memory email backend
 and synthetic identities.
 Schedule `python manage.py send_customer_account_email` at least once a minute.
 
 Registration, verification resends and password resets queue delivery requests
-without contacting SMTP from the web request. The worker retries delivery and
-discards expired or stale requests. It generates links at send time, so the queue
-stores no plaintext verification or reset secrets.
+without contacting SMTP from the web request. Verification codes are then sent at
+once from a background thread, so shoppers do not wait for the worker. The worker
+sends everything else, retries failed codes and discards expired or stale requests.
+Codes and links are generated at send time, so the queue stores no plaintext
+verification or reset secrets.
 
+New customers verify their email by entering a 6-digit code. A code lasts 10
+minutes, works once and stops after 5 wrong tries. Sending a new code replaces the
+old one. Customers wait a minute between codes and can resend 5 times an hour. The
+database keeps only a keyed hash of the code. Apply access migration 0009 before
+serving this version.
 
 Existing verified customers can always sign in with their password. Keep recovery
 email available whenever customer accounts exist. The registration switch controls

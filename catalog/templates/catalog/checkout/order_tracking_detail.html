@@ -1,0 +1,33 @@
+<section class="ot-banner{% if is_exception %} ot-banner--exception{% endif %}" aria-label="Current order status">
+  <div class="ot-banner-row">
+    <span class="ot-banner-icon" aria-hidden="true">{% if is_exception %}!{% else %}&#10003;{% endif %}</span>
+    <div>
+      <p class="ot-eyebrow">Current order status</p>
+      <h2>{{ order_status }}</h2>
+    </div>
+  </div>
+  <p>{{ status_explanation }}</p>
+  <p class="ot-meta">#{{ tracked_order.number }} &middot; Last updated <time datetime="{{ last_updated|date:'c' }}">{{ last_updated|date:'j M Y, H:i' }}</time></p>
+</section>
+<section class="customer-account-card ot-card">
+  <h2>Order progress</h2>
+  <ol class="ot-timeline">
+    {% for step in order_progress %}
+      <li class="ot-step ot-step--{{ step.state }}"{% if step.state == 'current' %} aria-current="step"{% endif %}>
+        <span class="ot-node" aria-hidden="true">{% if step.state == 'completed' %}&#10003;{% elif step.state == 'exception' %}&times;{% elif step.state == 'current' %}{{ forloop.counter }}{% endif %}</span>
+        <span class="ot-step-label">{{ step.label }}</span>
+        <span class="ot-step-time">{% if step.time %}<time datetime="{{ step.time|date:'c' }}">{{ step.time|date:'j M Y, H:i' }}</time>{% elif step.state == 'current' and step.status == 'confirmed' %}Awaiting confirmation{% elif step.state == 'current' %}Current step{% elif step.state == 'not_reached' %}Not reached{% elif step.state == 'pending' %}Pending{% endif %}</span>
+      </li>
+    {% endfor %}
+  </ol>
+  {% if timeline %}
+    <details class="ot-history">
+      <summary>View order history</summary>
+      <ol>
+        {% for entry in timeline reversed %}
+          <li><strong>{{ entry.label }}</strong> <time datetime="{{ entry.time|date:'c' }}">{{ entry.time|date:'j M Y, H:i' }}</time></li>
+        {% endfor %}
+      </ol>
+    </details>
+  {% endif %}
+</section>

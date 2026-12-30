@@ -14,7 +14,6 @@ urlpatterns = [
     path("sign-out/", views.sign_out, name="logout"),
     path("register/", views.signup, name="signup"),
     path("verify/check-email/", views.check_email, name="check-email"),
-    path("verify/<int:pk>/<str:token>/", views.verify, name="verify"),
     path("verify/resend/", views.resend_verification, name="resend"),
     path("password/reset/", views.reset_request, name="reset-request"),
     path("password/reset/<int:pk>/<str:token>/", views.reset_confirm, name="reset-confirm"),

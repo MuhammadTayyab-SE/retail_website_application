@@ -7,6 +7,8 @@ from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.core import signing
 from django.db import transaction
+from django.db.models import CharField, Value
+from django.db.models.functions import Cast, Replace
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -23,13 +25,24 @@ from access.customer_auth import (
 )
 from access.customer_forms import CustomerEmailForm
 from access.customer_views import account_form, account_page, customer_required
-from checkout.customer_orders import order_status_label, order_timeline, tracking_steps
+from checkout.customer_orders import (
+    STATUS_EXPLANATIONS,
+    order_status_label,
+    order_timeline,
+    tracking_steps,
+)
+from checkout.fulfilment import ACTIVE_ORDER_STATUSES, FAILED_ORDER_STATUSES
 from checkout.models import Order, OrderAccessChallenge
 
 ORDER_ACCESS_SALT = "guest-order-access"
 ORDER_ACCESS_SECONDS = 20 * 60
 NOTICE = "If the order is eligible, we’ll send a confirmation link to its contact email."
 INVALID = "This order confirmation link is invalid or expired. Request a new link to continue."
+GUEST_MISMATCH = (
+    "We could not find an order matching these details. "
+    "Check the order number and the email used at checkout, then try again."
+)
+GUEST_LIMITED = "Too many tracking attempts. Please wait a little and try again."
 
 
 class OrderReferenceForm(forms.Form):
@@ -87,9 +100,96 @@ def queue_order_access(request, reference, email, *, claimant=None):
         )
 
 
+def _tracking_context(order):
+    timeline = order_timeline(order)
+    return {
+        "tracked_order": order,
+        "order_status": order_status_label(order),
+        "status_explanation": STATUS_EXPLANATIONS.get(
+            order.status, "Your order status has been updated."
+        ),
+        "timeline": timeline,
+        "order_progress": tracking_steps(order, timeline),
+        "last_updated": timeline[-1]["time"] if timeline else order.created_at,
+        "is_exception": order.status
+        in FAILED_ORDER_STATUSES | {"cancelled", "rejected", "returned"},
+        "selected_order": None,
+    }
+
+
+def _guest_order(reference, email):
+    prefix = reference.removeprefix("SHR-")
+    # Basic status lookup matches any stored order by reference + contact email;
+    # the response is allowlisted to minimal tracking fields (see _tracking_context).
+    # Claiming an order into an account still requires the verified-email flow.
+    matches = Order.objects.filter(
+        public_id__range=(UUID(hex=prefix + "0" * 20), UUID(hex=prefix + "f" * 20)),
+        contact__email__iexact=email,
+    )[:2]
+    matched = [order for order in matches if order_contact_email(order) == email]
+    return matched[0] if len(matched) == 1 else None
+
+
+def _customer_tracking(request, profile):
+    base = Order.objects.filter(user_id=profile.user_id)
+    tab = request.GET.get("filter", "active")
+    if tab not in {"active", "past", "all"}:
+        tab = "active"
+    if tab == "active":
+        orders = base.filter(status__in=ACTIVE_ORDER_STATUSES)
+    elif tab == "past":
+        orders = base.exclude(status__in=ACTIVE_ORDER_STATUSES)
+    else:
+        orders = base
+    query = request.GET.get("q", "").strip()
+    if query:
+        reference = query.upper().removeprefix("#").removeprefix("SHR-").replace("-", "")
+        if reference:
+            orders = orders.alias(
+                reference_hex=Replace(Cast("public_id", CharField()), Value("-"), Value(""))
+            ).filter(reference_hex__istartswith=reference)
+        else:
+            orders = orders.none()
+    orders = list(orders.order_by("-created_at", "-pk")[:50])
+    for order in orders:
+        order.customer_status = order_status_label(order)
+    selected = None
+    wanted = request.GET.get("order", "")
+    try:
+        selected_id = UUID(wanted)
+    except (ValueError, TypeError):
+        selected_id = None
+    if selected_id:
+        selected = next((order for order in orders if order.public_id == selected_id), None)
+    if selected is None and orders:
+        selected = orders[0]
+    all_orders = list(base.order_by("-created_at", "-pk")[:50])
+    for order in all_orders:
+        order.customer_status = order_status_label(order)
+    context = {
+        "page_title": "Track My Order",
+        "tracking_tab": tab,
+        "tracking_all_orders": all_orders,
+        "tracking_query": query,
+        "tracking_orders": orders,
+        "tracking_count": base.count(),
+        "tracking_active_count": base.filter(status__in=ACTIVE_ORDER_STATUSES).count(),
+        "tracking_past_count": base.exclude(status__in=ACTIVE_ORDER_STATUSES).count(),
+    }
+    if selected:
+        context.update(_tracking_context(selected))
+        selected.customer_status = order_status_label(selected)
+        context["selected_order"] = selected
+    return render(request, "catalog/storefront/track_order.html", context)
+
+
 @account_page
 @require_http_methods(["GET", "POST"])
 def track_order(request):
+    if request.user.is_authenticated:
+        profile = customers().filter(user=request.user, email_verified_at__isnull=False).first()
+        if profile:
+            return _customer_tracking(request, profile)
     tracked = request.session.get("verified_guest_order")
     if (
         request.method == "GET"
@@ -99,30 +199,50 @@ def track_order(request):
     ):
         order = Order.objects.filter(public_id=tracked["order"], user__isnull=True).first()
         if order and email_key(order_contact_email(order)) == tracked["contact"]:
-            timeline = order_timeline(order)
             return render(
                 request,
                 "catalog/storefront/track_order.html",
                 {
                     "page_title": "Track My Order",
-                    "tracked_order": order,
-                    "order_status": order_status_label(order),
-                    "timeline": timeline,
-                    "order_progress": tracking_steps(order, timeline),
+                    "tracking_orders": None,
+                    "tracking_count": None,
+                    **_tracking_context(order),
                 },
             )
     form = TrackOrderForm(request.POST if request.method == "POST" else None)
-    if request.method == "POST" and form.is_valid() and email_ready():
-        request.session.pop("verified_guest_order", None)
-        queue_order_access(request, form.cleaned_data["reference"], form.cleaned_data["email"])
-        messages.info(request, NOTICE)
-        return redirect("track-order")
+    error = None
+    if request.method == "POST" and form.is_valid():
+        reference = form.cleaned_data["reference"]
+        email = form.cleaned_data["email"]
+        if not allowed_attempt(
+            request, "guest-order-track", reference, subject_limit=5, ip_limit=30, minutes=60
+        ) or not allowed_attempt(
+            request, "guest-order-track-contact", email, subject_limit=8, ip_limit=30, minutes=60
+        ):
+            error = GUEST_LIMITED
+        else:
+            order = _guest_order(reference, email)
+            if order:
+                return render(
+                    request,
+                    "catalog/storefront/track_order.html",
+                    {
+                        "page_title": "Track My Order",
+                        "tracking_orders": None,
+                        "tracking_count": None,
+                        **_tracking_context(order),
+                    },
+                )
+            error = GUEST_MISMATCH
     return render(
         request,
         "catalog/storefront/track_order.html",
         {
             "page_title": "Track My Order",
-            "form": form if email_ready() else None,
+            "tracking_orders": None,
+            "tracking_count": None,
+            "form": form,
+            "tracking_error": error,
         },
     )
 

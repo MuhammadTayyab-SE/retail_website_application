@@ -16,7 +16,6 @@ from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
@@ -24,6 +23,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from access.audit import record
 from access.customer_auth import (
+    EMAIL_CODE_MINUTES,
     allowed_attempt,
     can_reset_password,
     customers,
@@ -31,9 +31,14 @@ from access.customer_auth import (
     google_available,
     queue_account_email,
     register_customer,
-    verification_matches,
+    verify_email_code,
 )
-from access.customer_forms import CustomerEmailForm, CustomerSignInForm, CustomerSignupForm
+from access.customer_forms import (
+    CustomerCodeForm,
+    CustomerEmailForm,
+    CustomerSignInForm,
+    CustomerSignupForm,
+)
 from access.models import CustomerAuthSettings
 from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import Product
@@ -45,6 +50,7 @@ from checkout.models import Order, OrderItem, ShoppingListItem
 
 EMAIL_NOTICE = "If the address is eligible, we will send an email with the next step."
 DELIVERY_UNAVAILABLE = "Email is temporarily unavailable. Please try again later."
+VERIFICATION_EMAIL = "customer_verification_email"
 
 
 def account_page(view):
@@ -129,7 +135,9 @@ def signup(request):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         if allowed_attempt(request, "signup", data["email"], subject_limit=4, ip_limit=30):
+            code_wait_over(request, data["email"])
             register_customer(data["name"], data["email"], data["password"], data["phone"])
+        request.session[VERIFICATION_EMAIL] = data["email"]
         return redirect("customer:check-email")
     return account_form(
         request,
@@ -142,68 +150,81 @@ def signup(request):
 
 
 @account_page
-@require_http_methods(["GET", "HEAD"])
+@require_http_methods(["GET", "HEAD", "POST"])
 def check_email(request):
+    email = request.session.get(VERIFICATION_EMAIL)
+    if not email:
+        return redirect("customer:resend")
+    form = CustomerCodeForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        if not allowed_attempt(request, "verify", email, subject_limit=30, ip_limit=60):
+            form.add_error(None, "Too many attempts. Please try again later.")
+        elif verify_email_code(email, form.cleaned_data["code"]):
+            del request.session[VERIFICATION_EMAIL]
+            messages.success(request, "Your email is verified. You can sign in.")
+            return redirect("customer:login")
+        else:
+            form.add_error("code", "This code is incorrect or expired. Try again or resend it.")
     notice = (
-        "If the address is eligible, we’ll send a verification link. "
-        "Open it within one hour to finish creating your account."
+        "If the address is eligible, we’ll send a 6-digit code. "
+        f"Enter it within {EMAIL_CODE_MINUTES} minutes to verify your email."
     )
     if settings.DEBUG and settings.CUSTOMER_DEV_EMAIL_OUTBOX:
         notice += " For this local site, check the email outbox."
-    return account_form(request, "Check your email", notice=notice, show_resend=True)
+    return account_form(
+        request, "Check your email", "Verify email", form, notice=notice, show_resend=True
+    )
 
 
 @account_page
 @require_http_methods(["GET", "POST"])
 def resend_verification(request):
-    return email_request(request, verify=True)
+    title = "Resend verification code"
+    if not email_ready():
+        return account_form(request, title, notice=DELIVERY_UNAVAILABLE)
+    data = None
+    if request.method == "POST":
+        # The code page resends to the address already being verified.
+        data = {"email": request.POST.get("email", request.session.get(VERIFICATION_EMAIL, ""))}
+    form = CustomerEmailForm(data)
+    if data and form.is_valid():
+        email = form.cleaned_data["email"]
+        request.session[VERIFICATION_EMAIL] = email
+        if not code_wait_over(request, email):
+            messages.info(request, "Please wait a minute before requesting another code.")
+        elif not allowed_attempt(
+            request, "resend", email, subject_limit=5, ip_limit=30, minutes=60
+        ):
+            messages.info(request, "Too many codes requested. Please try again later.")
+        else:
+            profile = customers().filter(email=email, email_verified_at__isnull=True).first()
+            if profile:
+                queue_account_email(profile, verify=True)
+            messages.info(request, "If the address is eligible, we’ll send a new code.")
+        return redirect("customer:check-email")
+    return account_form(request, title, "Send code", form)
+
+
+def code_wait_over(request, email):
+    return allowed_attempt(request, "code-wait", email, subject_limit=1, ip_limit=30, minutes=1)
 
 
 @account_page
 @require_http_methods(["GET", "POST"])
 def reset_request(request):
-    return email_request(request, verify=False)
-
-
-def email_request(request, *, verify):
-    title = "Resend verification email" if verify else "Reset password"
+    title = "Reset password"
     if not email_ready():
         return account_form(request, title, notice=DELIVERY_UNAVAILABLE)
     form = CustomerEmailForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"]
-        operation = "resend" if verify else "reset"
-        if allowed_attempt(request, operation, email, subject_limit=4, ip_limit=30):
-            profile = customers().filter(email=email, email_verified_at__isnull=verify).first()
-            if profile and (verify or can_reset_password(profile)):
-                queue_account_email(profile, verify=verify)
-        if verify:
-            return redirect("customer:check-email")
+        if allowed_attempt(request, "reset", email, subject_limit=4, ip_limit=30):
+            profile = customers().filter(email=email, email_verified_at__isnull=False).first()
+            if profile and can_reset_password(profile):
+                queue_account_email(profile, verify=False)
         messages.info(request, EMAIL_NOTICE)
         return redirect("customer:login")
     return account_form(request, title, "Send email", form)
-
-
-@account_page
-@require_http_methods(["GET", "POST"])
-def verify(request, pk, token):
-    title = "Verify email"
-    if request.method == "POST":
-        if not allowed_attempt(request, "verify", pk, subject_limit=10, ip_limit=60):
-            return account_form(request, title, notice="Please try again later.")
-        with transaction.atomic():
-            profile = customers().select_for_update(of=("self", "user")).filter(pk=pk).first()
-            if verification_matches(profile, token):
-                profile.email_verified_at = timezone.now()
-                profile.save(update_fields=["email_verified_at"])
-                record("customer_email_verified", "access.customerprofile", profile.pk)
-                messages.success(request, "Your email is verified. You can sign in.")
-                return redirect("customer:login")
-    elif verification_matches(customers().filter(pk=pk).first(), token):
-        return account_form(request, title, "Verify email", confirm=True)
-    return account_form(
-        request, title, notice="This verification link is invalid or expired.", show_resend=True
-    )
 
 
 def reset_form(request, query, token):

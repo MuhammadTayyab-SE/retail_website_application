@@ -14,6 +14,7 @@ from joserfc.jwk import RSAKey
 
 from access.customer_google import GOOGLE_FLOW, GOOGLE_ISSUER
 from access.models import AuditEvent, CustomerAuthSettings, CustomerGoogleIdentity, CustomerProfile
+from tests.customer_email_fixtures import emailed_code
 from tests.customer_phone_fixtures import phone_admin_fields
 
 
@@ -162,8 +163,7 @@ class CustomerGoogleAuthenticationTests(TestCase):
         self.complete(self.start(), email=email)
         self.assertNotIn("_auth_user_id", self.client.session)
         call_command("send_customer_account_email", stdout=StringIO())
-        path = urlsplit(mail.outbox[-1].body.splitlines()[-1]).path
-        self.client.post(path, secure=True)
+        self.client.post(reverse("customer:check-email"), {"code": emailed_code()}, secure=True)
         self.complete(self.start(), email=email)
         self.assertIn("_auth_user_id", self.client.session)
 

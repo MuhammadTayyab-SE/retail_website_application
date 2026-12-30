@@ -378,7 +378,7 @@ class StorefrontSettingsTests(TestCase):
         self.assertIn(f'href="{url}">Track My Order</a>', accounts)
         response = self.client.get(url, secure=True)
         self.assertContains(response, "<h1>Track My Order</h1>")
-        self.assertContains(response, "Send tracking link")
+        self.assertContains(response, "Track order")
 
     def test_all_policy_pages_render_admin_content_as_escaped_plain_text(self):
         policy_fields = {

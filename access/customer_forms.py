@@ -14,6 +14,21 @@ class CustomerEmailForm(forms.Form):
         return normalize_email(self.cleaned_data["email"])
 
 
+class CustomerCodeForm(forms.Form):
+    code = forms.CharField(
+        label="Verification code",
+        max_length=20,
+        error_messages={"required": "Enter the 6-digit code."},
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+    )
+
+    def clean_code(self):
+        code = "".join(self.cleaned_data["code"].split())
+        if len(code) != 6 or not (code.isascii() and code.isdigit()):
+            raise forms.ValidationError("Enter the 6-digit code.")
+        return code
+
+
 class CurrentPasswordForm(forms.Form):
     password = forms.CharField(
         strip=False,

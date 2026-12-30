@@ -64,6 +64,7 @@ and read-only details at 1440, 768 and 390 px. Independent PM review and QA are 
 **In QA**. Dependencies are ACCOUNT-01.
 
 - Add verified email registration, resend, login/logout, reset and password change using Django credentials and purpose-bound expiring single-use proofs.
+- Verify registration emails with a 6-digit code (user decision 2026-12-30, replacing the emailed link): 10-minute expiry, single use, 5 wrong tries, 60-second resend wait, 5 resends an hour, keyed hash at rest, and immediate background delivery with the scheduled command as retry. Passwords remain the normal sign-in.
 - Add retailer-local admin controls for registration, sign-in and recovery availability with runtime email readiness, redacted status and audited changes.
 - Test normalization, invalid/expired/replayed tokens, throttling, enumeration-safe feedback, sessions, disabled accounts and staff isolation with a test transport.
 

@@ -5,7 +5,7 @@ from io import StringIO
 from pathlib import Path
 from smtplib import SMTPException
 from tempfile import TemporaryDirectory
-from threading import Barrier
+from threading import Barrier, Thread
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -13,19 +13,26 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
 from django.core.management import call_command
-from django.db import close_old_connections
+from django.db import close_old_connections, connection, transaction
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from access.customer_auth import verification_token
+from access.customer_auth import (
+    deliver_account_email,
+    queue_account_email,
+    register_customer,
+    verify_email_code,
+)
 from access.models import (
     AuditEvent,
     CustomerAuthSettings,
     CustomerAuthThrottle,
+    CustomerEmailCode,
     CustomerEmailRequest,
     CustomerProfile,
 )
+from tests.customer_email_fixtures import emailed_code
 from tests.customer_phone_fixtures import phone_admin_fields
 
 
@@ -71,6 +78,22 @@ class CustomerEmailAuthenticationTests(TestCase):
         self.deliver_queued_mail()
         return urlsplit(mail.outbox[-1].body.splitlines()[-1]).path
 
+    def last_code(self):
+        self.deliver_queued_mail()
+        return emailed_code()
+
+    def enter_code(self, code, *, client=None):
+        return (client or self.client).post(
+            reverse("customer:check-email"), {"code": code}, secure=True
+        )
+
+    def resend(self, email=None, *, client=None):
+        data = {} if email is None else {"email": email}
+        return (client or self.client).post(reverse("customer:resend"), data, secure=True)
+
+    def expire_throttles(self):
+        CustomerAuthThrottle.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+
     def verified_profile(self):
         user = get_user_model().objects.create_user(
             "test-customer", email="shopper@example.test", password=self.password
@@ -94,7 +117,8 @@ class CustomerEmailAuthenticationTests(TestCase):
         self.assertFalse(profile.user.is_staff)
         self.assertTrue(profile.user.check_password(self.password))
         self.assertEqual(len(mail.outbox), 0)
-        verify_path = self.last_email_path()
+        code = self.last_code()
+        self.assertNotIn("http", mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].to, ["shopper@example.test"])
         duplicate = self.signup("SHOPPER@example.test")
         self.assertEqual(duplicate.url, response.url)
@@ -103,17 +127,20 @@ class CustomerEmailAuthenticationTests(TestCase):
         self.assertEqual(self.sign_in().status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
 
-        landing = self.client.get(verify_path, secure=True)
-        self.assertContains(landing, "data-live-shop>Verify email</button>")
-        self.assertEqual(landing.headers["Referrer-Policy"], "strict-origin")
-        self.assertIn("no-store", landing.headers["Cache-Control"])
-        profile.refresh_from_db()
-        self.assertIsNone(profile.email_verified_at)
-        self.assertEqual(self.client.post(verify_path, secure=True).status_code, 302)
+        self.assertContains(guidance, 'autocomplete="one-time-code"')
+        self.assertEqual(guidance.headers["Referrer-Policy"], "strict-origin")
+        self.assertIn("no-store", guidance.headers["Cache-Control"])
+        self.assertNotIn(code, CustomerEmailCode.objects.get().verifier)
+        self.assertRedirects(
+            self.enter_code(f"{code[:3]} {code[3:]}"),
+            reverse("customer:login"),
+            fetch_redirect_response=False,
+        )
+        self.assertNotIn("_auth_user_id", self.client.session)
         profile.refresh_from_db()
         self.assertIsNotNone(profile.email_verified_at)
-        replay = self.client.post(verify_path, secure=True)
-        self.assertContains(replay, "invalid or expired")
+        self.assertFalse(CustomerEmailCode.objects.exists())
+        self.assertFalse(verify_email_code(profile.email, code))
         signed_in = self.sign_in(next="//external.example/elsewhere")
         self.assertEqual(signed_in.url, reverse("customer:home"))
         self.assertContains(self.client.get(reverse("customer:home"), secure=True), profile.email)
@@ -165,38 +192,95 @@ class CustomerEmailAuthenticationTests(TestCase):
             message = message_from_bytes(message_file.read_bytes())
             self.assertEqual(message["To"], "shopper@example.test")
             body = message.get_payload(decode=True).decode("utf-8")
-            verify_link = next(line for line in body.splitlines() if line.startswith("http://"))
-            verify_path = urlsplit(verify_link).path
-            self.assertEqual(self.client.post(verify_path).url, login_url)
+            verified = self.client.post(
+                reverse("customer:check-email"), {"code": emailed_code(body)}
+            )
+            self.assertEqual(verified.url, login_url)
             self.assertEqual(self.sign_in().url, reverse("customer:home"))
 
-    def test_invalid_and_expired_verification_links_and_resend_limit(self):
+    def test_code_expires_and_is_bound_to_the_address(self):
         self.signup()
-        profile = CustomerProfile.objects.get()
-        expired = verification_token(profile)
-        with patch("access.customer_auth.EMAIL_VERIFICATION_SECONDS", -1):
-            response = self.client.post(
-                reverse("customer:verify", args=[profile.pk, expired]), secure=True
-            )
-        self.assertContains(response, "invalid or expired")
-        self.assertContains(
-            self.client.post(reverse("customer:verify", args=[profile.pk, "invalid"]), secure=True),
-            "invalid or expired",
+        code = self.last_code()
+        CustomerEmailCode.objects.update(expires_at=timezone.now())
+        self.assertContains(self.enter_code(code), "incorrect or expired")
+        CustomerEmailCode.objects.update(expires_at=timezone.now() + timedelta(minutes=1))
+        CustomerProfile.objects.update(email="different@example.test")
+        self.assertFalse(verify_email_code("different@example.test", code))
+        CustomerProfile.objects.update(email="shopper@example.test")
+        self.assertTrue(verify_email_code("shopper@example.test", code))
+
+    def test_code_stops_working_after_five_wrong_tries(self):
+        self.signup()
+        code = self.last_code()
+        wrong = f"{(int(code) + 1) % 10**6:06d}"
+        for malformed in ("", "12345", "abcdef", "١٢٣٤٥٦"):
+            self.assertContains(self.enter_code(malformed), "Enter the 6-digit code.")
+        self.assertEqual(CustomerEmailCode.objects.get().attempts, 0)
+        for _ in range(5):
+            self.assertContains(self.enter_code(wrong), "incorrect or expired")
+        self.assertContains(self.enter_code(code), "incorrect or expired")
+        self.assertIsNone(CustomerProfile.objects.get().email_verified_at)
+        self.expire_throttles()
+        self.resend()
+        self.assertEqual(self.enter_code(self.last_code()).status_code, 302)
+
+    def test_new_code_replaces_the_previous_one(self):
+        self.signup()
+        with patch("access.customer_auth.secrets.randbelow", side_effect=[7, 8]):
+            self.assertEqual(self.last_code(), "000007")
+            self.expire_throttles()
+            self.resend()
+            self.assertEqual(self.last_code(), "000008")
+        self.assertContains(self.enter_code("000007"), "incorrect or expired")
+        self.assertEqual(self.enter_code("000008").status_code, 302)
+
+    def test_resend_waits_a_minute_and_is_limited_each_hour(self):
+        self.signup()
+        response = self.client.get(self.resend().url, secure=True)
+        self.assertContains(response, "wait a minute")
+        self.assertEqual(CustomerEmailRequest.objects.count(), 1)
+        waits = CustomerAuthThrottle.objects.filter(
+            expires_at__lte=timezone.now() + timedelta(minutes=2)
         )
         for _ in range(6):
-            self.client.post(reverse("customer:resend"), {"email": profile.email}, secure=True)
-        self.deliver_queued_mail()
-        self.assertEqual(len(mail.outbox), 5)
+            waits.update(expires_at=timezone.now() - timedelta(seconds=1))
+            response = self.client.get(self.resend().url, secure=True)
+        self.assertContains(response, "Too many codes requested")
+        self.assertEqual(CustomerEmailRequest.objects.count(), 6)
+
+    def test_code_page_does_not_reveal_whether_an_account_exists(self):
+        profile = self.verified_profile()
+        CustomerProfile.objects.create(
+            user=get_user_model().objects.create_user("pending"), email="pending@example.test"
+        )
+        pages = []
+        for email in (profile.email, "pending@example.test", "unknown@example.test"):
+            shopper = Client()
+            self.assertRedirects(
+                self.resend(email, client=shopper),
+                reverse("customer:check-email"),
+                fetch_redirect_response=False,
+            )
+            shopper.get(reverse("customer:check-email"), secure=True)
+            page = self.enter_code("123456", client=shopper)
+            self.assertNotContains(page, email)
+            pages.append((page.context["notice"], page.context["form"].errors))
+        self.assertEqual(pages[0], pages[1])
+        self.assertEqual(pages[1], pages[2])
+        self.assertEqual(CustomerEmailRequest.objects.count(), 1)
+
+    def test_code_can_be_entered_in_another_browser(self):
+        self.signup()
+        other = Client()
         self.assertRedirects(
-            self.client.post(
-                reverse("customer:resend"), {"email": "unknown@example.test"}, secure=True
-            ),
-            reverse("customer:check-email"),
+            other.get(reverse("customer:check-email"), secure=True),
+            reverse("customer:resend"),
             fetch_redirect_response=False,
         )
-        self.client.post(self.last_email_path(), secure=True)
-        profile.refresh_from_db()
-        self.assertIsNotNone(profile.email_verified_at)
+        self.expire_throttles()
+        self.resend("shopper@example.test", client=other)
+        self.assertEqual(self.enter_code(self.last_code(), client=other).status_code, 302)
+        self.assertIsNotNone(CustomerProfile.objects.get().email_verified_at)
 
     def test_login_throttle_and_disabled_customer(self):
         profile = self.verified_profile()
@@ -313,23 +397,75 @@ class CustomerEmailAuthenticationTests(TestCase):
         self.assertFalse(CustomerAuthSettings.registration_is_enabled())
 
 
-@override_settings(ALLOWED_HOSTS=["testserver"], CUSTOMER_ACCOUNT_ORIGIN="https://testserver")
+@override_settings(
+    ALLOWED_HOSTS=["testserver"],
+    CUSTOMER_ACCOUNT_ORIGIN="https://testserver",
+    EMAIL_HOST="smtp.example.test",
+    DEFAULT_FROM_EMAIL="security@example.test",
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+)
 class CustomerEmailConcurrencyTests(TransactionTestCase):
-    def test_verification_link_is_consumed_only_once_across_requests(self):
-        user = get_user_model().objects.create_user("concurrent-customer")
-        profile = CustomerProfile.objects.create(user=user, email="concurrent@example.test")
-        url = reverse("customer:verify", args=[profile.pk, verification_token(profile)])
-        start = Barrier(2)
+    def register(self):
+        """Register a customer and wait for the background email."""
+        started = []
 
-        def confirm():
+        def start(**kwargs):
+            started.append(Thread(**kwargs))
+            return started[-1]
+
+        with patch("access.customer_auth.Thread", side_effect=start):
+            register_customer("Concurrent", "concurrent@example.test", "Correct-Bundle!58")
+            for thread in started:
+                thread.join(timeout=10)
+        self.assertEqual(len(started), 1)
+
+    def guess_together(self, codes):
+        start = Barrier(len(codes))
+
+        def guess(code):
             close_old_connections()
             try:
                 start.wait(timeout=5)
-                return Client().post(url, secure=True).status_code
+                return verify_email_code("concurrent@example.test", code)
             finally:
-                close_old_connections()
+                connection.close()
 
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            requests = [executor.submit(confirm) for _ in range(2)]
-            self.assertCountEqual([request.result(timeout=10) for request in requests], [200, 302])
+        with ThreadPoolExecutor(max_workers=len(codes)) as executor:
+            return [
+                result.result(timeout=10)
+                for result in [executor.submit(guess, code) for code in codes]
+            ]
+
+    def test_code_is_sent_without_waiting_for_the_scheduled_command(self):
+        self.register()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertFalse(CustomerEmailRequest.objects.exists())
+        self.assertTrue(verify_email_code("concurrent@example.test", emailed_code()))
+
+    def test_failed_immediate_send_is_left_for_the_scheduled_command(self):
+        with patch("access.customer_auth.send_mail", side_effect=SMTPException("synthetic outage")):
+            self.register()
+        self.assertFalse(CustomerEmailCode.objects.exists())
+        self.assertEqual(CustomerEmailRequest.objects.get().attempts, 1)
+        CustomerEmailRequest.objects.update(available_at=timezone.now())
+        self.assertTrue(deliver_account_email())
+        self.assertTrue(verify_email_code("concurrent@example.test", emailed_code()))
+
+    def test_code_is_consumed_only_once_across_requests(self):
+        self.register()
+        self.assertCountEqual(self.guess_together([emailed_code()] * 2), [True, False])
         self.assertEqual(AuditEvent.objects.filter(action="customer_email_verified").count(), 1)
+
+    def test_simultaneous_wrong_codes_are_all_counted(self):
+        self.register()
+        wrong = f"{(int(emailed_code()) + 1) % 10**6:06d}"
+        self.assertEqual(self.guess_together([wrong] * 4), [False] * 4)
+        self.assertEqual(CustomerEmailCode.objects.get().attempts, 4)
+
+    def test_rolled_back_request_sends_nothing(self):
+        user = get_user_model().objects.create_user("rolled-back")
+        profile = CustomerProfile.objects.create(user=user, email="concurrent@example.test")
+        with patch("access.customer_auth.Thread") as thread, transaction.atomic():
+            queue_account_email(profile, verify=True)
+            transaction.set_rollback(True)
+        thread.assert_not_called()
