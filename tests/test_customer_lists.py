@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import Client, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -224,3 +226,86 @@ class CustomerListTests(TestCase):
         self.assertEqual(first.name, "New list name")
         self.client.post(reverse("customer:list-delete", args=[first.pk]), secure=True)
         self.assertFalse(self.profile.shopping_lists.filter(pk=first.pk).exists())
+
+    def test_list_cards_preview_products_in_name_order_without_extra_queries(self):
+        route = reverse("customer:lists")
+        for name in ("Zebra", "apples", "Milk"):
+            self.save(self.named_list(name), variant=self.variant, quantity="2")
+        self.client.get(route, secure=True)
+        with CaptureQueriesContext(connection) as few:
+            response = self.client.get(route, secure=True)
+        names = [entry.name for entry in response.context["lists"]]
+        self.assertEqual(names, sorted(names, key=str.casefold))
+        for index in range(5):
+            product = create_product(name=f"Item {index}", category=self.product.category)
+            for shopping_list in self.profile.shopping_lists.all():
+                shopping_list.items.create(product=product)
+        with CaptureQueriesContext(connection) as many:
+            response = self.client.get(route, secure=True)
+        self.assertEqual(len(many), len(few))
+        self.assertContains(response, "6 products", count=3)
+        for entry in response.context["lists"]:
+            self.assertEqual(len(entry.preview), 3)
+
+    def test_quantity_buttons_and_typed_amounts_save_valid_quantities_only(self):
+        shopping_list = self.named_list("Weekly shop")
+        self.save(shopping_list, variant=self.variant, quantity="2")
+        item = shopping_list.items.get()
+        route = reverse("customer:list-item-quantity", args=[shopping_list.pk, item.pk])
+        for data, expected in (
+            ({"quantity": "2", "step": "up"}, 3),
+            ({"quantity": "3", "step": "down"}, 2),
+            ({"quantity": "1", "step": "down"}, 1),
+            ({"quantity": "12"}, 12),
+        ):
+            response = self.client.post(
+                route, data, headers={"accept": "application/json"}, secure=True
+            )
+            self.assertEqual(response.json(), {"quantity": str(expected)})
+            item.refresh_from_db()
+            self.assertEqual(item.quantity, expected)
+        for bad in ("0", "1.5", "-2", "many"):
+            response = self.client.post(
+                route, {"quantity": bad}, headers={"accept": "application/json"}, secure=True
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertTrue(response.json()["error"])
+        item.refresh_from_db()
+        self.assertEqual(item.quantity, 12)
+        other = Client()
+        other.force_login(self.customer("other").user)
+        self.assertEqual(other.post(route, {"quantity": "5"}, secure=True).status_code, 404)
+
+    def test_list_buttons_return_to_the_page_they_were_pressed_on(self):
+        shopping_list = self.named_list("Weekly shop")
+        self.save(shopping_list, variant=self.variant, quantity="2")
+        detail = reverse("customer:list-detail", args=[shopping_list.pk])
+        cart = reverse("customer:list-to-cart", args=[shopping_list.pk])
+        lists_page = reverse("customer:lists") + "?page=2"
+        for target, expected in (
+            (lists_page, lists_page),
+            ("https://elsewhere.test/", detail),
+            ("//elsewhere.test/", detail),
+        ):
+            response = self.client.post(cart, {"next": target}, secure=True)
+            self.assertRedirects(response, expected, fetch_redirect_response=False)
+        page = self.client.get(lists_page, secure=True)
+        self.assertContains(page, "added to your cart")
+        self.assertContains(page, "View cart")
+
+    def test_create_errors_and_list_pages_show_the_way_back(self):
+        shopping_list = self.named_list("Weekly shop")
+        duplicate = self.client.post(
+            reverse("customer:list-create"), {"name": "weekly SHOP"}, secure=True
+        )
+        self.assertContains(duplicate, "already have a shopping list")
+        self.assertContains(duplicate, 'value="weekly SHOP"')
+        lists_url = reverse("customer:lists")
+        detail = reverse("customer:list-detail", args=[shopping_list.pk])
+        self.assertContains(self.client.get(detail, secure=True), f'href="{lists_url}"')
+        for name in ("list-rename", "list-delete"):
+            page = self.client.get(
+                reverse(f"customer:{name}", args=[shopping_list.pk]), secure=True
+            )
+            self.assertContains(page, f'href="{detail}"')
+            self.assertContains(page, f'href="{lists_url}" aria-current="page"')

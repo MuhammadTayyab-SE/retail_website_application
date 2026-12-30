@@ -62,6 +62,11 @@ urlpatterns = [
         name="list-item-edit",
     ),
     path(
+        "lists/<int:pk>/items/<int:item_id>/quantity/",
+        customer_lists.change_list_quantity,
+        name="list-item-quantity",
+    ),
+    path(
         "lists/<int:pk>/items/<int:item_id>/remove/",
         customer_lists.remove_list_item,
         name="list-item-remove",

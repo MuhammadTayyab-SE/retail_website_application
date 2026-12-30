@@ -1,0 +1,26 @@
+{% extends "catalog/storefront/account_form.html" %}
+{% load static %}
+
+{% block extra_head %}
+  {{ block.super }}
+  <script defer src="{% static 'catalog/storefront/shopping-lists.js' %}?v=1"></script>
+{% endblock %}
+
+{% block account_breadcrumb_parents %}
+  {% if lists is None %}
+    <a href="{% url 'customer:lists' %}" data-live-shop>Shopping lists</a><span aria-hidden="true">/</span>
+    {% if shopping_list and entries is None %}
+      <a href="{% url 'customer:list-detail' shopping_list.pk %}" data-live-shop>{{ shopping_list.name }}</a><span aria-hidden="true">/</span>
+    {% endif %}
+  {% endif %}
+{% endblock %}
+
+{% block account_messages %}
+  {% for message in messages %}
+    <div role="status" class="customer-account-message customer-list-message customer-list-message--{{ message.level_tag }}">
+      <span>{{ message }}</span>
+      {% if 'cart' in message.tags %}<a data-live-shop href="{% url 'checkout' %}">View cart</a>
+      {% elif 'saved' in message.tags %}<a data-live-shop href="{% url 'shop' %}">Continue shopping</a>{% endif %}
+    </div>
+  {% endfor %}
+{% endblock %}

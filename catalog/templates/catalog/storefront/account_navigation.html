@@ -15,7 +15,7 @@
   <h2>My shopping</h2>
   <ul aria-label="Shopping">
     <li><a data-live-shop href="{% url 'customer:wishlist' %}"{% if current == 'wishlist' or current == 'storefront-wishlist' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='heart' only %} Wishlist</a></li>
-    <li><a data-live-shop href="{% url 'customer:lists' %}"{% if current == 'lists' or current == 'list-detail' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='list' only %} Shopping Lists</a></li>
+    <li><a data-live-shop href="{% url 'customer:lists' %}"{% if current == 'lists' or current == 'list-create' or current == 'list-detail' or current == 'list-rename' or current == 'list-delete' or current == 'list-item-edit' or current == 'save-product' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='list' only %} Shopping Lists</a></li>
     <li><a data-live-shop href="{% url 'customer:addresses' %}"{% if current == 'addresses' or current == 'address-add' or current == 'address-edit' or current == 'address-delete' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='pin' only %} Saved Addresses</a></li>
   </ul>
   <h2>Account settings</h2>

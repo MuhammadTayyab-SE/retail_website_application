@@ -1,8 +1,9 @@
-{% extends "catalog/storefront/account_form.html" %}
+{% extends "catalog/storefront/account_list_base.html" %}
 
 {% block account_heading %}
-  <header class="customer-account-heading">
-    <div><h1>{{ page_title }}</h1><p>Choose a list for <strong>{{ product.name }}</strong>.</p></div>
+  <header class="customer-account-heading customer-list-heading">
+    <div><h1>{{ page_title }}</h1><p>Press a list to save this product in it.</p></div>
+    <a class="customer-account-button customer-account-button--outline" href="{% url 'product-detail' product.pk %}" data-live-shop>{% include 'catalog/storefront/account_icon.html' with icon='back' only %} Back to product</a>
   </header>
 {% endblock %}
 
@@ -13,23 +14,33 @@
     <button type="submit" data-live-shop hidden></button>
     {{ form.non_field_errors }}
     {{ form.shopping_list.errors }}
-    {% for list in shopping_lists %}
-      <button type="submit" class="customer-list-choice" name="shopping_list" value="{{ list.pk }}" data-live-shop>
-        <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='list' only %}</span>
-        <span class="customer-account-grow"><span>{{ list.name }}</span>{% if list.has_product %} <span class="customer-account-badge customer-account-badge--green">Already saved</span>{% endif %}</span>
-        {% include 'catalog/storefront/account_icon.html' with icon='plus' only %}
-      </button>
-    {% endfor %}
-    <div class="customer-list-new">
-      <label for="{{ form.new_list.id_for_label }}">{% if shopping_lists %}Or create a new list{% else %}Create your first list{% endif %}</label>
-      {{ form.new_list.errors }}
-      <div>{{ form.new_list }}<button type="submit" data-live-shop>Create and save</button></div>
-    </div>
-    <details{% if form.variant.errors or form.quantity.errors %} open{% endif %}>
-      <summary>Option and quantity (optional)</summary>
-      <div>{{ form.variant.as_field_group }}</div>
-      <div>{{ form.quantity.as_field_group }}</div>
-    </details>
+    <section class="customer-account-card">
+      <div class="customer-list-product">
+        {% include 'catalog/storefront/account_list_photo.html' with variant=product.display_variant only %}
+        <div><strong>{{ product.name }}</strong>{% if single_option %}<p>{{ product.display_variant.label }} &middot; PKR {{ product.display_variant.selling_price|floatformat:2 }}</p>{% endif %}</div>
+      </div>
+      <div class="customer-list-options">
+        {% if single_option %}{{ form.variant.errors }}{{ form.variant.as_hidden }}
+        {% else %}<div>{{ form.variant.as_field_group }}</div>{% endif %}
+        <div>{{ form.quantity.as_field_group }}</div>
+      </div>
+    </section>
+    <section class="customer-account-card">
+      {% if shopping_lists %}
+        <div class="customer-account-card-head"><h2>Your lists</h2></div>
+        {% for list in shopping_lists %}
+          <button type="submit" class="customer-list-choice" name="shopping_list" value="{{ list.pk }}" data-live-shop>
+            <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='list' only %}</span>
+            <span class="customer-account-grow"><span>{{ list.name }}<small>{{ list.item_count }} product{{ list.item_count|pluralize }}</small></span>{% if list.has_product %} <span class="customer-account-badge customer-account-badge--green">Already saved</span>{% endif %}</span>
+            {% include 'catalog/storefront/account_icon.html' with icon='plus' only %}
+          </button>
+        {% endfor %}
+      {% endif %}
+      <div class="customer-list-new">
+        <label for="{{ form.new_list.id_for_label }}">{% if shopping_lists %}Or create a new list{% else %}Create your first list{% endif %}</label>
+        {{ form.new_list.errors }}
+        <div>{{ form.new_list }}<button type="submit" data-live-shop>Create and save</button></div>
+      </div>
+    </section>
   </form>
-  <p><a href="{% url 'product-detail' product.pk %}" data-live-shop>Back to {{ product.name }}</a></p>
 {% endblock %}

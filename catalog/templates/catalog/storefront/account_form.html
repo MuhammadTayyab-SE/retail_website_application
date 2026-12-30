@@ -5,7 +5,7 @@
 {% block page_heading %}{% if request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'signup' %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block extra_head %}
-  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=10">
+  <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=11">
   {% if account_navigation %}<script defer src="{% static 'catalog/storefront/account-menu.js' %}?v=1"></script>{% endif %}
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
@@ -237,7 +237,7 @@
   {% if account_navigation %}
     <nav class="customer-account-breadcrumb" aria-label="Account breadcrumb">
       <a href="{% url 'customer:home' %}" data-live-shop>My account</a>
-      <span aria-hidden="true">/</span><span>{% if dashboard %}Overview{% else %}{{ page_title }}{% endif %}</span>
+      <span aria-hidden="true">/</span>{% block account_breadcrumb_parents %}{% endblock %}<span>{% if dashboard %}Overview{% else %}{{ page_title }}{% endif %}</span>
     </nav>
     <div class="customer-account-layout">
       <aside class="customer-account-sidebar">{% include 'catalog/storefront/account_navigation.html' %}</aside>
@@ -248,7 +248,7 @@
           {% endif %}
         {% endblock %}
   {% endif %}
-  {% for message in messages %}<p role="status" class="customer-account-message">{{ message }}</p>{% endfor %}
+  {% block account_messages %}{% for message in messages %}<p role="status" class="customer-account-message">{{ message }}</p>{% endfor %}{% endblock %}
   {% if notice %}<p>{{ notice }}</p>{% endif %}
   {% block account_content %}
   {% if form or confirm %}
