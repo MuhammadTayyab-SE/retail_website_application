@@ -2,6 +2,12 @@
   'use strict';
 
   // Without this script the links open full pages and the quantity buttons reload the list.
+  const result = document.querySelector('[data-list-result]');
+  if (result) {
+    result.close();
+    result.showModal();
+  }
+
   document.addEventListener('click', event => {
     const opener = event.target.closest('[data-list-dialog]');
     if (opener && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
@@ -13,6 +19,12 @@
     if (dialog && event.target.closest('[data-list-close]')) {
       event.preventDefault();
       dialog.close();
+    }
+    const headerCart = document.querySelector('.storefront-header-cart');
+    if (headerCart && event.target.closest('[data-list-view-cart]')) {
+      event.preventDefault();
+      dialog?.close();
+      headerCart.click();
     }
   });
 

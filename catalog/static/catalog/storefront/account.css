@@ -453,6 +453,17 @@
 }
 .customer-list-dialog::backdrop { background: #18302d66; }
 .storefront-policy-page .customer-list-dialog h2 { margin: 0 0 17px; color: var(--account-ink); font-size: 21px; }
+.customer-list-result { position: relative; }
+.customer-list-result:modal { position: fixed; }
+.customer-list-result-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-inline-end: 44px; }
+.storefront-policy-page .customer-list-result h2 { margin: 0; line-height: 1.3; }
+.customer-list-result p { margin: 0; }
+.customer-list-result-warning { background: #fff3d9; color: #925e15; }
+.customer-list-result-problems li { list-style-position: outside; line-height: 1.5; }
+.customer-list-result-problems li + li { margin-top: 6px; }
+.customer-list-result-problems { max-height: 34dvh; overflow-y: auto; margin: 14px 0 0; padding: 12px 14px 12px 30px; border-radius: 8px; background: #fff3d9; color: #7a4d10; font-size: 14px; }
+.customer-list-result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.customer-list-result-close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--account-line); border-radius: 8px; color: var(--account-muted); }
 .customer-form.customer-list-picker { display: grid; gap: 16px; max-width: none; padding: 0; border: 0; background: none; }
 .customer-list-picker > section { margin: 0; }
 .customer-list-options label, .customer-list-new label { margin-bottom: 6px; }
@@ -481,6 +492,7 @@
   .customer-list-options { grid-template-columns: minmax(0, 1fr); }
   .customer-list-item-controls { grid-column-start: 1; }
   .customer-list-card-actions > *, .customer-list-footer > *, .customer-list-form-actions > * { flex: 1 1 130px; }
+  .customer-list-result-actions > * { flex: 1 1 130px; }
   .customer-list-card-actions form button, .customer-list-footer form button { width: 100%; }
   .customer-list-dialog { width: 100%; max-width: none; margin-bottom: 0; padding: 18px 16px max(22px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
 }

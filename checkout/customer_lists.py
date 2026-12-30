@@ -26,6 +26,7 @@ from checkout.views import request_json
 
 LIST_FORM_TEMPLATE = "catalog/storefront/account_list_form.html"
 LIST_PREVIEW_SIZE = 3
+CART_RESULT = "shopping_list_cart_result"
 
 
 class ListNameForm(forms.Form):
@@ -245,6 +246,7 @@ def lists(request, profile):
             "page_title": "Shopping lists",
             "account_navigation": True,
             "lists": page,
+            "cart_result": request.session.pop(CART_RESULT, None),
             "name_form": ListNameForm(),
         },
     )
@@ -266,6 +268,7 @@ def list_detail(request, profile, pk):
             "account_navigation": True,
             "shopping_list": selected,
             "entries": page,
+            "cart_result": request.session.pop(CART_RESULT, None),
             "name_form": ListNameForm(initial={"name": selected.name}),
         },
     )
@@ -481,9 +484,10 @@ def remove_list_item(request, profile, pk, item_id):
 def list_to_cart(request, profile, pk, item_id=None):
     target = get_object_or_404(profile.shopping_lists, pk=pk)
     entries = target.items.select_related("product")
-    entries = [get_object_or_404(entries, pk=item_id)] if item_id else list(entries[:101])
+    entries = [get_object_or_404(entries, pk=item_id)] if item_id else list(entries)
+    problems = []
     if len(entries) > 100:
-        messages.warning(request, "Only the first 100 saved items can be added at once.")
+        problems.append("Only the first 100 saved items can be added at once.")
     additions = []
     for entry in entries[:100]:
         if entry.variant_id:
@@ -497,21 +501,31 @@ def list_to_cart(request, profile, pk, item_id=None):
                 )
             )
         else:
-            messages.warning(request, f"Choose a product option for {entry.product.name} first.")
+            problems.append(f"Choose a product option for {entry.product.name} first.")
+    added = 0
     if additions:
         with transaction.atomic():
             cart, _ = CustomerCart.objects.select_for_update().get_or_create(customer=profile)
             results, unavailable = add_to_cart(cart, (line for _, line in additions))
         if unavailable:
-            messages.warning(request, "Some items already in your cart are no longer available.")
+            problems.append("Some items already in your cart are no longer available.")
         added = results.count("")
-        if added:
-            messages.success(
-                request,
-                f"{added} saved item{'s' if added != 1 else ''} added to your cart.",
-                "cart",
-            )
         for (name, _), error in zip(additions, results, strict=True):
             if error:
-                messages.warning(request, f"{name} could not be added. {error}")
+                problems.append(f"{name} could not be added. {error}")
+    if item_id:
+        if added:
+            messages.success(request, "1 saved item added to your cart.", "cart")
+        for problem in problems:
+            messages.warning(request, problem)
+    elif entries:
+        # The next list page shows this once, as a pop-up.
+        request.session[CART_RESULT] = {
+            "list_id": target.pk,
+            "name": target.name,
+            "added": added,
+            "total": len(entries),
+            "complete": added == len(entries),
+            "problems": problems,
+        }
     return return_to_list(request, pk)

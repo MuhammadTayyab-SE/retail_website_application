@@ -1,0 +1,27 @@
+{# Without JavaScript the open dialog shows as a normal box above the list. #}
+<dialog open class="customer-list-dialog customer-list-result" data-list-result aria-labelledby="list-result-title">
+  <div class="customer-list-result-head">
+    <span class="customer-account-tile{% if not cart_result.complete %} customer-list-result-warning{% endif %}">{% include 'catalog/storefront/account_icon.html' with icon='cart' only %}</span>
+    <h2 id="list-result-title">{% if cart_result.complete %}List added to your cart{% elif cart_result.added %}Some items were added to your cart{% else %}Nothing was added to your cart{% endif %}</h2>
+  </div>
+  {% if cart_result.complete %}
+    <p>{% if cart_result.added == 1 %}The only item{% else %}All {{ cart_result.added }} items{% endif %} in <strong>{{ cart_result.name }}</strong> {{ cart_result.added|pluralize:"is,are" }} now in your cart.</p>
+  {% elif cart_result.added %}
+    <p>{{ cart_result.added }} of {{ cart_result.total }} items in <strong>{{ cart_result.name }}</strong> {{ cart_result.added|pluralize:"is,are" }} now in your cart.</p>
+  {% else %}
+    <p>No items in <strong>{{ cart_result.name }}</strong> could be added.</p>
+  {% endif %}
+  {% if cart_result.problems %}
+    <ul class="customer-list-result-problems">{% for problem in cart_result.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+  {% endif %}
+  <div class="customer-list-result-actions">
+    {% if cart_result.added %}
+      <a class="customer-account-button" data-live-shop href="{% url 'checkout' %}">Checkout</a>
+      <a class="customer-account-button customer-account-button--outline" data-live-shop data-list-view-cart href="{% url 'checkout' %}">View cart</a>
+    {% elif not shopping_list %}
+      <a class="customer-account-button" data-live-shop href="{% url 'customer:list-detail' cart_result.list_id %}">View list</a>
+    {% endif %}
+    <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'shop' %}">Continue shopping</a>
+  </div>
+  <a class="customer-list-result-close" data-live-shop data-list-close href="{{ request.get_full_path }}" title="Close" aria-label="Close">{% include 'catalog/storefront/account_icon.html' with icon='close' only %}</a>
+</dialog>

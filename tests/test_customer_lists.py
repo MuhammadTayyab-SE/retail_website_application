@@ -190,6 +190,9 @@ class CustomerListTests(TestCase):
         self.assertContains(detail, "Choose a product option for Checkout milk")
         self.assertContains(detail, "Apples could not be added")
         self.assertContains(detail, "Out of stock")
+        self.assertContains(detail, "Some items were added to your cart")
+        self.assertContains(detail, "1 of 3 items in")
+        self.assertNotContains(detail, "List added to your cart")
         self.assertEqual(
             CustomerCart.objects.get().items,
             [{"id": f"live-{self.product.pk}:{self.variant.pk}", "quantity": "2"}],
@@ -289,9 +292,13 @@ class CustomerListTests(TestCase):
         ):
             response = self.client.post(cart, {"next": target}, secure=True)
             self.assertRedirects(response, expected, fetch_redirect_response=False)
+        # Start from an empty cart so stock covers the whole list.
+        CustomerCart.objects.all().delete()
+        self.client.post(cart, {"next": lists_page}, secure=True)
         page = self.client.get(lists_page, secure=True)
-        self.assertContains(page, "added to your cart")
+        self.assertContains(page, "List added to your cart")
         self.assertContains(page, "View cart")
+        self.assertNotContains(self.client.get(lists_page, secure=True), "data-list-result")
 
     def test_create_errors_and_list_pages_show_the_way_back(self):
         shopping_list = self.named_list("Weekly shop")
@@ -309,3 +316,12 @@ class CustomerListTests(TestCase):
             )
             self.assertContains(page, f'href="{detail}"')
             self.assertContains(page, f'href="{lists_url}" aria-current="page"')
+
+    def test_cart_popup_says_when_nothing_was_added(self):
+        shopping_list = self.named_list("Weekly shop")
+        self.save(shopping_list)
+        cart = reverse("customer:list-to-cart", args=[shopping_list.pk])
+        page = self.client.get(self.client.post(cart, secure=True)["Location"], secure=True)
+        self.assertContains(page, "Nothing was added to your cart")
+        self.assertContains(page, "Choose a product option for Checkout milk first.")
+        self.assertNotContains(page, "data-list-view-cart")

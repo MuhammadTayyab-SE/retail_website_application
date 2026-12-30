@@ -3,7 +3,7 @@
 
 {% block extra_head %}
   {{ block.super }}
-  <script defer src="{% static 'catalog/storefront/shopping-lists.js' %}?v=1"></script>
+  <script defer src="{% static 'catalog/storefront/shopping-lists.js' %}?v=2"></script>
 {% endblock %}
 
 {% block account_breadcrumb_parents %}
@@ -16,10 +16,11 @@
 {% endblock %}
 
 {% block account_messages %}
+  {% if cart_result %}{% include 'catalog/storefront/account_list_cart_result.html' %}{% endif %}
   {% for message in messages %}
     <div role="status" class="customer-account-message customer-list-message customer-list-message--{{ message.level_tag }}">
       <span>{{ message }}</span>
-      {% if 'cart' in message.tags %}<a data-live-shop href="{% url 'checkout' %}">View cart</a>
+      {% if 'cart' in message.tags %}<a data-live-shop data-list-view-cart href="{% url 'checkout' %}">View cart</a>
       {% elif 'saved' in message.tags %}<a data-live-shop href="{% url 'shop' %}">Continue shopping</a>{% endif %}
     </div>
   {% endfor %}
