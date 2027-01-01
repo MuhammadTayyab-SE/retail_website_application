@@ -100,9 +100,14 @@
   .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody .field-photo_thumbnail { top:14px; left:14px; }
   .retail-admin #content .list-cards [data-card=actions] > .management-row-button { display:flex; }
 }
-/* Computers show the filters on the page, so they need no Filters button. */
+/* Apply filters also sends the search text, so it replaces Search while the filters are showing. */
+.retail-admin #content .list-toolbar:has(> .list-filters:not([hidden])) .list-search-button { display:none; }
+.retail-admin #content .list-toolbar:has(> .list-filters:not([hidden])) .list-search input { border-right:1px solid #cad5df; border-radius:8px; }
+/* Computers show the filters on the page, so they need no Filters or Search button. */
 @media(min-width:1024px) {
-  .retail-admin #content .list-filter-button { display:none; }
+  .retail-admin #content :is(.list-filter-button,.list-toolbar:has(> .list-filters) .list-search-button) { display:none; }
+  .retail-admin #content .list-toolbar:has(> .list-filters) .list-search input { padding-left:38px; border-right:1px solid #cad5df; border-radius:8px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23596b7d' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") 12px center/18px no-repeat; }
+  .list-toolbar:has(> .list-filters > div ~ div) .list-search { max-width:none; }
   .list-toolbar { align-items:flex-end; row-gap:14px; }
   .retail-admin #content .list-filters { display:flex!important; flex-wrap:wrap; gap:12px; padding:0; border:0; background:none; }
   .list-filters > div:not(.list-presets) { flex:1 1 130px; max-width:240px; }
