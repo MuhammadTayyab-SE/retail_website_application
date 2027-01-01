@@ -206,6 +206,16 @@ class DealTests(TestCase):
         self.assertContains(home, reverse("shop") + "?deals=1")
         self.assertContains(home, 'class="homepage-spotlight-product"')
 
+    def test_weekly_deals_are_not_a_scrolling_region(self):
+        for number in range(2):
+            Deal.objects.create(
+                name=f"Extra {number}", slug=f"extra-{number}", fixed_price=1, display_order=5
+            )
+        home = self.client.get(reverse("home"))
+        self.assertEqual(len(home.context["homepage_deals"]), 3)
+        self.assertContains(home, '<div class="homepage-spotlight-layout">')
+        self.assertContains(home, '<div class="homepage-spotlight-grid">')
+
     def test_homepage_limit_featured_and_disabled_navigation(self):
         other = Deal.objects.create(
             name="Featured", slug="featured", fixed_price=1, display_order=5
