@@ -11,6 +11,7 @@
     <li><a data-live-shop href="{% url 'customer:home' %}"{% if namespace == 'customer' and current == 'home' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='home' only %} Dashboard</a></li>
     <li><a data-live-shop href="{% url 'customer:orders' %}"{% if current == 'orders' or current == 'order-detail' or current == 'order-cancel' or current == 'claim-order' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='orders' only %} My Orders</a></li>
     <li><a data-live-shop href="{% url 'customer:buy-again-history' %}"{% if current == 'buy-again-history' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='repeat' only %} Buy Again</a></li>
+    <li><a data-live-shop href="{% url 'customer:refund' %}"{% if namespace == 'customer' and current == 'refund' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='refund' only %} Refund</a></li>
   </ul>
   <h2>My shopping</h2>
   <ul aria-label="Shopping">

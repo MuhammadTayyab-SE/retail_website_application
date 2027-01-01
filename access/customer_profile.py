@@ -30,6 +30,7 @@ from access.customer_views import (
     customer_required,
 )
 from access.models import CustomerProfile
+from catalog.models import StorefrontSettings
 
 
 def workspace(request, title, **context):
@@ -72,6 +73,15 @@ def security(request, profile):
         security_profile=profile,
         google_linked=hasattr(profile, "google_identity"),
         google_available=google_available(),
+    )
+
+
+@account_page
+@require_GET
+@customer_required
+def refund_help(request, profile):
+    return workspace(
+        request, "Refund", refund_help=True, storefront=StorefrontSettings.get_settings()
     )
 
 

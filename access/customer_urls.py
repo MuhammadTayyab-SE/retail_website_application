@@ -37,6 +37,7 @@ urlpatterns = [
     path("addresses/<int:pk>/remove/", profile.address_delete, name="address-delete"),
     path("orders/", orders.order_history, name="orders"),
     path("orders/buy-again/", orders.order_history, {"repeat": True}, name="buy-again-history"),
+    path("refund/", profile.refund_help, name="refund"),
     path("orders/claim/", order_access.claim_order, name="claim-order"),
     path("orders/<uuid:public_id>/", orders.order_detail, name="order-detail"),
     path("orders/<uuid:public_id>/cancel/", orders.order_cancel, name="order-cancel"),
