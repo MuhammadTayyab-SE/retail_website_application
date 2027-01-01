@@ -2,7 +2,7 @@
 {% load admin_list list_toolbar static %}
 {% block bodyclass %}{{ block.super }} retail-management-list{% endblock %}
 
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/banner-management.css' %}?v=3"><link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=2">{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/banner-management.css' %}?v=3"><link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=3">{% endblock %}
 {% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
 
 {% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Banners <span class="list-count">{{ cl.result_count }}</span></h1><p>Choose the artwork shoppers see across your store.</p></div></div>{% endblock %}

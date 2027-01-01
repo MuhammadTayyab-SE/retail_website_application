@@ -100,6 +100,23 @@
   .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody .field-photo_thumbnail { top:14px; left:14px; }
   .retail-admin #content .list-cards [data-card=actions] > .management-row-button { display:flex; }
 }
+/* Computers show the filters on the page, so they need no Filters button. */
+@media(min-width:1024px) {
+  .retail-admin #content .list-filter-button { display:none; }
+  .list-toolbar { align-items:flex-end; row-gap:14px; }
+  .retail-admin #content .list-filters { display:flex!important; flex-wrap:wrap; gap:12px; padding:0; border:0; background:none; }
+  .list-filters > div:not(.list-presets) { flex:1 1 130px; max-width:240px; }
+  .list-filters > div:has(> [name=date_mode]) { flex-basis:165px; }
+  .list-filters > :is(.list-presets,.errorlist) { flex:1 0 100%; }
+  .list-filters > button { flex:none; white-space:nowrap; }
+}
+/* A single filter shares the search line when there is room. */
+@media(min-width:1280px) {
+  .retail-admin #content .list-filters:not(:has(> div ~ div)) { flex:0 0 auto; flex-wrap:nowrap; }
+  .list-filters:not(:has(> div ~ div)) > div { flex:0 0 170px; }
+  .list-toolbar:has(> .list-filters):not(:has(> .list-filters > div ~ div)) > .list-actions { order:1; }
+  .list-filters:not(:has(> div ~ div)) ~ .list-active { order:2; }
+}
 @media(max-width:1180px) {
   .retail-admin #content .list-action.secondary { width:42px; padding:0; }
   .retail-admin #content .list-action.secondary > span { display:none; }
