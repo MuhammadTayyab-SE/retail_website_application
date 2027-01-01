@@ -1,4 +1,4 @@
-{% load static storefront %}
+{% load static %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -7,35 +7,72 @@
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=9">
-  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=15">
+  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
-  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=13"></script>
+  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=16"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="checkout-page">
   <div class="container">
-    <nav class="checkout-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'home' %}">Home</a><span aria-hidden="true">/</span><a href="{% url 'shop' %}">Shop</a><span aria-hidden="true">/</span><span>Checkout</span></nav>
-    <div class="checkout-heading"><div><p class="checkout-eyebrow">ALMOST THERE</p><h1>Checkout</h1><p>Review your groceries and delivery details.</p></div><a href="{% url 'shop' %}" class="checkout-back">Continue shopping</a></div>
-    <ol class="checkout-progress" aria-label="Checkout progress"><li>1 <span>Shopping cart</span></li><li aria-current="step">2 <span>Checkout details</span></li><li>3 <span>Order complete</span></li></ol>
+    <div class="checkout-heading">
+      <div>
+        <p class="checkout-eyebrow">ALMOST THERE</p>
+        <h1>Checkout</h1>
+        <p>Review your groceries and delivery details.</p>
+      </div>
+      <a href="{% url 'shop' %}" class="checkout-back">Continue shopping</a>
+    </div>
+    <ol class="checkout-progress" aria-label="Checkout progress">
+      <li class="is-complete"><span aria-hidden="true">&#10003;</span><span>Cart</span></li>
+      <li aria-current="step" class="is-current"><span aria-hidden="true">2</span><span>Checkout</span></li>
+      <li><span aria-hidden="true">3</span><span>Review</span></li>
+      <li><span aria-hidden="true">4</span><span>Complete</span></li>
+    </ol>
+    {% if messages %}
+      <div class="checkout-policy-notice checkout-messages" role="status">
+        {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+      </div>
+    {% endif %}
     <div id="checkout-feedback" role="alert" tabindex="-1" hidden></div>
-    <div class="checkout-delivery-progress" id="checkout-delivery-progress" hidden><p id="checkout-delivery-progress-label"></p><progress id="checkout-delivery-progress-bar" max="100" value="0" aria-labelledby="checkout-delivery-progress-label"></progress></div>
+    <div class="checkout-delivery-progress" id="checkout-delivery-progress" hidden>
+      <div class="checkout-delivery-progress-icon" aria-hidden="true">
+        <i class="fa-solid fa-truck-fast"></i>
+      </div>
+      <div class="checkout-delivery-progress-body">
+        <div class="checkout-delivery-progress-top">
+          <p id="checkout-delivery-progress-label"></p>
+          <span id="checkout-delivery-progress-percent" class="checkout-delivery-progress-percent"></span>
+        </div>
+        <div class="checkout-delivery-progress-track" aria-hidden="true">
+          <div id="checkout-delivery-progress-fill" class="checkout-delivery-progress-fill" style="width:0%"></div>
+        </div>
+        <progress id="checkout-delivery-progress-bar" class="sr-only" max="100" value="0" aria-labelledby="checkout-delivery-progress-label"></progress>
+      </div>
+    </div>
     {% if not checkout_enabled %}<p class="checkout-policy-notice" role="status">Checkout is not available until delivery rules are configured. You can review your details below.</p>{% endif %}
-    <form id="checkout-form" method="post" class="checkout-layout" data-checkout-form data-quote-url="{% url 'checkout-quote' %}" data-order-url="{% url 'checkout-place' %}" data-draft-url="{% url 'checkout-draft' %}" data-enabled="{{ checkout_enabled|yesno:'true,false' }}">
+    <form id="checkout-form" method="post" class="checkout-layout" data-checkout-form data-quote-url="{% url 'checkout-quote' %}" data-review-url="{% url 'checkout-review' %}" data-draft-url="{% url 'checkout-draft' %}" data-enabled="{{ checkout_enabled|yesno:'true,false' }}">
       {% csrf_token %}
       {{ form.idempotency_key }}
+      {{ form.coupon_code }}
       {{ draft_fields|json_script:"checkout-draft-values" }}
       <div class="checkout-sections">
         <section class="checkout-section" aria-labelledby="checkout-contact-title">
-          <h2 id="checkout-contact-title"><span>1</span> Contact information</h2>
-          {% if not checkout_customer %}<p>Checking out as a guest? An account is optional. <a data-live-shop id="checkout-sign-in" href="{% url 'customer:login' %}?next={% url 'checkout' %}">Sign in</a></p>{% endif %}
+          <div class="checkout-section-heading">
+            <h2 id="checkout-contact-title"><span>1</span> Contact information</h2>
+            <p>We use these details to confirm your order.</p>
+          </div>
+          {% if not checkout_customer %}<p class="checkout-guest-note">Checking out as a guest? An account is optional. <a data-live-shop id="checkout-sign-in" href="{% url 'customer:login' %}?next={% url 'checkout' %}">Sign in</a></p>{% endif %}
           <div class="checkout-fields">
             <div><label for="{{ form.email.id_for_label }}">Email address <span aria-hidden="true">*</span></label>{{ form.email }}{{ form.email.errors }}</div>
             <div><label for="{{ form.phone.id_for_label }}">Phone number <span aria-hidden="true">*</span></label>{{ form.phone }}{{ form.phone.errors }}</div>
           </div>
         </section>
         <section class="checkout-section" aria-labelledby="checkout-address-title">
-          <h2 id="checkout-address-title"><span>2</span> Delivery address</h2>
+          <div class="checkout-section-heading">
+            <h2 id="checkout-address-title"><span>2</span> Delivery address</h2>
+            <p>Tell us where to deliver your groceries, or choose store pickup below.</p>
+          </div>
           {% if checkout_customer %}
             {{ saved_addresses|json_script:"checkout-saved-addresses" }}
             <div class="checkout-fields checkout-delivery-only">
@@ -66,37 +103,136 @@
             {% endif %}
           </div>
         </section>
+        <section class="checkout-section" aria-labelledby="checkout-billing-title">
+          <div class="checkout-section-heading">
+            <h2 id="checkout-billing-title"><span>3</span> Billing address</h2>
+            <p>Use the same address for billing, or enter a different billing address.</p>
+          </div>
+          <label class="review-agreement checkout-same-billing">
+            {{ form.billing_same_as_delivery }}
+            <span>Billing address is the same as delivery address</span>
+          </label>
+          <input type="hidden" name="billing_address_section" value="1"><div class="checkout-fields checkout-billing-fields" id="checkout-billing-fields">
+            <div><label for="{{ form.billing_first_name.id_for_label }}">First name <span aria-hidden="true">*</span></label>{{ form.billing_first_name }}{{ form.billing_first_name.errors }}</div>
+            <div><label for="{{ form.billing_last_name.id_for_label }}">Last name <span aria-hidden="true">*</span></label>{{ form.billing_last_name }}{{ form.billing_last_name.errors }}</div>
+            <div class="checkout-field-wide"><label for="{{ form.billing_address.id_for_label }}">Street address / house number <span aria-hidden="true">*</span></label>{{ form.billing_address }}{{ form.billing_address.errors }}</div>
+            <div class="checkout-field-wide"><label for="{{ form.billing_landmark.id_for_label }}">Apartment or landmark <small>(optional)</small></label>{{ form.billing_landmark }}{{ form.billing_landmark.errors }}</div>
+            <div><label for="{{ form.billing_city.id_for_label }}">City <span aria-hidden="true">*</span></label>{{ form.billing_city }}{{ form.billing_city.errors }}</div>
+            <div><label for="{{ form.billing_postal_code.id_for_label }}">Postal code <small>(optional)</small></label>{{ form.billing_postal_code }}{{ form.billing_postal_code.errors }}</div>
+          </div>
+        </section>
         <section class="checkout-section" aria-labelledby="checkout-delivery-title">
-          <h2 id="checkout-delivery-title"><span>3</span> Preferred delivery slot</h2>
+          <div class="checkout-section-heading">
+            <h2 id="checkout-delivery-title"><span>4</span> Shipping / Pickup method</h2>
+            <p>Choose how you would like to receive your order.</p>
+          </div>
           <div id="checkout-delivery-options" class="checkout-slot-grid">
             {% for option in form.delivery_method %}{% if option.data.value == 'delivery' %}<label class="checkout-slot">{{ option.tag }}<span><strong>Standard</strong><small>Home delivery</small><b>{% if standard_fee != None %}PKR {{ standard_fee|floatformat:2 }}{% else %}Fee to be confirmed{% endif %}</b></span></label>{% endif %}{% endfor %}
-            <label class="checkout-slot checkout-option-unavailable"><input type="radio" disabled aria-label="Instant delivery unavailable"><span><strong>Instant</strong><small>Currently unavailable</small><b>Timing and fee to be confirmed</b></span></label>
             {% for option in form.delivery_method %}{% if option.data.value == 'pickup' %}<label class="checkout-slot">{{ option.tag }}<span><strong>Store Pickup</strong><small>Collect from the store</small><b>{% if pickup_fee == 0 %}FREE{% else %}PKR {{ pickup_fee|floatformat:2 }}{% endif %}</b></span></label>{% endif %}{% endfor %}
-          </div>{{ form.delivery_method.errors }}
+          </div>
+          {{ form.delivery_method.errors }}
           {% if delivery_radius_km %}<p class="checkout-total-note checkout-delivery-only">Delivery is limited to {{ delivery_radius_km|floatformat:0 }} km driving distance from the store. The store will verify your address and confirm delivery after receiving your order.</p>{% endif %}
         </section>
         <section class="checkout-section" aria-labelledby="checkout-payment-title">
-          <h2 id="checkout-payment-title"><span>4</span> Payment method</h2>
+          <div class="checkout-section-heading">
+            <h2 id="checkout-payment-title"><span>5</span> Payment method</h2>
+            <p>Choose how you will pay for your order.</p>
+          </div>
           <div id="checkout-payment-options" class="checkout-payments">
-            {% for option in form.payment_method %}<label class="checkout-payment-option checkout-cash-option">{{ option.tag }}<span><strong>Cash on Delivery (COD) / Pickup</strong><small>Pay in cash when your groceries arrive or when you collect them.</small></span><i class="fas fa-money-bill-wave" aria-hidden="true"></i></label>{% endfor %}
-            <details class="checkout-payment-option checkout-online-preview"><summary><i class="far fa-credit-card" aria-hidden="true"></i><span><strong>Credit / Debit Card</strong><small>Visa, Mastercard and UnionPay · Coming soon</small></span><i class="fas fa-chevron-down checkout-payment-chevron" aria-hidden="true"></i></summary><p>Online card payments are not available yet. Choose cash to place your order.</p><fieldset disabled class="checkout-fields"><legend>Card details preview</legend><div class="checkout-field-wide"><label>Card number<input type="text" placeholder="Card number" autocomplete="off"></label></div><div><label>Expiry date<input type="text" placeholder="MM / YY" autocomplete="off"></label></div><div><label>CVV / CVC<input type="password" placeholder="CVV" autocomplete="off"></label></div></fieldset></details>
-            <details class="checkout-payment-option checkout-online-preview"><summary><i class="fas fa-mobile-alt" aria-hidden="true"></i><span><strong>JazzCash / Easypaisa / Raast</strong><small>Mobile wallet payments · Coming soon</small></span><i class="fas fa-chevron-down checkout-payment-chevron" aria-hidden="true"></i></summary><p>Pay through a supported wallet once online payments are connected. This option is not currently available.</p><div class="checkout-wallet-brands"><span>JazzCash</span><span>Easypaisa</span><span>Raast</span></div><fieldset disabled class="checkout-fields"><legend>Wallet details preview</legend><div class="checkout-field-wide"><label>Mobile wallet account number<input type="tel" placeholder="03XX XXXXXXX" autocomplete="off"></label></div></fieldset></details>
-          </div>{{ form.payment_method.errors }}
+            {% for option in form.payment_method %}
+              {% if option.data.value == 'bank_transfer' %}
+                <div class="checkout-payment-choice checkout-payment-choice--bank">
+                  <label class="checkout-payment-option checkout-bank-option">{{ option.tag }}<span><strong>Bank Transfer</strong><small>Transfer the amount to the store's bank account and enter your transaction ID.</small></span><i class="fas fa-university" aria-hidden="true"></i></label>
+                  {% if bank_details %}
+                  <div class="checkout-bank-details" id="checkout-bank-details" data-bank-details{% if not option.data.selected %} hidden{% endif %}>
+                    <h3>Bank transfer details</h3>
+                    <dl class="checkout-bank-info">
+                      <div><dt>Bank</dt><dd>{{ bank_details.bank_name }}</dd></div>
+                      <div><dt>Account title</dt><dd>{{ bank_details.account_title }}</dd></div>
+                      <div><dt>Account number</dt><dd>{{ bank_details.account_number }}</dd></div>
+                      {% if bank_details.iban %}<div><dt>IBAN</dt><dd>{{ bank_details.iban }}</dd></div>{% endif %}
+                    </dl>
+                    {% if bank_details.instructions %}<p class="checkout-bank-instructions">{{ bank_details.instructions|linebreaksbr }}</p>{% endif %}
+                    <div class="checkout-bank-id-row">
+                      <button type="button" class="checkout-bank-id-button" data-open-transaction-dialog>{% if form.payment_transaction_id.value %}Update transaction ID{% else %}Enter transaction ID{% endif %}</button>
+                      <p class="checkout-bank-id-status" id="checkout-bank-id-status" role="status">{% if form.payment_transaction_id.value %}Transaction ID: {{ form.payment_transaction_id.value }}{% else %}Transaction ID required before placing your order.{% endif %}</p>
+                    </div>
+                  </div>
+                  {% endif %}
+                </div>
+              {% else %}
+                <label class="checkout-payment-option checkout-cash-option">{{ option.tag }}<span><strong>Cash on Delivery (COD) / Pickup</strong><small>Pay in cash when your groceries arrive or when you collect them.</small></span><i class="fas fa-money-bill-wave" aria-hidden="true"></i></label>
+              {% endif %}
+            {% endfor %}
+          </div>
+          {{ form.payment_method.errors }}
         </section>
       </div>
       <aside class="checkout-summary" aria-labelledby="checkout-summary-title">
-        <div class="checkout-summary-heading"><div class="checkout-summary-title-copy"><h2 id="checkout-summary-title">Cart Item</h2><span id="checkout-item-count" aria-live="polite">Total items in cart: 0</span></div><button type="button" id="checkout-clear-cart">Clear All</button></div>
+        <div class="checkout-summary-heading">
+          <div class="checkout-summary-title-copy">
+            <h2 id="checkout-summary-title">Cart Item</h2>
+            <span id="checkout-item-count" aria-live="polite">Total items in cart: 0</span>
+          </div>
+          <button type="button" id="checkout-clear-cart">Clear All</button>
+        </div>
         <div id="checkout-items" aria-live="polite"></div>
-        <div class="checkout-coupon"><p><i class="fas fa-ticket-alt" aria-hidden="true"></i> Click Here, <strong>Apply Coupon</strong></p><div><input type="text" placeholder="ENTER COUPON CODE" aria-label="Coupon code" disabled><button type="button" disabled>Apply</button></div><small>Coupons are not available yet.</small></div>
-        <dl class="checkout-totals"><div><dt>Subtotal</dt><dd id="checkout-subtotal"></dd></div><div><dt>Shipping Fee</dt><dd id="checkout-delivery-fee"></dd></div><div id="checkout-tax-row"><dt>Tax</dt><dd id="checkout-tax"></dd></div><div class="checkout-grand-total"><dt>Total</dt><dd id="checkout-total"></dd></div></dl>
+        <div class="checkout-coupon">
+          <button type="button" class="checkout-coupon-toggle" id="checkout-coupon-toggle" aria-expanded="false" aria-controls="checkout-coupon-form">
+            <i class="fas fa-ticket-alt" aria-hidden="true"></i>
+            <strong>Have a coupon code?</strong>
+            <span class="checkout-coupon-indicator" aria-hidden="true"></span>
+          </button>
+          <div id="checkout-coupon-form" class="checkout-coupon-form" hidden>
+            <div class="checkout-coupon-row" id="checkout-coupon-entry">
+              <label for="checkout-coupon-input">Coupon code</label>
+              <input type="text" id="checkout-coupon-input" placeholder="Enter code" aria-describedby="checkout-coupon-message" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false">
+              <button type="button" id="checkout-coupon-apply">Apply</button>
+            </div>
+            <div class="checkout-coupon-applied" id="checkout-coupon-applied" hidden>
+              <div><strong id="checkout-coupon-title"></strong><p id="checkout-coupon-description"></p></div>
+              <button type="button" id="checkout-coupon-remove">Remove</button>
+            </div>
+            <small id="checkout-coupon-message" role="status"></small>
+          </div>
+        </div>
+        <dl class="checkout-totals">
+          <div><dt>Subtotal</dt><dd id="checkout-subtotal"></dd></div>
+          <div id="checkout-coupon-discount-row" class="review-saving-row" hidden><dt id="checkout-coupon-discount-label">Coupon</dt><dd id="checkout-coupon-discount"></dd></div>
+          <div id="checkout-delivery-fee-row"><dt id="checkout-delivery-fee-label">Delivery fee</dt><dd id="checkout-delivery-fee"></dd></div>
+          <div id="checkout-tax-row"><dt>Tax</dt><dd id="checkout-tax"></dd></div>
+          <div class="checkout-grand-total"><dt>Total</dt><dd id="checkout-total"></dd></div>
+        </dl>
         <p class="checkout-total-note" id="checkout-total-note"></p>
-        <div class="checkout-summary-actions"><button type="button" id="checkout-view-cart">View cart</button><button type="submit" id="checkout-submit" disabled>Place order</button></div>
-        <p class="checkout-submit-note">Review your details and order total before placing your order.</p>
+        <p class="checkout-payment-requirement" id="checkout-payment-requirement" role="status" hidden></p>
+        <div class="checkout-summary-actions">
+          <button type="button" id="checkout-view-cart">View cart</button>
+          <button type="submit" id="checkout-submit" disabled>Continue to review</button>
+        </div>
+        <p class="checkout-submit-note">Review your details and order total on the next step before placing your order.</p>
       </aside>
     </form>
+    <dialog id="checkout-transaction-dialog" class="checkout-dialog" aria-labelledby="checkout-transaction-title" aria-describedby="checkout-transaction-help">
+      <div class="checkout-dialog-panel">
+        <header class="checkout-dialog-head">
+          <div>
+            <p class="checkout-eyebrow">BANK TRANSFER</p>
+            <h2 id="checkout-transaction-title">Enter your transaction ID</h2>
+          </div>
+          <button type="button" class="checkout-dialog-close" data-close-transaction-dialog aria-label="Close transaction ID dialog">&times;</button>
+        </header>
+        <p class="checkout-dialog-help" id="checkout-transaction-help">Add the transaction ID from your bank transfer receipt. You cannot place the order without it.</p>
+        <label for="{{ form.payment_transaction_id.id_for_label }}">Transaction ID <span aria-hidden="true">*</span></label>
+        {{ form.payment_transaction_id }}
+        <p class="checkout-dialog-error" id="checkout-transaction-error" role="alert" hidden></p>
+        <div class="checkout-dialog-actions">
+          <button type="button" class="checkout-dialog-secondary" data-close-transaction-dialog>Cancel</button>
+          <button type="button" class="checkout-dialog-primary" id="checkout-transaction-save">Save transaction ID</button>
+        </div>
+      </div>
+    </dialog>
   </div>
 </main>
-{% storefront_footer %}
 </div>
 {% include 'catalog/home02/snapshot/overlays.html' %}
 <dialog id="snapshot-dialog" aria-labelledby="snapshot-dialog-title"><button class="snapshot-dialog-close" aria-label="Close">&times;</button><h2 id="snapshot-dialog-title"></h2><p id="snapshot-dialog-message"></p></dialog>

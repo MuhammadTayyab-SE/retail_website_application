@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from access.models import CustomerProfile, Role, WorkerProfile
 
@@ -83,6 +84,26 @@ class CustomerFoundationTests(TestCase):
         )
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.email, "shopper@example.test")
+
+    def test_directory_filters_customers_by_email_verification_and_status(self):
+        verified_user = get_user_model().objects.create_user(
+            "verified", first_name="Verified", last_name="Shopper", is_active=False
+        )
+        CustomerProfile.objects.create(
+            user=verified_user, email="verified@example.test", email_verified_at=timezone.now()
+        )
+        self.client.force_login(self.owner)
+        listing = reverse("admin:access_customerprofile_changelist")
+        blank = {"q": "", "email_verified_at__isempty": "", "user__is_active__exact": ""}
+        for filters, shown, hidden in (
+            ({"email_verified_at__isempty": "0"}, "Verified Shopper", "Example Customer"),
+            ({"email_verified_at__isempty": "1"}, "Example Customer", "Verified Shopper"),
+            ({"user__is_active__exact": "0"}, "Verified Shopper", "Example Customer"),
+        ):
+            with self.subTest(filters=filters):
+                page = self.client.get(listing, {**blank, **filters})
+                self.assertContains(page, shown)
+                self.assertNotContains(page, hidden)
 
     def test_only_super_admin_can_edit_customer_contact_phone(self):
         url = reverse("admin:access_customerprofile_contact_phone", args=[self.profile.pk])

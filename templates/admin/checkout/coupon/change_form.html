@@ -1,0 +1,55 @@
+{% extends "admin/change_form.html" %}
+{% load admin_urls static %}
+{% block bodyclass %}{{ block.super }} coupon-form{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=24"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=9">{% endblock %}
+{% block content_title %}<div class="retail-page-heading"><div><span class="retail-eyebrow">CATALOG MANAGEMENT</span><h1>{% if add %}Add coupon{% else %}{{ original.code }}{% endif %}</h1><p>Shoppers enter the code at checkout and see its title and description.</p></div><a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">Back to coupons</a></div>{% endblock %}
+{% block content_subtitle %}{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block field_sets %}
+{% with form=adminform.form %}
+<section class="retail-card brand-editor">
+  <div class="retail-card-heading"><div><h2>{% if add %}New coupon{% elif has_change_permission %}Edit coupon{% else %}Coupon details{% endif %}</h2><p>{% if add %}Add a discount code for your shoppers.{% else %}Changes never affect orders already placed.{% endif %}</p></div></div>
+  <div class="brand-editor-body">
+    <div class="coupon-panels">
+      <div>
+        <div class="coupon-panel-heading"><h3>Coupon details</h3><p>What shoppers type and what they see.</p></div>
+        <div class="brand-editor-fields">
+          {% if add or has_change_permission %}
+          {% include "retail_admin/brand_field.html" with field=form.code %}
+          {% include "retail_admin/brand_field.html" with field=form.title %}
+          {% include "retail_admin/brand_field.html" with field=form.description %}
+          {% else %}
+          <dl class="brand-readonly"><dt>Code</dt><dd>{{ original.code }}</dd><dt>Title</dt><dd>{{ original.title }}</dd><dt>Description</dt><dd>{{ original.description|default:"No description"|linebreaksbr }}</dd></dl>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="coupon-panels">
+      <div>
+        <div class="coupon-panel-heading"><h3>Discount</h3><p>How much comes off the order.</p></div>
+        {% if add or has_change_permission %}{% include "retail_admin/brand_field.html" with field=form.discount_percent %}{% else %}<dl class="brand-readonly"><dt>Percentage off</dt><dd>{{ original.percent_label }}</dd></dl>{% endif %}
+      </div>
+      <div>
+        <div class="coupon-panel-heading"><h3>Usage limits</h3><p>{% if original %}Used on {{ coupon_uses }} order{{ coupon_uses|pluralize }} so far. {% endif %}Cancelled and rejected orders don't count.</p></div>
+        <div class="brand-editor-fields coupon-limits">
+          {% if add or has_change_permission %}
+          {% include "retail_admin/brand_field.html" with field=form.usage_limit %}
+          {% include "retail_admin/brand_field.html" with field=form.customer_limit %}
+          {% else %}
+          <dl class="brand-readonly"><dt>Total uses allowed</dt><dd>{{ original.usage_limit|default:"No limit" }}</dd><dt>Uses per customer</dt><dd>{{ original.customer_limit|default:"No limit" }}</dd></dl>
+          {% endif %}
+        </div>
+      </div>
+      <div>
+        <div class="coupon-panel-heading"><h3>Availability</h3><p>Turn the coupon on or off at any time.</p></div>
+        {% if add or has_change_permission %}
+        <div class="coupon-active-row"><div><label for="{{ form.is_active.id_for_label }}">Active coupon</label><p class="brand-field-hint" id="{{ form.is_active.id_for_label }}_helptext">{{ form.is_active.help_text }}</p></div>{{ form.is_active }}</div>
+        {{ form.is_active.errors }}
+        {% else %}<dl class="brand-readonly"><dt>Status</dt><dd>{{ original.is_active|yesno:"Active,Inactive" }}</dd></dl>{% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endwith %}
+{% endblock %}
+{% block submit_buttons_bottom %}<div class="brand-form-actions">{% if has_delete_permission and original %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'delete' original.pk %}">Delete</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">{% if add or has_change_permission %}Cancel{% else %}Back to coupons{% endif %}</a>{% if add or has_change_permission %}<button type="submit" name="_save" class="button brand-submit">Save</button>{% endif %}</div>{% endblock %}

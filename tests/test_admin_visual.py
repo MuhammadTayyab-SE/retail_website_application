@@ -77,9 +77,8 @@ class AdminVisualIntegrationTests(TestCase):
         response = self.client.get(reverse("admin:index"))
         self.assertTemplateUsed(response, "retail_admin/index.html")
         self.assertContains(response, "catalog/admin/dashboard.css")
-        self.assertContains(response, 'aria-label="Retail administration"')
-        self.assertContains(response, "retail-brand-wordmark")
-        self.assertContains(response, "RETAIL WORKSPACE")
+        self.assertNotContains(response, "retail-brand-wordmark")
+        self.assertNotContains(response, "Close menu")
         self.assertNotContains(response, "shera-store-logo.png")
         self.assertNotContains(
             self.client.get(reverse("admin:catalog_category_changelist")),
@@ -251,6 +250,8 @@ class AdminVisualIntegrationTests(TestCase):
 
     def test_category_edit_delete_action_uses_the_shared_destructive_style(self):
         response = self.client.get(reverse("admin:catalog_category_change", args=[self.child.pk]))
+        self.assertContains(response, 'name="_save"')
+        self.assertNotContains(response, 'name="_continue"')
         self.assertContains(response, 'class="deletelink"')
         self.assertContains(response, ".submit-row a.deletelink {")
         self.assertContains(response, "border:1px solid #fecaca")
@@ -267,31 +268,18 @@ class AdminVisualIntegrationTests(TestCase):
                 self.assertContains(response, f'aria-label="Delete {escape(item.name)}"')
                 self.assertContains(response, 'viewBox="0 0 24 24"')
 
-    def test_category_lists_pin_names_and_hide_photos_on_mobile_and_tablet(self):
+    def test_category_lists_use_shared_cards_and_keep_row_controls(self):
         for url in (
             reverse("admin:catalog_category_changelist"),
             reverse("admin:catalog_parent_categories"),
         ):
             with self.subTest(url=url):
                 response = self.client.get(url)
-                self.assertContains(
-                    response,
-                    ".column-photo_thumbnail,.retail-admin.model-category.change-list "
-                    "#result_list .field-photo_thumbnail { display:none; }",
-                )
-                self.assertContains(
-                    response,
-                    ".column-name,.retail-admin.model-category.change-list #result_list "
-                    ".field-name { position:sticky; left:0; border-right:1px solid #dce8e3;",
-                )
-                self.assertContains(
-                    response,
-                    ".retail-admin.model-category.change-list #result_list .field-name { width:18%; }",
-                )
-                self.assertContains(
-                    response,
-                    ".retail-admin.model-category.change-list #result_list .field-name { width:14%; }",
-                )
+                self.assertContains(response, "catalog/admin/list-pages.css")
+                self.assertContains(response, '<div class="list-cards">')
+                self.assertContains(response, 'name="form-0-position"')
+                self.assertContains(response, 'class="field-name"')
+                self.assertNotContains(response, ".field-name { position:sticky;")
                 self.assertContains(
                     response,
                     ".retail-admin #header { position:sticky; top:0; z-index:30;",
@@ -331,6 +319,9 @@ class AdminVisualIntegrationTests(TestCase):
             with self.subTest(suffix=suffix):
                 response = self.client.get(reverse("admin:catalog_category_add") + suffix)
                 content = response.content.decode()
+                self.assertContains(response, 'name="_save"')
+                self.assertContains(response, 'name="_addanother"')
+                self.assertNotContains(response, 'name="_continue"')
                 self.assertContains(response, 'class="category-availability-editor"')
                 self.assertContains(response, 'id="id_is_active"')
                 self.assertContains(response, 'class="category-boolean-switch"')
@@ -385,7 +376,11 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Category.objects.get(name="Valid child").parent_id, empty_parent.pk)
         listing = self.client.get(reverse("admin:catalog_category_changelist"))
-        self.assertEqual(set(listing.context["category_parents"]), {self.parent, empty_parent})
+        parent_filter = listing.context["list_filters"][1]
+        self.assertEqual(
+            {value for value, _ in parent_filter["options"]},
+            {str(self.parent.pk), str(empty_parent.pk)},
+        )
 
     def test_photo_editor_initialization_is_included_in_both_forms(self):
         for suffix in ("", "?kind=parent"):
@@ -401,8 +396,8 @@ class AdminVisualIntegrationTests(TestCase):
         url = reverse("admin:catalog_category_changelist")
         response = self.client.get(url)
         self.assertNotContains(response, '<nav class="retail-breadcrumbs"')
-        self.assertNotContains(response, "Apply filters")
-        self.assertContains(response, 'class="category-count">1</span>')
+        self.assertContains(response, "Apply filters")
+        self.assertContains(response, 'class="list-count">1</span>')
         self.assertContains(response, "Save order")
         self.assertNotContains(response, 'aria-label="Category pages"')
         formset = response.context["cl"].formset
@@ -412,7 +407,7 @@ class AdminVisualIntegrationTests(TestCase):
             url, {"q": "Seasonal", "is_active__exact": "0", "parent__id__exact": self.parent.pk}
         )
         self.assertEqual(list(response.context["cl"].result_list), [self.child])
-        self.assertContains(response, 'class="category-count">1</span>')
+        self.assertContains(response, 'class="list-count">1</span>')
         response = self.client.get(url, {"q": "no-matching-category"})
         self.assertEqual(response.context["cl"].result_count, 0)
         self.assertNotContains(response, 'class="retail-button category-save"')
@@ -424,7 +419,7 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertContains(response, "p=2")
         self.assertContains(response, "q=Bulk")
         self.assertEqual(len(response.context["cl"].result_list), 25)
-        self.assertContains(response, "Showing 25 of 28")
+        self.assertContains(response, 'class="list-count">28</span>')
         self.assertContains(response, 'class="paginator-summary">28 categories</span>')
         self.assertNotContains(response, 'class="showall"')
 
@@ -439,13 +434,13 @@ class AdminVisualIntegrationTests(TestCase):
         url = reverse("admin:catalog_category_changelist")
         response = self.client.get(url, {"is_active__exact": "1"})
         self.assertEqual(len(response.context["cl"].result_list), 2)
-        self.assertContains(response, 'class="category-count">2</span>')
-        self.assertContains(response, "Showing 2 of 2 &middot; 4 total")
+        self.assertContains(response, 'class="list-count">2</span>')
+        self.assertContains(response, "<span>2 of 4</span>")
         self.assertNotContains(response, "2 matching")
         self.assertNotContains(response, "status.textContent = summary.textContent.trim()")
         response = self.client.get(url, {"q": "Missing entry"})
-        self.assertContains(response, 'class="category-count">0</span>')
-        self.assertContains(response, "Showing 0 of 0 &middot; 4 total")
+        self.assertContains(response, 'class="list-count">0</span>')
+        self.assertContains(response, "<span>0 of 4</span>")
 
     def test_account_actions_are_in_sidebar_and_settings(self):
         response = self.client.get(reverse("admin:index"))
@@ -458,7 +453,8 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertNotIn("Super Admin", navigation)
         self.assertIn("<small>Super Admin</small>", profile)
         self.assertContains(response, 'action="/admin/logout/"', count=1)
-        self.assertNotContains(response, 'href="/admin/password_change/"')
+        self.assertContains(response, 'href="/admin/password_change/"', count=1)
+        self.assertIn('href="/admin/password_change/"', navigation)
         settings = self.client.get(reverse("admin:settings"))
         self.assertContains(settings, 'href="/admin/password_change/"')
 
@@ -468,13 +464,13 @@ class AdminVisualIntegrationTests(TestCase):
         response = self.client.get(reverse("admin:catalog_category_changelist"))
         self.assertEqual(set(response.context["cl"].result_list), {self.child, independent})
         self.assertEqual(response.context["cl"].full_result_count, 2)
-        self.assertContains(response, 'class="category-count">2</span>')
+        self.assertContains(response, 'class="list-count">2</span>')
         edit = self.client.get(reverse("admin:catalog_category_change", args=[empty_parent.pk]))
         self.assertEqual(edit.status_code, 200)
         self.assertNotContains(edit, 'id="id_parent"')
-        # Both checked and unchecked indicators are disabled and have no field name.
-        self.assertContains(response, 'disabled checked aria-label="Active"')
-        self.assertContains(response, 'disabled  aria-label="Inactive"')
+        # Status is a label in the list, not a form field.
+        self.assertContains(response, '<span class="management-badge">Active</span>')
+        self.assertContains(response, '<span class="management-badge neutral">Inactive</span>')
         form = response.context["cl"].formset.forms[0]
         self.assertNotIn("active_status", form.fields)
 
@@ -503,8 +499,8 @@ class AdminVisualIntegrationTests(TestCase):
         Category.objects.create(name="Empty parent", is_parent_category=True)
         response = self.client.get(reverse("admin:catalog_category_changelist"))
         self.assertEqual(
-            response.context["category_metrics"],
-            {"total": 2, "active": 1, "inactive": 1, "independent": 1},
+            {card["label"]: card["value"] for card in response.context["list_stats"]},
+            {"Total": 2, "Active": 1, "Inactive": 1, "Independent": 1},
         )
         self.assertContains(response, 'aria-label="Category overview"')
 
@@ -515,9 +511,12 @@ class AdminVisualIntegrationTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.context["cl"].result_list), {self.parent, empty_parent})
-        self.assertEqual(response.context["category_metrics"]["independent"], 1)
+        self.assertEqual(response.context["list_stats"][-1]["value"], 1)
         self.assertContains(response, "Without categories")
         self.assertContains(response, "Add parent category")
+        self.assertNotContains(
+            self.client.get(reverse("admin:catalog_category_changelist")), "Add parent category"
+        )
         self.assertContains(response, "<strong>Parent Categories</strong>")
         self.assertNotContains(response, 'id="category-parent"')
         filtered = self.client.get(url, {"q": "Empty"})

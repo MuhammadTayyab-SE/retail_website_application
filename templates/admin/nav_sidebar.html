@@ -1,54 +1,27 @@
-{% load i18n static %}
+{% load admin_navigation i18n %}
+{% admin_menu as menu %}
 <aside id="nav-sidebar" class="retail-sidebar" aria-label="{% translate 'Administration sidebar' %}">
-  <button class="retail-menu-close" type="button">{% translate "Close menu" %}</button>
-  <a class="retail-brand" href="{% url 'admin:index' %}" aria-label="{% translate 'Retail administration' %}"><span class="retail-brand-wordmark" aria-hidden="true">retail<span class="retail-brand-dot">.</span></span><span class="retail-brand-subtitle" aria-hidden="true">RETAIL WORKSPACE</span></a>
   <nav class="retail-navigation" aria-label="{% translate 'Store navigation' %}">
-    <a href="{% url 'admin:index' %}"{% if request.resolver_match.url_name == 'index' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>{% translate "Dashboard" %}</a>
-    {% if can_view_categories or can_view_parents or can_view_products or can_view_brands %}
-    <details class="retail-nav-group" data-nav-group="catalog"{% if is_catalog_navigation %} open data-nav-current{% endif %}>
-      <summary>{% translate "Catalog" %}</summary>
+    {% for section in menu.sections %}
+    <p class="retail-nav-label">{{ section.label }}</p>
+    {% for group in section.groups %}
+    {% if group.key == "dashboard" %}
+    {% for page in group.pages %}<a href="{{ page.url }}"{% if page.active %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ group.icon }}"/></svg>{{ page.title }}</a>{% endfor %}
+    {% else %}
+    <details class="retail-nav-group" name="retail-nav" data-nav-group="{{ group.key }}"{% if group.active %} open data-nav-current{% endif %}>
+      <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ group.icon }}"/></svg><span>{{ group.title }}</span></summary>
       <div class="retail-nav-items">
-    {% if can_view_parents %}<a href="{% url 'admin:catalog_parent_categories' %}"{% if is_parent_list or adding_parent or original.is_parent_category %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7V5h7l2 2h9v13H3V7Z" stroke-linejoin="round"/></svg>Parent Categories</a>{% endif %}
-    {% for app in available_apps %}{% for model in app.models %}{% if model.admin_url and model.object_name == "Category" %}
-    <a href="{{ model.admin_url }}"{% if opts.model_name == 'category' and not is_parent_list and not adding_parent and not original.is_parent_category %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7V5h7l2 2h9v13H3V7Z" stroke-linejoin="round"/></svg>{{ model.name }}</a>
-    {% endif %}{% endfor %}{% endfor %}
-    {% for app in available_apps %}{% if app.app_label == 'catalog' %}
-    {% for model in app.models %}{% if model.admin_url and model.object_name != "Category" and model.object_name != "Banner" and model.object_name != "HomepageNews" %}<a href="{{ model.admin_url }}"{% if not is_catalog_workspace and not is_inventory_workspace and model.object_name|lower == opts.model_name %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7V5h7l2 2h9v13H3V7Z" stroke-linejoin="round"/></svg>{{ model.name }}</a>{% endif %}{% endfor %}
-    {% endif %}{% endfor %}
-    {% if can_view_products %}<a href="{% url 'catalog-view' %}"{% if request.resolver_match.url_name == 'catalog-view' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 3h7v7m0-7L10 14M10 5H4v15h15v-6" stroke-linecap="round" stroke-linejoin="round"/></svg>{% translate "View catalog" %}</a>{% endif %}
+        {% for page in group.pages %}
+        <a href="{{ page.url }}"{% if page.active %} aria-current="page"{% endif %}>{{ page.title }}</a>
+        {% endfor %}
       </div>
     </details>
     {% endif %}
-    {% if can_view_stock %}
-    <details class="retail-nav-group" data-nav-group="inventory"{% if is_inventory_workspace %} open data-nav-current{% endif %}>
-      <summary>{% translate "Inventory" %}</summary>
-      <div class="retail-nav-items">
-    {% for entry in stock_navigation %}{% if entry.visible %}<a href="{% url entry.route %}"{% if entry.active %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16v13H4zM3 4h18v3H3zM9 11h6" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ entry.title }}</a>{% endif %}{% endfor %}
-      </div>
-    </details>
-    {% endif %}
-    {% if can_view_orders %}
-    <details class="retail-nav-group" data-nav-group="orders"{% if is_order_navigation %} open data-nav-current{% endif %}>
-      <summary>{% translate "Order operations" %}</summary>
-      <div class="retail-nav-items">
-    {% for entry in order_navigation %}<a class="orders-nav-link" href="{% if entry.key == 'all' %}{% url 'admin:orders' %}{% else %}{% url 'admin:order-workspace' entry.key %}{% endif %}"{% if entry.active %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 7h12l2 14H4L6 7Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>{{ entry.title }}</a>{% endfor %}
-      </div>
-    </details>
-    {% endif %}
-    {% if has_team_navigation %}
-    <details class="retail-nav-group" data-nav-group="team"{% if is_team_navigation %} open data-nav-current{% endif %}>
-      <summary>{% translate "Team and security" %}</summary>
-      <div class="retail-nav-items">
-    {% for app in available_apps %}{% if app.app_label != 'catalog' %}
-    {% for model in app.models %}{% if model.admin_url and model.object_name != "Category" %}<a href="{{ model.admin_url }}"{% if model.object_name|lower == opts.model_name %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7V5h7l2 2h9v13H3V7Z" stroke-linejoin="round"/></svg>{{ model.name }}</a>{% endif %}{% endfor %}
-    {% endif %}{% endfor %}
-
-      </div>
-    </details>
-    {% endif %}
+    {% endfor %}
+    {% endfor %}
   </nav>
   <div class="retail-navigation-bottom">
-    <a class="retail-sidebar-settings" href="{% url 'admin:settings' %}"{% if is_settings_workspace %} aria-current="{% if request.resolver_match.url_name == 'settings' %}page{% else %}location{% endif %}"{% endif %}>
+    <a class="retail-sidebar-settings" href="{% url 'admin:settings' %}"{% if menu.settings_current %} aria-current="{{ menu.settings_current }}"{% endif %}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor"/><circle cx="15" cy="17" r="3" fill="currentColor"/></svg>
       {% translate "Settings Overview" %}
     </a>

@@ -86,8 +86,8 @@ class DealTests(TestCase):
         data = response.json()
         self.assertEqual(data["subtotal"], "150.00")
 
-        response = self.client.post(
-            reverse("checkout-place"),
+        prepare = self.client.post(
+            reverse("checkout-review"),
             data=json.dumps(
                 {
                     "items": items,
@@ -95,6 +95,12 @@ class DealTests(TestCase):
                     "quote_token": data["quote_token"],
                 }
             ),
+            content_type="application/json",
+        )
+        self.assertEqual(prepare.status_code, 200)
+        response = self.client.post(
+            reverse("checkout-place"),
+            data=json.dumps({"accept_terms": True, "accept_returns": True}),
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
@@ -138,15 +144,15 @@ class DealTests(TestCase):
         self.assertIn("disabled", response.json()["error"])
         self.assertNotContains(self.client.get(reverse("home")), "Kitchen bundle")
 
-    def test_admin_deal_landing_lists_filters_and_status_action(self):
+    def test_admin_deal_landing_lists_and_filters(self):
         owner = get_user_model().objects.create_superuser(
             "deal-admin", password="Synthetic-Deal-Admin-1!"
         )
         self.client.force_login(owner)
         url = reverse("admin:catalog_deal_changelist")
         response = self.client.get(url)
-        self.assertContains(response, "+ Add deal")
-        self.assertContains(response, "All deals")
+        self.assertContains(response, "Add deal")
+        self.assertContains(response, 'class="list-count">1</span>')
         self.assertContains(response, "Kitchen bundle")
         self.assertContains(response, "Pricing method")
         self.assertContains(response, "Homepage visible")
@@ -157,10 +163,7 @@ class DealTests(TestCase):
         )
         self.assertEqual(filtered.context["cl"].result_count, 1)
         self.assertContains(filtered, "Kitchen bundle")
-        toggle = reverse("admin:catalog_deal_toggle_active", args=[self.deal.pk])
-        self.assertEqual(self.client.post(toggle).status_code, 302)
-        self.deal.refresh_from_db()
-        self.assertFalse(self.deal.is_active)
+        self.assertNotContains(response, "Deactivate")
 
     def test_prices_and_stock(self):
         self.assertEqual(self.deal.original_total, Decimal("210"))
@@ -192,17 +195,6 @@ class DealTests(TestCase):
         self.assertEqual(item.canonical_grams, 500)
         self.assertEqual(item.original_line_total, Decimal("10"))
 
-    def test_denied_admin_toggle(self):
-        staff = get_user_model().objects.create_user("limited", is_staff=True)
-        self.client.force_login(staff)
-        response = self.client.post(
-            reverse("admin:catalog_deal_toggle_active", args=[self.deal.pk])
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(reverse("admin:login"), response.url)
-        self.deal.refresh_from_db()
-        self.assertTrue(self.deal.is_active)
-
     def test_weekly_sale_card_shows_discount_and_bundle_controls(self):
         home = self.client.get(reverse("home"))
         self.assertContains(home, 'id="deal-of-the-week-title"')
@@ -213,6 +205,16 @@ class DealTests(TestCase):
         self.assertContains(home, f'data-cart-id="deal-{self.deal.pk}"', count=1)
         self.assertContains(home, reverse("shop") + "?deals=1")
         self.assertContains(home, 'class="homepage-spotlight-product"')
+
+    def test_weekly_deals_are_not_a_scrolling_region(self):
+        for number in range(2):
+            Deal.objects.create(
+                name=f"Extra {number}", slug=f"extra-{number}", fixed_price=1, display_order=5
+            )
+        home = self.client.get(reverse("home"))
+        self.assertEqual(len(home.context["homepage_deals"]), 3)
+        self.assertContains(home, '<div class="homepage-spotlight-layout">')
+        self.assertContains(home, '<div class="homepage-spotlight-grid">')
 
     def test_homepage_limit_featured_and_disabled_navigation(self):
         other = Deal.objects.create(
@@ -326,6 +328,15 @@ class DealTests(TestCase):
     def test_create_and_edit_admin(self):
         user = get_user_model().objects.create_superuser("editor", password="Synthetic-only")
         self.client.force_login(user)
+        for url in (
+            reverse("admin:catalog_deal_add"),
+            reverse("admin:catalog_deal_change", args=[self.deal.pk]),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'name="_save"')
+                self.assertContains(response, 'name="_addanother"')
+                self.assertNotContains(response, 'name="_continue"')
         fields = {
             "name": "Two groceries",
             "slug": "two-groceries",
@@ -359,6 +370,8 @@ class DealTests(TestCase):
             fields[f"items-{i}-id"] = item.pk
         fields["name"] = "Edited pack"
         fields.pop("is_active")
+        # A deal can be switched off even after one of its products was.
+        self.counted.variants.update(is_active=False)
         self.client.post(reverse("admin:catalog_deal_change", args=[deal.pk]), fields)
         deal.refresh_from_db()
         self.assertFalse(deal.is_active)
@@ -435,8 +448,8 @@ class DealTests(TestCase):
         )
         self.client.force_login(user)
         overview = self.client.get(reverse("admin:settings"))
-        self.assertContains(overview, "Homepage display &amp; banner")
-        self.assertContains(overview, "Manage bundle deals")
+        self.assertContains(overview, "Choose the featured deal, its homepage title and banner.")
+        self.assertContains(overview, "Bundle deals")
         settings_page = self.client.get(reverse("admin:deal-settings"))
         self.assertContains(settings_page, "800 px wide by 1200 px tall")
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
@@ -459,6 +472,29 @@ class DealTests(TestCase):
             banner = self.client.get(reverse("deal-banner"))
             self.assertEqual(banner["Content-Type"], "image/png")
             self.assertTrue(b"".join(banner.streaming_content).startswith(b"\x89PNG"))
+
+    def test_banner_never_links_to_a_deal_that_is_switched_off(self):
+        hidden = Deal.objects.create(
+            name="Hidden pack", slug="hidden-pack", fixed_price=1, is_active=False
+        )
+        path = reverse("deal-detail", args=[hidden.slug])
+        settings = DealSettings.get_settings()
+        settings.vertical_banner = "deals/banner.png"
+        all_deals = reverse("shop") + "?deals=1"
+
+        def banner_link(destination):
+            settings.banner_destination = destination
+            settings.save()
+            return self.client.get(reverse("home")).context["deal_banner_link"]
+
+        self.assertEqual(banner_link(path), all_deals)
+        self.assertEqual(banner_link(f"http://testserver{path}"), all_deals)
+        self.assertEqual(banner_link("/deals/removed-pack/"), all_deals)
+        self.assertContains(self.client.get(reverse("home")), f'href="{all_deals}"')
+        Deal.objects.filter(pk=hidden.pk).update(is_active=True)
+        for destination in (path, "/shop/", "/unknown/page", "https://example.test" + path, ""):
+            with self.subTest(destination=destination):
+                self.assertEqual(banner_link(destination), destination)
 
 
 class BundleConcurrencyTests(TransactionTestCase):

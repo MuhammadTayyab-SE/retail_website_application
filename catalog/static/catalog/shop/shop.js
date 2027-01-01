@@ -27,9 +27,6 @@
   document.body.classList.add('shop-responsive-filters');
   smallScreen.addEventListener('change', placeFilters);
   placeFilters();
-  document.querySelector('#shop-mobile-query')?.addEventListener('input', event => {
-    form.querySelector('[name="q"]').value = event.target.value;
-  });
   toggle?.addEventListener('click', () => {
     mobileHost.showModal();
     document.body.classList.add('shop-drawer-open');

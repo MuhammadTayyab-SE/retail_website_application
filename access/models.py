@@ -301,6 +301,7 @@ class AuditEvent(models.Model):
             "access.auditevent": "Activity log",
             "checkout.order": "Orders",
             "checkout.deliverypolicy": "Order settings",
+            "checkout.coupon": "Coupons",
             "authentication": "Authentication",
             "portal": "Dashboard",
         }.get(self.module, self.module)
@@ -329,6 +330,7 @@ class AuditEvent(models.Model):
             "access.auditevent": "Activity entry",
             "checkout.order": "Order",
             "checkout.deliverypolicy": "Order settings",
+            "checkout.coupon": "Coupon",
             "portal": "Dashboard",
         }.get(self.module, self.module_label)
 

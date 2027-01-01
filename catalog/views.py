@@ -1,9 +1,23 @@
+from urllib.parse import urlsplit
+
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, Exists, F, Q, When, prefetch_related_objects
+from django.db.models import (
+    Case,
+    Count,
+    Exists,
+    F,
+    IntegerField,
+    Q,
+    Value,
+    When,
+    Window,
+    prefetch_related_objects,
+)
+from django.db.models.functions import Lower, RowNumber
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import Resolver404, resolve, reverse
 from django.views.decorators.http import require_safe
 
 from catalog.banner_placements import CATEGORY_RAIL
@@ -23,8 +37,10 @@ from catalog.models import (
 )
 from catalog.storefront_pages import POLICY_PAGES_BY_SLUG
 from config.admin import site
+from config.admin_lists import list_filter
 
 HOMEPAGE_CAROUSEL_SIZE = 24
+HOMEPAGE_CATEGORY_ROW_SIZE = 12
 DIRECTORY_PAGE_SIZE = 20
 
 
@@ -38,6 +54,23 @@ def deal_navigation(request):
         return settings.navigation_label if settings.enabled else ""
 
     return {"deal_navigation_label": SimpleLazyObject(label)}
+
+
+def deal_banner_link(request, destination):
+    # A deal can be switched off after the banner is set up, so fall back to all deals.
+    link = urlsplit(destination)
+    if link.netloc not in ("", request.get_host()):
+        return destination
+    try:
+        match = resolve(link.path)
+    except Resolver404:
+        return destination
+    if (
+        match.url_name == "deal-detail"
+        and not Deal.objects.filter(is_active=True, slug=match.kwargs["slug"]).exists()
+    ):
+        return reverse("shop") + "?deals=1"
+    return destination
 
 
 @require_safe
@@ -90,9 +123,13 @@ def home02(request):
         entry["product_count"] = count
         if category.parent_id:
             counts[category.parent_id] = counts.get(category.parent_id, 0) + count
-    # Give the taller category cards room, putting populated categories first.
-    top_category_cards = sorted(product_categories, key=lambda entry: not entry["product_count"])[
-        :6
+    # Populated categories fill the six cards first; the chosen cards keep the admin order.
+    chosen_ids = {
+        entry["category"].pk
+        for entry in sorted(product_categories, key=lambda entry: not entry["product_count"])[:6]
+    }
+    top_category_cards = [
+        entry for entry in product_categories if entry["category"].pk in chosen_ids
     ]
     query = request.GET.get("q", "").strip()[:200]
     selected = request.GET.get("category", "").strip()
@@ -142,6 +179,9 @@ def home02(request):
         product.homepage_category = root_categories[product.category_id]
     context = {
         "deal_settings": deal_settings,
+        "deal_banner_link": (
+            deal_banner_link(request, deal_settings.banner_destination) if deals else ""
+        ),
         "deal_navigation_label": deal_settings.navigation_label if deals else "",
         "homepage_deals": deals,
         "featured_deal": featured_deal,
@@ -247,26 +287,59 @@ def homepage_category_section(request, pk):
     )
     if category is None:
         raise Http404
-    scope = storefront_category_scope(categories, pk)
-    products = list(
-        Product.objects.visible(category_ids=scope).prefetch_related(VARIANTS_WITH_STOCK)[
-            :HOMEPAGE_CAROUSEL_SIZE
-        ]
-    )
-    if not products:
+    rows = homepage_category_rows(categories, category)
+    if not rows:
         return HttpResponse(status=204)
-    for product in products:
-        product.homepage_category = category
     banners = resolve_banners(categories, category_id=category.pk, known_products=True)
     return render(
         request,
         "catalog/home02/dynamic/category-section.html",
         {
             "category": category,
-            "products": products,
+            "rows": rows,
             "category_banners": banners.get(CATEGORY_RAIL),
         },
     )
+
+
+def homepage_category_rows(categories, root):
+    """Return one bounded product row per populated direct child of a root category."""
+    # Deeper categories join their direct child's row; the root's own products come last.
+    row_ids = {root.pk: root.pk}
+    rows = {}
+    for entry in categories:
+        category = entry["category"]
+        if category.parent_id == root.pk:
+            row_ids[category.pk] = category.pk
+            rows[category.pk] = {"category": category, "products": []}
+        elif category.parent_id in row_ids:
+            row_ids[category.pk] = row_ids[category.parent_id]
+    rows[root.pk] = {"category": root, "products": []}
+    # The subquery keeps the variant join from numbering a product more than once.
+    products = (
+        Product.objects.filter(
+            pk__in=Product.objects.visible(category_ids=row_ids).order_by().values("pk")
+        )
+        .annotate(
+            row_id=Case(
+                *[When(category_id=pk, then=Value(row_id)) for pk, row_id in row_ids.items()],
+                output_field=IntegerField(),
+            )
+        )
+        .annotate(
+            row_position=Window(
+                RowNumber(), partition_by=F("row_id"), order_by=[F("name").asc(), F("pk").asc()]
+            )
+        )
+        .filter(row_position__lte=HOMEPAGE_CATEGORY_ROW_SIZE)
+        .select_related("category")
+        .prefetch_related(VARIANTS_WITH_STOCK)
+        .order_by("name", "pk")
+    )
+    for product in products:
+        product.homepage_category = root
+        rows[product.row_id]["products"].append(product)
+    return [row for row in rows.values() if row["products"]]
 
 
 @require_safe
@@ -280,9 +353,12 @@ def catalogue_redirect(request):
 
 
 def storefront_categories():
-    """Return active, reachable categories, including their breadcrumb paths."""
+    """Return active, reachable categories, including their breadcrumb paths.
+
+    Each parent is followed by its children. Siblings sort by position, then name.
+    """
     children = {}
-    for category in Category.objects.with_parent_usage():
+    for category in Category.objects.with_parent_usage().order_by("position", Lower("name"), "pk"):
         children.setdefault(category.parent_id, []).append(category)
     visible, seen = [], set()
     stack = [(category, []) for category in reversed(children.get(None, []))]
@@ -442,11 +518,24 @@ def catalog_view(request):
         "title": "Catalog",
         "opts": Product._meta,
         "products": products,
-        "categories": Category.objects.filter(
-            pk__in=visible_products.values("category_id")
-        ).order_by("name"),
+        "list_filters": [
+            list_filter(
+                request,
+                "category",
+                "Category",
+                "All categories",
+                [
+                    (str(pk), name)
+                    for pk, name in Category.objects.filter(
+                        pk__in=visible_products.values("category_id")
+                    )
+                    .order_by("name")
+                    .values_list("pk", "name")
+                ],
+            )
+            | {"selected": selected_category}
+        ],
         "query": query,
-        "selected_category": selected_category,
         "catalog_filter_error": catalog_filter_error,
         "can_add_product": product_admin.has_add_permission(request),
         "can_change_product": product_admin.has_change_permission(request),

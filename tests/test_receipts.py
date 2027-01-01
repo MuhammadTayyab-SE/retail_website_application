@@ -180,3 +180,20 @@ class ReceiptTests(TestCase):
         self.order.save()
         text = "\n".join(page.extract_text() for page in self.downloaded().pages)
         self.assertIn("Pending delivery-distance review", text)
+
+    def test_bank_transfer_receipt_shows_transaction_id_and_verification_message(self):
+        self.order.payment_method = "bank_transfer"
+        self.order.payment_transaction_id = "TXN-ABC-123"
+        self.order.save(update_fields=["payment_method", "payment_transaction_id"])
+        html = self.client.get(reverse("checkout-confirmation", args=[self.order.public_id]))
+        self.assertContains(html, "Bank transfer")
+        self.assertContains(html, "Transaction ID: TXN-ABC-123")
+        self.assertContains(
+            html, "We will verify your bank transfer using the transaction ID you provided."
+        )
+        self.assertNotContains(html, "Payment is due on delivery")
+        text = "\n".join(page.extract_text() for page in self.downloaded().pages)
+        self.assertIn("Bank transfer", text)
+        self.assertIn("Transaction ID: TXN-ABC-123", text)
+        self.assertIn("We will verify your bank transfer", text)
+        self.assertNotIn("Cash on delivery", text)

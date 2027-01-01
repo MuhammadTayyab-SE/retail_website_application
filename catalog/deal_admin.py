@@ -4,9 +4,9 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.decorators import method_decorator
@@ -17,6 +17,13 @@ from catalog.forms import validate_photo_upload
 from catalog.models import Deal, DealItem, DealPhoto, DealSettings, ProductVariant
 from catalog.pricing import rounded_money
 from config.admin import site
+from config.admin_lists import (
+    list_filter,
+    stat_card,
+    status_counts,
+    status_filter,
+    status_stats,
+)
 
 
 class DealForm(forms.ModelForm):
@@ -35,15 +42,24 @@ class DealForm(forms.ModelForm):
             "fixed_discount_amount",
             "allow_additional_discounts",
         )
+        labels = {
+            "is_active": "Deal is active",
+            "show_on_homepage": "Show on home page",
+            "allow_additional_discounts": "Allow additional discounts",
+        }
+        help_texts = {
+            "is_active": "Allow customers to see and buy this deal.",
+            "show_on_homepage": "Include this deal in the home page deals section.",
+            "allow_additional_discounts": "Let other discounts apply on top of the deal price.",
+        }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
-            "is_active": forms.CheckboxInput(attrs={"role": "switch", "class": "deal-switch"}),
-            "show_on_homepage": forms.CheckboxInput(
-                attrs={"role": "switch", "class": "deal-switch"}
-            ),
-            "allow_additional_discounts": forms.CheckboxInput(
-                attrs={"role": "switch", "class": "deal-switch"}
-            ),
+            **{
+                name: forms.CheckboxInput(
+                    attrs={"role": "switch", "class": "category-boolean-switch"}
+                )
+                for name in ("is_active", "show_on_homepage", "allow_additional_discounts")
+            },
         }
 
 
@@ -54,8 +70,9 @@ class DealItemInlineForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Keep the saved item so a deal can still be switched off after its product is.
         self.fields["variant"].queryset = ProductVariant.objects.filter(
-            is_active=True
+            Q(is_active=True) | Q(pk=self.instance.variant_id)
         ).select_related("product")
         self.fields["variant"].label_from_instance = lambda variant: (
             f"{variant.product.name} — {variant.sku} ({variant.label}) [{variant.inventory_unit}]"
@@ -184,8 +201,9 @@ class DealAdmin(admin.ModelAdmin):
                 "fields": (
                     ("name", "slug"),
                     "description",
-                    ("is_active", "show_on_homepage"),
                     "display_order",
+                    "is_active",
+                    "show_on_homepage",
                 )
             },
         ),
@@ -232,16 +250,34 @@ class DealAdmin(admin.ModelAdmin):
             **(extra_context or {}),
             "has_change_permission": self.has_change_permission(request),
             "has_delete_permission": self.has_delete_permission(request),
-            "deal_metrics": {
-                "total": Deal.objects.count(),
-                "active": Deal.objects.filter(is_active=True).count(),
-                "inactive": Deal.objects.filter(is_active=False).count(),
-                "homepage": Deal.objects.filter(show_on_homepage=True).count(),
-                "globally_enabled": DealSettings.is_enabled(),
-            },
-            "selected_status": request.GET.get("is_active__exact", ""),
-            "selected_visibility": request.GET.get("show_on_homepage__exact", ""),
-            "selected_discount": request.GET.get("discount_type__exact", ""),
+            "deals_enabled": DealSettings.is_enabled(),
+            "list_stats": [
+                *status_stats(request, status_counts(Deal.objects.all()), "Total deals"),
+                stat_card(
+                    request,
+                    "Homepage visible",
+                    Deal.objects.filter(show_on_homepage=True).count(),
+                    "home",
+                    {"show_on_homepage__exact": "1"},
+                ),
+            ],
+            "list_filters": [
+                status_filter(request),
+                list_filter(
+                    request,
+                    "show_on_homepage__exact",
+                    "Homepage",
+                    "Any visibility",
+                    [("1", "On homepage"), ("0", "Hidden")],
+                ),
+                list_filter(
+                    request,
+                    "discount_type__exact",
+                    "Pricing method",
+                    "All methods",
+                    Deal.DiscountType.choices,
+                ),
+            ],
         }
         return super().changelist_view(request, extra_context=extra_context)
 
@@ -260,30 +296,11 @@ class DealAdmin(admin.ModelAdmin):
     def get_urls(self):
         return [
             path(
-                "<path:object_id>/toggle-active/",
-                self.admin_site.admin_view(self.toggle_active),
-                name="catalog_deal_toggle_active",
-            ),
-            path(
                 "pricing-preview/",
                 self.admin_site.admin_view(self.pricing_preview),
                 name="catalog_deal_pricing_preview",
             ),
         ] + super().get_urls()
-
-    @method_decorator(require_POST)
-    @transaction.atomic
-    def toggle_active(self, request, object_id):
-        if not self.has_change_permission(request):
-            raise PermissionDenied
-        deal = get_object_or_404(Deal.objects.select_for_update(), pk=object_id)
-        deal.is_active = not deal.is_active
-        deal.save(update_fields=["is_active"])
-        messages.success(
-            request,
-            f"{deal.name} is now {'active' if deal.is_active else 'inactive'}.",
-        )
-        return redirect("admin:catalog_deal_changelist")
 
     @method_decorator(require_POST)
     def pricing_preview(self, request):

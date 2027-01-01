@@ -1,11 +1,12 @@
 {% extends "catalog/storefront/account_form.html" %}
 
 {% block account_heading %}
-  {% if profile or address_list or security_profile %}
+  {% if profile or address_list or security_profile or refund_help %}
     <header class="customer-account-heading">
       <div><h1>{{ page_title }}</h1>
         {% if profile %}<p>Update your account details and contact information.</p>
         {% elif address_list %}<p>Manage your delivery addresses.</p>
+        {% elif refund_help %}<p>How to ask for a refund or check on one.</p>
         {% else %}<p>Manage your sign-in methods and account protection.</p>{% endif %}
       </div>
       {% if address_list %}
@@ -72,7 +73,7 @@
       {% endfor %}
     </div>
     {% if addresses.has_other_pages %}
-      <nav class="customer-account-actions" aria-label="Saved address pages">
+      <nav class="storefront-directory-pages" aria-label="Saved address pages">
         {% if addresses.has_previous %}<a data-live-shop href="?page={{ addresses.previous_page_number }}">Previous</a>{% endif %}
         <span>Page {{ addresses.number }} of {{ addresses.paginator.num_pages }}</span>
         {% if addresses.has_next %}<a data-live-shop href="?page={{ addresses.next_page_number }}">Next</a>{% endif %}
@@ -93,6 +94,30 @@
           <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:google-link' %}">Connect</a>
         {% endif %}
       </div>
+    </section>
+  {% elif refund_help %}
+    <section class="customer-account-card">
+      <div class="customer-account-card-head"><h2>Please contact the store owner</h2></div>
+      <p>Refunds are handled personally by the store owner and cannot be requested on this website. To ask for a refund, or to check on one, please contact the store owner directly.</p>
+      <p>Please have your order number ready. You can find it in <a data-live-shop href="{% url 'customer:orders' %}">My Orders</a>. Thank you for your patience and understanding.</p>
+    </section>
+    <section class="customer-account-card">
+      <div class="customer-account-card-head"><h2>Store contact details</h2></div>
+      {% if storefront.phone_uri %}
+        <div class="customer-account-row">
+          <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='phone' only %}</span>
+          <div class="customer-account-grow"><strong>Phone</strong><small>{{ storefront.store_phone }}</small></div>
+          <a class="customer-account-button" data-live-shop href="tel:{{ storefront.phone_uri }}">Call the store</a>
+        </div>
+      {% endif %}
+      {% if storefront.store_address %}
+        <div class="customer-account-row">
+          <span class="customer-account-tile">{% include 'catalog/storefront/account_icon.html' with icon='pin' only %}</span>
+          <div class="customer-account-grow"><strong>Address</strong><small>{{ storefront.store_address|linebreaksbr }}</small></div>
+          {% if storefront.google_maps_url %}<a class="customer-account-button customer-account-button--outline" data-live-shop href="{{ storefront.google_maps_url }}" target="_blank" rel="noopener noreferrer">Open map</a>{% endif %}
+        </div>
+      {% endif %}
+      {% if not storefront.phone_uri and not storefront.store_address %}<p>The store's contact details are not listed here yet.</p>{% endif %}
     </section>
   {% elif phone_form %}
     <form method="post" class="customer-form" data-live-form>

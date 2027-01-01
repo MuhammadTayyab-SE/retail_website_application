@@ -151,6 +151,7 @@ def dashboard_payload(user, period=None):
             shipped=Count("pk", filter=Q(status="shipped")),
             delivered=Count("pk", filter=Q(status__in=["delivered", "collected", "complete"])),
             cancelled=Count("pk", filter=Q(status="cancelled")),
+            with_coupon=Count("pk", filter=~Q(coupon_snapshot={})),
         )
         payload.update(sales, order_overview=overview, pending=overview["pending"])
         if can_view_products:

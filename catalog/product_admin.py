@@ -4,7 +4,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
@@ -31,6 +31,7 @@ from catalog.models import Brand, Category, Product, ProductPhoto, ProductVarian
 from catalog.skus import SKU_LOCK
 from catalog.weights import WeightUnit
 from config.admin import site
+from config.admin_lists import drop_blank_filters, list_filter, stat_card
 
 
 class PhotoInline(admin.StackedInline):
@@ -116,37 +117,48 @@ class ProductAdminBase(PlainRelatedChoicesMixin, admin.ModelAdmin):
     actions = None
 
     def changelist_view(self, request, extra_context=None):
+        drop_blank_filters(request)
         related = Category.objects.exclude(pk__in=Category.objects.parents())
-        filter_name = "category__id__exact"
+        prices = ProductVariant.objects.filter(is_default=True).aggregate(
+            sale=Count("pk", filter=Q(is_on_sale=True)),
+            regular=Count("pk", filter=Q(is_on_sale=False)),
+        )
         context = {
             "title": "Products",
+            "list_stats": [
+                stat_card(request, "Total", Product.objects.count(), "total", {}),
+                stat_card(request, "On sale", prices["sale"], "sale", {"is_on_sale__exact": "1"}),
+                stat_card(
+                    request, "Regular price", prices["regular"], "group", {"is_on_sale__exact": "0"}
+                ),
+            ],
             "has_change_permission": self.has_change_permission(request),
             "can_adjust_stock": self.has_change_permission(request)
             and request.user.has_perm("catalog.adjust_variant_stock"),
             "has_delete_permission": self.has_delete_permission(request),
             "can_view_history": request.user.is_superuser,
-            "management_filters": [
-                {
-                    "label": "Category",
-                    "name": filter_name,
-                    "empty_label": "All categories",
-                    "options": [(str(item.pk), item.name) for item in related],
-                    "selected": request.GET.get(filter_name, ""),
-                },
-                {
-                    "label": "Sale",
-                    "name": "is_on_sale__exact",
-                    "empty_label": "All products",
-                    "options": [("1", "On sale"), ("0", "Regular price")],
-                    "selected": request.GET.get("is_on_sale__exact", ""),
-                },
-                {
-                    "label": "Brand",
-                    "name": "brand__id__exact",
-                    "empty_label": "All brands",
-                    "options": [(str(brand.pk), brand.name) for brand in Brand.objects.all()],
-                    "selected": request.GET.get("brand__id__exact", ""),
-                },
+            "list_filters": [
+                list_filter(
+                    request,
+                    "category__id__exact",
+                    "Category",
+                    "All categories",
+                    [(str(item.pk), item.name) for item in related],
+                ),
+                list_filter(
+                    request,
+                    "is_on_sale__exact",
+                    "Sale",
+                    "All products",
+                    [("1", "On sale"), ("0", "Regular price")],
+                ),
+                list_filter(
+                    request,
+                    "brand__id__exact",
+                    "Brand",
+                    "All brands",
+                    [(str(brand.pk), brand.name) for brand in Brand.objects.all()],
+                ),
             ],
             **(extra_context or {}),
         }

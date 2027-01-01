@@ -32,8 +32,16 @@ class CustomerContactPhoneTests(TestCase):
         return {"items": items, "details": details(), "quote_token": quote.json()["quote_token"]}
 
     def submit(self, payload, client=None):
-        return (client or self.client).post(
-            reverse("checkout-place"), json.dumps(payload), content_type="application/json"
+        client = client or self.client
+        prepared = client.post(
+            reverse("checkout-review"), json.dumps(payload), content_type="application/json"
+        )
+        if prepared.status_code != 200:
+            return prepared
+        return client.post(
+            reverse("checkout-place"),
+            {"accept_terms": True, "accept_returns": True},
+            content_type="application/json",
         )
 
     def test_guest_can_place_order_without_phone_proof_but_needs_a_valid_contact_number(self):

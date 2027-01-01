@@ -3,9 +3,9 @@
   <div class="homepage-deals-layout">
     {% if deal_settings.vertical_banner %}
     <aside class="homepage-deals-banner">
-      {% if deal_settings.banner_destination %}<a data-live-catalogue href="{{ deal_settings.banner_destination }}">{% endif %}
+      {% if deal_banner_link %}<a data-live-catalogue href="{{ deal_banner_link }}">{% endif %}
       <img class="weekly-art" src="{% url 'deal-banner' %}" alt="{{ deal_settings.section_heading }}" loading="lazy">
-      {% if deal_settings.banner_destination %}</a>{% endif %}
+      {% if deal_banner_link %}</a>{% endif %}
     </aside>
     {% endif %}
     <div class="homepage-deals-collection">

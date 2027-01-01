@@ -63,6 +63,7 @@
             <div><dt>Payment method</dt><dd>{{ tracked_order.payment_method }}</dd></div>
             <div><dt>Payment status</dt><dd>{{ tracked_order.payment_status|capfirst }}</dd></div>
             <div><dt>Order total</dt><dd>PKR {{ tracked_order.total|floatformat:2 }}</dd></div>
+            {% if tracked_order.coupon_snapshot %}<div><dt>Coupon {{ tracked_order.coupon_label }}</dt><dd>-PKR {{ tracked_order.coupon_discount|floatformat:2 }}</dd></div>{% endif %}
           </dl>
           <div class="customer-account-actions ot-actions">
             <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:order-detail' tracked_order.public_id %}">View order details</a>

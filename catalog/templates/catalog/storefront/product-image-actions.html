@@ -1,0 +1,8 @@
+<div class="storefront-image-actions">
+  {% include 'catalog/storefront/wishlist-button.html' %}
+  {% if product and user.is_authenticated and not user.is_staff and user.customer_profile.email_verified_at %}
+    <a class="storefront-image-action" href="{% url 'customer:save-product' product.pk %}" data-live-shop title="Add to a list" aria-label="Add {{ product.name }} to a list">
+      {% include 'catalog/storefront/outline-icon.html' with icon='list-plus' only %}
+    </a>
+  {% endif %}
+</div>

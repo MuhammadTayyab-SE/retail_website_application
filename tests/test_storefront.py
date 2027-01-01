@@ -299,7 +299,6 @@ class StorefrontSettingsTests(TestCase):
             reverse("category-list"),
             reverse("product-list"),
             reverse("product-detail", args=[product.pk]),
-            reverse("checkout"),
             reverse("legal-page", args=["privacy-policy"]),
         ):
             with self.subTest(url=url):
@@ -363,7 +362,11 @@ class StorefrontSettingsTests(TestCase):
                 self.assertIn("storefront-footer-green", footer)
                 footers.append(footer)
         self.assertTrue(all(footer == footers[0] for footer in footers[1:]))
-        self.assertContains(self.client.get(reverse("checkout")), 'id="checkout-summary-title"')
+        checkout = self.client.get(reverse("checkout"))
+        self.assertContains(checkout, 'id="checkout-summary-title"')
+        self.assertContains(checkout, 'id="masthead"')
+        self.assertNotContains(checkout, 'id="footer-3"')
+        self.assertNotContains(checkout, "storefront-footer-green")
         self.assertRedirects(self.client.get(reverse("deals")), reverse("shop") + "?deals=1")
 
     @override_settings(
@@ -413,7 +416,7 @@ class StorefrontSettingsTests(TestCase):
         settings_url = reverse("admin:catalog_storefrontsettings_change", args=[1])
         overview = self.client.get(reverse("admin:settings"))
         self.assertContains(overview, "Storefront details &amp; policies")
-        self.assertContains(overview, f'href="{settings_url}">Manage storefront details')
+        self.assertContains(overview, f'<a class="settings-row" href="{settings_url}">')
         catalog = self.client.get(reverse("admin:app_list", args=["catalog"]))
         self.assertNotContains(catalog, 'class="model-storefrontsettings"')
         self.assertNotContains(catalog, f'href="{settings_url}"')

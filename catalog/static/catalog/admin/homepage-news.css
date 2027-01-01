@@ -1,19 +1,19 @@
-.news-page-heading, .news-workspace { max-width: 1360px; }
+.news-workspace { max-width: 1360px; }
 .news-workspace { display: grid; gap: 18px; }
-.news-visibility, .news-item, .news-dialog-header {
+.news-visibility, .news-dialog-header {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 16px 20px;
 }
-.news-visibility-copy, .news-item-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.news-visibility-heading, .news-item-meta, .news-item-actions, .news-search-actions {
+.news-visibility-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.news-visibility-heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
-.news-visibility h2, .news-item h3, .news-empty h3, .news-dialog h2 {
+.news-visibility h2, .news-empty h3, .news-dialog h2 {
   margin: 0;
   color: var(--text);
   font-size: 1rem;
@@ -29,26 +29,8 @@
   font-weight: 650;
 }
 .news-status-active { color: #075a43; background: #cef5e5; }
-.news-management .retail-card-heading .news-status { flex-shrink: 0; }
-.news-search {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(130px, 190px) auto;
-  align-items: end;
-  gap: 12px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-.news-search-field, .news-editor-field { display: grid; gap: 6px; min-width: 0; margin: 0; }
-.news-search label { font-weight: 600; }
-.news-search :is(input, select) { width: 100%; min-height: 44px; box-sizing: border-box; }
-.news-search-actions a, .news-remove { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; }
-.retail-admin .news-remove { color: #a5261d; }
-.retail-admin #content .news-items { list-style: none; margin: 0; padding: 0; }
-.retail-admin #content .news-item { list-style: none; }
-.news-item + .news-item { border-top: 1px solid var(--border); }
-.news-item-meta { margin-top: 8px; color: var(--muted); font-size: .875rem; }
-.news-item-actions { flex: 0 0 auto; }
-.retail-admin :is(.news-workspace, .news-dialog, .news-editor-actions) .retail-button { min-height: 44px; }
+.news-editor-field { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.retail-admin :is(.news-empty, .news-dialog, .news-editor-actions) .retail-button { min-height: 44px; }
 .news-workspace .news-switch, .news-editor .news-switch {
   position: relative;
   display: inline-flex;
@@ -107,13 +89,8 @@
 @media (max-width: 767px) {
   .news-visibility { flex-wrap: wrap; }
   .news-visibility-copy { flex-basis: calc(100% - 58px); }
-  .news-search { grid-template-columns: minmax(0, 1fr) auto; }
-  .news-search-field:first-child { grid-column: 1 / -1; }
-  .news-item { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .news-item-actions { align-self: flex-start; }
 }
 @media (max-width: 420px) {
-  .news-search { grid-template-columns: minmax(0, 1fr); }
-  .news-search, .news-item, .news-visibility, .news-dialog-header,
+  .news-visibility, .news-dialog-header,
   .news-dialog-content, .news-dialog-status:not(:empty) { padding-inline: 14px; }
 }

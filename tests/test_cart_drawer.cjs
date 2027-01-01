@@ -128,7 +128,7 @@ test('preview items and counts survive opening; Clear All returns to empty state
   ui.floating.click();
   assert.equal(ui.empty.hidden, true);
   assert.equal(ui.items.children[0].querySelector('.homepage-cart-item-details').children[0].textContent, 'Milk');
-  assert.equal(ui.items.children[0].querySelector('.homepage-cart-item-quantity').textContent, '2');
+  assert.equal(ui.items.children[0].querySelector('.homepage-cart-item-quantity').textContent, '2 each');
   assert.equal(ui.counters[0].textContent, 2);
   assert.equal(ui.amounts[0].textContent, 'Not calculated');
   assert.equal(ui.clear.disabled, false);

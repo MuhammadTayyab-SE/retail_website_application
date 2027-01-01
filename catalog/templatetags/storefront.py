@@ -54,14 +54,13 @@ def storefront_utility_links(context):
 @register.inclusion_tag("catalog/storefront/footer.html", takes_context=True)
 def storefront_footer(context):
     storefront = storefront_settings(context)
-    categories = sorted(
-        (entry["category"] for entry in storefront_category_entries(context)),
-        key=lambda category: category.pk,
-    )
+    ordered = [entry["category"] for entry in storefront_category_entries(context)]
+    categories = sorted(ordered, key=lambda category: category.pk)
     # Keep links consistent across storefront pages while rotating them each day.
     quick_links = Random(timezone.localdate().isoformat()).sample(
         categories, min(6, len(categories))
     )
+    quick_links.sort(key=ordered.index)
     return {
         "storefront": storefront,
         "policy_pages": POLICY_PAGES,
