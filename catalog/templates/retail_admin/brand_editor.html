@@ -28,29 +28,19 @@
         </div>
       </div>
 
-      <div class="brand-panel brand-status-panel">
-        <div class="brand-panel-heading">
-          <h3>Availability</h3>
-          <p>Control whether this brand can be assigned to new products.</p>
-        </div>
-        {% if editable %}
-          <div class="brand-active-row">
-            <div class="brand-active-copy">
-              <label class="brand-active-title" for="{{ brand_form.is_active.id_for_label }}">Active brand</label>
-              <p class="brand-field-hint" id="{{ brand_form.is_active.id_for_label }}_help">Inactive brands stay on existing products and are unavailable for new assignments.</p>
-            </div>
-            <div class="brand-active-control">
-              <span class="brand-switch">
-                {{ brand_form.is_active }}
-                <span class="brand-switch-state" aria-hidden="true"></span>
-              </span>
-            </div>
+      {% if editable %}
+      <div class="brand-status-panel category-availability-editor">
+        <div class="category-availability-toggle">
+          <div class="category-availability-copy">
+            <label for="{{ brand_form.is_active.id_for_label }}"><strong>Brand is active</strong></label>
+            <span id="{{ brand_form.is_active.id_for_label }}_helptext">{{ brand_form.is_active.help_text }}</span>
           </div>
-          {{ brand_form.is_active.errors }}
-        {% else %}
-          <dl class="brand-readonly"><dt>Status</dt><dd>{% if original.is_active %}Active{% else %}Inactive{% endif %}</dd></dl>
-        {% endif %}
+          <div class="category-availability-control">{{ brand_form.is_active.errors }}{{ brand_form.is_active }}</div>
+        </div>
       </div>
+      {% else %}
+      <dl class="brand-readonly"><dt>Status</dt><dd>{{ original.is_active|yesno:"Active,Inactive" }}</dd></dl>
+      {% endif %}
     </div>
 
     <div class="brand-editor-side">

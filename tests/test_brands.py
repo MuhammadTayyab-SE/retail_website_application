@@ -311,6 +311,10 @@ class BrandTests(TestCase):
         self.assertContains(response, "Current logo")
         self.assertContains(response, "data-brand-image-remove")
         self.assertContains(response, 'name="logo-clear"')
+        for url in (self.change_url, self.add_url):
+            page = self.client.get(url)
+            self.assertContains(page, "<strong>Brand is active</strong>")
+            self.assertContains(page, 'role="switch"', count=1)
         self.client.force_login(self.worker("photo-reader", "view_brand"))
         response = self.client.get(self.change_url)
         self.assertContains(response, f'src="{image_url}"')

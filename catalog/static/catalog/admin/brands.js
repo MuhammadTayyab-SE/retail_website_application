@@ -44,10 +44,4 @@
     input.closest('form')?.addEventListener('reset', () => queueMicrotask(update));
     window.addEventListener('pagehide', release);
   });
-  document.querySelectorAll('.brand-switch input[type="checkbox"]').forEach(input => {
-    input.setAttribute('role', 'switch');
-    const sync = () => input.setAttribute('aria-checked', String(input.checked));
-    sync();
-    input.addEventListener('change', sync);
-  });
 })();
