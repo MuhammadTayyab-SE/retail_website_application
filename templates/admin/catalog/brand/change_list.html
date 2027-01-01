@@ -1,21 +1,24 @@
 {% extends "admin/change_list.html" %}
 {% load static admin_urls admin_list list_toolbar %}
 {% block bodyclass %}{{ block.super }} retail-management-list{% endblock %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=23"><link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=4">{% endblock %}
-{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
-{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Brands <span class="list-count">{{ cl.result_count }}</span></h1><p>Manage brand details, status and linked products.</p></div></div>{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=23"><link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=5">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Brands <span class="list-count">{{ cl.result_count }}</span></h1><p>Manage brand details, status and linked products.</p></div><div class="list-actions">{% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add brand" icon="add" only %}{% endif %}</div></div>{% endblock %}
+{% block content %}
+{% include "retail_admin/list_stats.html" with label="Brand overview" stats=list_stats only %}
+{{ block.super }}
+{% endblock %}
 {% block object-tools %}{% endblock %}
 {% block filters %}{% endblock %}
 {% block search %}
 <form method="get" class="list-toolbar" role="search">
-  {% list_search "Search brands" "Brand name" cl.query list_filters %}
-  <div class="list-actions">{% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add brand" icon="add" only %}{% endif %}</div>
+  {% list_search "Search brands" "Brand name" cl.query list_filters title="All brands" count=cl.result_count %}
   {% list_filters list_filters cl.query cl.result_count cl.full_result_count %}
 </form>
 {% endblock %}
 {% block result_list %}
 <div class="list-cards"><table id="result_list" class="management-table">
-  <colgroup><col style="width:38%"><col style="width:20%"><col style="width:16%"><col style="width:26%"></colgroup>
+  <colgroup><col style="width:40%"><col style="width:22%"><col style="width:16%"><col style="width:22%"></colgroup>
   <thead><tr><th scope="col">Brand</th><th scope="col">Linked products</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
   <tbody>
     {% for brand in cl.result_list %}
@@ -24,9 +27,9 @@
       <td data-label="Linked products">{% if can_view_brand_products %}<a href="{% url 'admin:catalog_product_changelist' %}?brand__id__exact={{ brand.pk }}">{{ brand.associated_product_count }} product{{ brand.associated_product_count|pluralize }}</a>{% else %}{{ brand.associated_product_count }} product{{ brand.associated_product_count|pluralize }}{% endif %}</td>
       <td data-label="Status"><span class="management-badge{% if not brand.is_active %} neutral{% endif %}">{{ brand.is_active|yesno:'Active,Inactive' }}</span></td>
       <td data-card="actions"><div class="category-row-actions">
-        <a class="management-row-button" href="{% url opts|admin_urlname:'change' brand.pk %}" aria-label="{% if can_edit_brands %}Edit{% else %}View{% endif %} {{ brand.name }}">{% if can_edit_brands %}Edit{% else %}View{% endif %}</a>
+        <a class="management-row-button" data-icon="{{ can_edit_brands|yesno:'edit,view' }}" title="{{ can_edit_brands|yesno:'Edit,View' }}" href="{% url opts|admin_urlname:'change' brand.pk %}" aria-label="{% if can_edit_brands %}Edit{% else %}View{% endif %} {{ brand.name }}">{% if can_edit_brands %}Edit{% else %}View{% endif %}</a>
         {% if can_edit_brands %}<button class="management-row-button" type="submit" formaction="{% url 'admin:catalog_brand_deactivate' brand.pk %}" formmethod="post" aria-label="{{ brand.is_active|yesno:'Deactivate,Activate' }} {{ brand.name }}">{{ brand.is_active|yesno:'Deactivate,Activate' }}</button>{% endif %}
-        {% if can_delete_brands %}<a class="management-row-button product-delete-button" href="{% url opts|admin_urlname:'delete' brand.pk %}" aria-label="Delete {{ brand.name }}">Delete</a>{% endif %}
+        {% if can_delete_brands %}<a class="management-row-button product-delete-button" data-icon="delete" title="Delete" href="{% url opts|admin_urlname:'delete' brand.pk %}" aria-label="Delete {{ brand.name }}">Delete</a>{% endif %}
       </div></td>
     </tr>
     {% empty %}<tr><td colspan="4" class="management-empty">{% if cl.full_result_count %}No brands match these filters.{% else %}No brands yet.{% endif %}</td></tr>

@@ -49,6 +49,7 @@ def management_context(
     return {
         "title": title,
         "management_description": description,
+        "management_title": f"All {kind}",
         "management_search": search_label,
         "management_placeholder": placeholder,
         "management_kind": kind,

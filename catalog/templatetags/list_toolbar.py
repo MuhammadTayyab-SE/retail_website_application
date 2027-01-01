@@ -24,8 +24,10 @@ def list_url(request, parameters):
 
 
 @register.inclusion_tag("retail_admin/list_search.html", takes_context=True)
-def list_search(context, label, placeholder, query="", filters=()):
+def list_search(context, label, placeholder, query="", filters=(), title="", count=0):
     return {
+        "title": title,
+        "count": count,
         "label": label,
         "placeholder": placeholder,
         "query": query,

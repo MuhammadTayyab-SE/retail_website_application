@@ -120,3 +120,23 @@ class AdminListToolbarTests(TestCase):
         self.assertFalse(response.context["is_settings_workspace"])
         response = self.client.get(reverse("admin:deal-settings"))
         self.assertTrue(response.context["is_settings_workspace"])
+
+    def test_summary_cards_filter_the_list_and_match_its_rows(self):
+        Brand.objects.create(name="Brand A")
+        Brand.objects.create(name="Brand B", is_active=False)
+        Coupon.objects.create(code="SAVE10", title="Save", discount_percent=10)
+        parent = Category.objects.create(name="Food", is_parent_category=True)
+        Category.objects.create(name="Milk", parent=parent, is_active=False)
+        for name in LIST_URLS[:5] + ["admin:checkout_coupon_changelist"]:
+            url = reverse(name)
+            cards = self.client.get(url).context["list_stats"]
+            self.assertTrue(cards[0]["selected"])
+            for card in cards:
+                if "url" not in card:
+                    continue
+                with self.subTest(name=name, card=card["label"]):
+                    page = self.client.get(card["url"])
+                    self.assertEqual(page.status_code, 200)
+                    self.assertEqual(page.context["cl"].result_count, card["value"])
+                    chosen = [c["label"] for c in page.context["list_stats"] if c.get("selected")]
+                    self.assertEqual(chosen, [card["label"]])

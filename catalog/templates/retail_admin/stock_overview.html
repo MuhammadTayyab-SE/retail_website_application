@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load list_toolbar static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=4">{% endblock %}
-{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=5">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
 {% block content_title %}<div class="retail-page-heading list-heading"><div><h1>{{ title }} <span class="list-count">{{ page.paginator.count }}</span></h1><p>Track stock levels, spot low inventory and record adjustments.</p></div></div>{% endblock %}
 {% block content %}
 <section class="retail-card stock-workspace">
@@ -12,7 +12,7 @@
   </nav>
 
   <form method="get" class="list-toolbar" role="search">
-    {% list_search "Search product, variant or SKU" "Name or SKU" query list_filters %}
+    {% list_search "Search product, variant or SKU" "Name or SKU" query list_filters title="Stock levels" count=page.paginator.count %}
     {% list_filters list_filters query page.paginator.count page.paginator.count %}
   </form>
 
@@ -30,7 +30,7 @@
           <td data-label="Available"><strong>{{ balance.available|floatformat:"-2" }}</strong></td>
           <td data-label="Threshold">{{ balance.low_stock_threshold|floatformat:"-2" }}</td>
           <td data-label="Status"><span class="product-stock-badge neutral">Archived</span></td>
-          <td data-card="actions"><div class="category-row-actions stock-actions"><a class="stock-action-link" href="{% url 'admin:catalog_stock_history' balance.variant_key %}">History</a></div></td>
+          <td data-card="actions"><div class="category-row-actions stock-actions"><a class="stock-action-link" data-icon="history" title="History" aria-label="History for {{ balance.product_name }}" href="{% url 'admin:catalog_stock_history' balance.variant_key %}">History</a></div></td>
         </tr>
         {% empty %}<tr><td colspan="8" class="stock-empty">No archived variants match.</td></tr>{% endfor %}
       {% else %}
@@ -43,7 +43,7 @@
           <td data-label="Available"><strong>{{ variant.available_stock|floatformat:"-2" }}</strong> <span class="stock-unit">{{ variant.stock_unit }}</span></td>
           <td data-label="Threshold">{{ variant.inventory_balance.low_stock_threshold|default_if_none:0|default:0|floatformat:"-2" }}</td>
           <td data-label="Status">{% if not variant.available_stock %}<span class="product-stock-badge neutral">Out of stock</span>{% elif variant.below_purchase_minimum %}<span class="product-stock-badge warning">Below minimum purchase weight</span>{% elif variant.low_stock %}<span class="product-stock-badge warning">Low stock</span>{% else %}<span class="product-stock-badge">In stock</span>{% endif %}</td>
-          <td data-card="actions"><div class="category-row-actions stock-actions">{% if section != "adjustments" %}<a class="stock-action-link" href="{% url 'admin:catalog_stock_history' variant.pk %}">History</a>{% endif %}{% if can_adjust_stock and section != "history" %}<a class="stock-action-link primary" href="{% url 'admin:catalog_stock_adjustment' variant.pk %}">Adjust</a>{% endif %}</div></td>
+          <td data-card="actions"><div class="category-row-actions stock-actions">{% if section != "adjustments" %}<a class="stock-action-link" data-icon="history" title="History" aria-label="History for {{ variant.product.name }}" href="{% url 'admin:catalog_stock_history' variant.pk %}">History</a>{% endif %}{% if can_adjust_stock and section != "history" %}<a class="stock-action-link primary" href="{% url 'admin:catalog_stock_adjustment' variant.pk %}">Adjust</a>{% endif %}</div></td>
         </tr>
         {% empty %}<tr><td colspan="8" class="stock-empty">No live variants match.</td></tr>{% endfor %}
       {% endif %}

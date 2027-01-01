@@ -1,29 +1,32 @@
 {% extends "admin/change_list.html" %}{% load admin_urls admin_list list_toolbar static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=4">{% endblock %}
-{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=5">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
 {% block bodyclass %}{{ block.super }} retail-product-list retail-management-list{% endblock %}
-{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Products <span class="list-count">{{ cl.result_count }}</span></h1><p>Keep your stock accurate and your shelves ready.</p></div></div>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Products <span class="list-count">{{ cl.result_count }}</span></h1><p>Keep your stock accurate and your shelves ready.</p></div><div class="list-actions">
+  {% if can_view_stock %}{% url 'admin:catalog_stock_overview' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Stock overview" icon="stock" secondary=True only %}{% endif %}
+  {% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add product" icon="add" only %}{% endif %}
+</div></div>{% endblock %}
+{% block content %}
+{% include "retail_admin/list_stats.html" with label="Product overview" stats=list_stats only %}
+{{ block.super }}
+{% endblock %}
 {% block object-tools %}{% endblock %}{% block filters %}{% endblock %}
 {% block search %}
 <form method="get" class="list-toolbar" role="search">
-  {% list_search "Search products or SKU" "Name or SKU" cl.query list_filters %}
-  <div class="list-actions">
-    {% if can_view_stock %}{% url 'admin:catalog_stock_overview' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Stock overview" icon="stock" secondary=True only %}{% endif %}
-    {% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add product" icon="add" only %}{% endif %}
-  </div>
+  {% list_search "Search products or SKU" "Name or SKU" cl.query list_filters title="All products" count=cl.result_count %}
   {% list_filters list_filters cl.query cl.result_count cl.full_result_count %}
 </form>
 {% endblock %}
 {% block result_list %}
 <div class="list-cards"><table id="result_list" class="management-table product-table">
-<colgroup><col style="width:25%"><col style="width:12%"><col style="width:14%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:19%"></colgroup>
+<colgroup><col style="width:23%"><col style="width:12%"><col style="width:13%"><col style="width:11%"><col style="width:9%"><col style="width:11%"><col style="width:21%"></colgroup>
 <thead><tr><th scope="col">Product</th><th scope="col">SKU</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Available</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
 <tbody>{% for item in cl.result_list %}<tr>
 <th scope="row" data-card="title"><span class="product-list-identity">{% with photo=item.default_variant.primary_photo %}{% if photo %}<img class="product-list-thumb" src="{% url 'product-photo' photo.pk %}" alt="">{% else %}<span class="product-list-fallback" aria-hidden="true">{{ item.name|first|upper }}</span>{% endif %}{% endwith %}<span class="product-list-name"><strong>{{ item.name }}</strong>{% if item.default_variant.is_on_sale %}<span class="product-sale-tag" aria-label="{{ item.default_variant.discount_percentage }} percent off">{{ item.default_variant.discount_percentage }}% OFF</span>{% endif %}</span></span></th>
 <td data-label="SKU">{{ item.default_variant.sku|default:"Not set" }}</td><td data-label="Category">{{ item.category }}</td>
 <td class="product-number" data-label="Price">{% if item.default_variant.is_on_sale %}<span class="product-price-sale"><del>Rs {{ item.default_variant.regular_price|floatformat:"-2" }}</del><strong>Rs {{ item.default_variant.selling_price|floatformat:"-2" }}</strong></span>{% else %}Rs {{ item.default_variant.regular_price|floatformat:"-2" }}{% endif %}</td><td class="product-number" data-label="Available">{{ item.default_variant.available_stock|floatformat:"-2" }} {{ item.default_variant.stock_unit }}</td>
 <td data-label="Status">{% if not item.is_effectively_active %}<span class="product-stock-badge neutral">Inactive</span>{% elif not item.default_variant.available_stock %}<span class="product-stock-badge neutral">Out of stock</span>{% elif item.default_variant.low_stock %}<span class="product-stock-badge warning">Low stock</span>{% else %}<span class="product-stock-badge">In stock</span>{% endif %}</td>
-<td data-card="actions"><span class="category-row-actions"><a class="management-row-button" href="{% url opts|admin_urlname:'change' item.pk %}">Details</a>{% if can_view_history %}<a class="management-row-button" href="{% url 'admin:access_auditevent_history' 'catalog.product' item.pk %}" aria-label="View history for {{ item.name }}">History</a>{% endif %}{% if can_adjust_stock %}<a class="management-row-button" href="{% url 'admin:catalog_product_stock' item.pk %}" aria-label="Receive stock for {{ item.name }}">+ Stock</a>{% endif %}{% if has_delete_permission %}<a class="management-row-button product-delete-button" href="{% url opts|admin_urlname:'delete' item.pk %}" aria-label="Delete {{ item.name }}">Delete</a>{% endif %}</span></td>
+<td data-card="actions"><span class="category-row-actions"><a class="management-row-button" data-icon="{{ has_change_permission|yesno:'edit,view' }}" title="Details" aria-label="Details for {{ item.name }}" href="{% url opts|admin_urlname:'change' item.pk %}">Details</a>{% if can_view_history %}<a class="management-row-button" data-icon="history" title="History" href="{% url 'admin:access_auditevent_history' 'catalog.product' item.pk %}" aria-label="View history for {{ item.name }}">History</a>{% endif %}{% if can_adjust_stock %}<a class="management-row-button" href="{% url 'admin:catalog_product_stock' item.pk %}" aria-label="Receive stock for {{ item.name }}">+ Stock</a>{% endif %}{% if has_delete_permission %}<a class="management-row-button product-delete-button" data-icon="delete" title="Delete" href="{% url opts|admin_urlname:'delete' item.pk %}" aria-label="Delete {{ item.name }}">Delete</a>{% endif %}</span></td>
 </tr>{% empty %}<tr><td colspan="7" class="management-empty">No products match these filters.</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}
 {% block pagination %}{% pagination cl %}{% endblock %}

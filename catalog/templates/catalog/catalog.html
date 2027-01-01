@@ -1,17 +1,18 @@
 {% extends "admin/base_site.html" %}
 {% load list_toolbar static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=4">{% endblock %}
-{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=5">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
 {% block title %}Catalog | Retail workspace{% endblock %}
 {% block bodyclass %}{{ block.super }} retail-catalog-page{% endblock %}
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Workspace</a><span aria-hidden="true">/</span> Catalog</div>{% endblock %}
-{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Catalog <span class="list-count">{{ products|length }}</span></h1><p>Browse your products. Select an item to view and edit its details.</p></div></div>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Catalog <span class="list-count">{{ products|length }}</span></h1><p>Browse your products. Select an item to view and edit its details.</p></div><div class="list-actions">{% if can_add_product %}{% url 'admin:catalog_product_add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add product" icon="add" only %}{% endif %}</div></div>{% endblock %}
 {% block content %}
+<section class="retail-card list-card" aria-label="Find products">
 <form class="list-toolbar" method="get" role="search">
-  {% list_search "Search products" "Name or SKU" query list_filters %}
-  <div class="list-actions">{% if can_add_product %}{% url 'admin:catalog_product_add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add product" icon="add" only %}{% endif %}</div>
+  {% list_search "Search products" "Name or SKU" query list_filters title="All products" count=products|length %}
   {% list_filters list_filters query %}
 </form>
+</section>
 {% if catalog_filter_error %}<p class="catalog-filter-message" role="alert">{{ catalog_filter_error }}</p>{% endif %}
 <section class="catalog-product-grid" aria-label="Products">
 {% for product in products %}

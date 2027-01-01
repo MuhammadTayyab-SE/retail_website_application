@@ -1,3 +1,4 @@
+{% if title %}<div class="list-title"><h2>{{ title }}</h2><p>{{ count }} result{{ count|pluralize }}</p></div>{% endif %}
 <div class="list-search">
   <label class="visually-hidden" for="list-search">{{ label }}</label>
   <input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{{ placeholder }}" maxlength="{{ maxlength|default:200 }}" autocomplete="off" enterkeyhint="search">

@@ -47,7 +47,7 @@
 .coupon-performance .orders-pagination { font-size:13px; }
 .coupon-performance .orders-pagination a { display:inline-flex; align-items:center; min-height:44px; }
 #coupon-orders { margin-top:24px; scroll-margin-top:90px; }
-@container (max-width:980px) {
+@container (max-width:860px) {
   .coupon-orders .coupon-order-status { grid-column:3 / 5; grid-row:1; justify-self:end; align-self:center; }
   .coupon-results .is-unused td[data-label]:not(.coupon-use-cell),.coupon-results .is-unused [data-card=actions] { display:none !important; }
   .coupon-results .is-unused .coupon-use-cell { grid-column:3 / 5; grid-row:1; }

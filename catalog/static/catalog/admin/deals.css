@@ -1,7 +1,3 @@
-.deal-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 16px}
-.deal-metric-grid article{display:grid;gap:8px;padding:17px 20px;border:1px solid #e1e9e5;border-radius:12px;background:#fff;box-shadow:0 3px 12px #16392b08}
-.deal-metric-grid article span{color:#65736d;font-size:13px;font-weight:600}
-.deal-metric-grid article strong{color:#173b2c;font-size:26px;line-height:1.15}
 .deal-global-state{display:flex;align-items:center;gap:9px;margin:0 0 24px;padding:11px 15px;border:1px solid #e1e9e5;border-radius:9px;background:#f8faf9;color:#43554c;font-size:13px;font-weight:600}
 .deal-global-state.enabled{border-color:#cfe8d8;background:#f1faf4;color:#216b45}
 .deal-global-state.disabled{border-color:#f1ddbd;background:#fff9ee;color:#8a5a18}
@@ -18,10 +14,6 @@
 .deal-table del { color:#64748b; font-size:12px; margin-left:5px; }
 .retail-deal-list .deal-table .deal-empty-state { text-align:center; padding:36px 12px; }
 .deal-empty-state span { display:block; margin:6px 0 16px; color:#596b7d; }
-@media(max-width:900px) {
-  .deal-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-  .deal-metric-grid article { padding:14px; }
-}
 
 /* Shared add and edit form */
 .deal-editor-page .deal-form-heading p { margin:0 0 6px; font-size:12px; font-weight:700; color:var(--accent); text-transform:uppercase; }

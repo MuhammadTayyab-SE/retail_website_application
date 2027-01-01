@@ -17,7 +17,13 @@ from catalog.forms import validate_photo_upload
 from catalog.models import Deal, DealItem, DealPhoto, DealSettings, ProductVariant
 from catalog.pricing import rounded_money
 from config.admin import site
-from config.admin_lists import list_filter, status_filter
+from config.admin_lists import (
+    list_filter,
+    stat_card,
+    status_counts,
+    status_filter,
+    status_stats,
+)
 
 
 class DealForm(forms.ModelForm):
@@ -233,13 +239,17 @@ class DealAdmin(admin.ModelAdmin):
             **(extra_context or {}),
             "has_change_permission": self.has_change_permission(request),
             "has_delete_permission": self.has_delete_permission(request),
-            "deal_metrics": {
-                "total": Deal.objects.count(),
-                "active": Deal.objects.filter(is_active=True).count(),
-                "inactive": Deal.objects.filter(is_active=False).count(),
-                "homepage": Deal.objects.filter(show_on_homepage=True).count(),
-                "globally_enabled": DealSettings.is_enabled(),
-            },
+            "deals_enabled": DealSettings.is_enabled(),
+            "list_stats": [
+                *status_stats(request, status_counts(Deal.objects.all()), "Total deals"),
+                stat_card(
+                    request,
+                    "Homepage visible",
+                    Deal.objects.filter(show_on_homepage=True).count(),
+                    "home",
+                    {"show_on_homepage__exact": "1"},
+                ),
+            ],
             "list_filters": [
                 status_filter(request),
                 list_filter(

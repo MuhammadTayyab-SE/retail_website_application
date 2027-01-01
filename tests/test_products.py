@@ -954,8 +954,7 @@ class ProductTests(TestCase):
                     response = self.client.get(reverse(f"admin:catalog_{model}_changelist"))
                     self.assertContains(
                         response,
-                        f'<a class="management-row-button" href="{change_url}">Details</a>',
-                        html=True,
+                        f'aria-label="Details for {obj.name}" href="{change_url}">Details</a>',
                     )
                     if delete or actor.is_superuser:
                         self.assertContains(response, delete_url)

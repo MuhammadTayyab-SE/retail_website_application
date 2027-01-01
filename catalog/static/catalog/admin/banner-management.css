@@ -242,7 +242,7 @@
 .model-banner .list-cards .column-banner_identity { width: 27%; }
 .model-banner .list-cards :is(.column-status_badge, .column-row_actions) { width: 11%; }
 
-@container (max-width:980px) {
+@container (max-width:860px) {
   /* Keep "Select all" for bulk actions when the header row becomes cards. */
   .model-banner .list-cards thead { display: block; }
   .model-banner .list-cards thead th:not(.action-checkbox-column) { display: none; }

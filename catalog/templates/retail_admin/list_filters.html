@@ -1,5 +1,6 @@
 {% if filters %}
 <div class="list-filters" id="list-filters" role="group" aria-label="Filters" hidden>
+  <div class="list-filter-fields">
   {% for filter in filters %}
   {% if filter.type == "hidden" %}{% if filter.selected %}<input type="hidden" name="{{ filter.name }}" value="{{ filter.selected }}">{% endif %}
   {% else %}
@@ -10,7 +11,8 @@
   </div>
   {% endif %}
   {% endfor %}
-  <button class="retail-button" type="submit">Apply filters</button>
+  </div>
+  <div class="list-filter-actions"><a href="{{ clear_url }}">Reset</a><button class="retail-button" type="submit">Apply filters</button></div>
 </div>
 {% endif %}
 {% include "retail_admin/list_active.html" %}

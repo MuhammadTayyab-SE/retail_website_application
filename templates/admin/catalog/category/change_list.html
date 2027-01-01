@@ -1,25 +1,19 @@
 {% extends "admin/change_list.html" %}
 {% load i18n admin_list list_toolbar static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=4">{% endblock %}
-{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
-{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>{% if is_parent_list %}Parent Categories{% else %}Categories{% endif %} <span class="list-count">{{ cl.result_count }}</span></h1><p>{% if is_parent_list %}Organize your catalog into clear store sections.{% else %}Group your products into easy-to-browse categories.{% endif %}</p></div></div>{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=5">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>{% if is_parent_list %}Parent Categories{% else %}Categories{% endif %} <span class="list-count">{{ cl.result_count }}</span></h1><p>{% if is_parent_list %}Organize your catalog into clear store sections.{% else %}Group your products into easy-to-browse categories.{% endif %}</p></div><div class="list-actions">
+  {% if can_add_parents and is_parent_list %}{% url 'admin:catalog_category_add' as add_url %}{% include "retail_admin/list_action.html" with url=add_url|add:"?kind=parent" label="Add parent category" icon="add" only %}{% endif %}
+  {% if can_add_categories and not is_parent_list %}{% url 'admin:catalog_category_add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add category" icon="add" only %}{% endif %}
+</div></div>{% endblock %}
 {% block content %}
-<section class="category-metric-grid" aria-label="Category overview">
-  <article><span>Total</span><strong>{{ category_metrics.total }}</strong></article>
-  <article><span>Active</span><strong>{{ category_metrics.active }}</strong></article>
-  <article><span>Inactive</span><strong>{{ category_metrics.inactive }}</strong></article>
-  <article><span>{% if is_parent_list %}Without categories{% else %}Independent{% endif %}</span><strong>{{ category_metrics.independent }}</strong></article>
-</section>
+{% include "retail_admin/list_stats.html" with label="Category overview" stats=list_stats only %}
 {{ block.super }}
 {% endblock %}
 {% block object-tools %}{% endblock %}
 {% block search %}
 <form method="get" class="list-toolbar" role="search">
-  {% if is_parent_list %}{% list_search "Search parent categories" "Name or ID" cl.query list_filters %}{% else %}{% list_search "Search categories" "Name or ID" cl.query list_filters %}{% endif %}
-  <div class="list-actions">
-    {% if can_add_parents %}{% url 'admin:catalog_category_add' as add_url %}{% if is_parent_list %}{% include "retail_admin/list_action.html" with url=add_url|add:"?kind=parent" label="Add parent category" icon="add" only %}{% else %}{% include "retail_admin/list_action.html" with url=add_url|add:"?kind=parent" label="Add parent category" icon="parent" secondary=True only %}{% endif %}{% endif %}
-    {% if can_add_categories and not is_parent_list %}{% url 'admin:catalog_category_add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add category" icon="add" only %}{% endif %}
-  </div>
+  {% if is_parent_list %}{% list_search "Search parent categories" "Name or ID" cl.query list_filters title="All parent categories" count=cl.result_count %}{% else %}{% list_search "Search categories" "Name or ID" cl.query list_filters title="All categories" count=cl.result_count %}{% endif %}
   {% list_filters list_filters cl.query cl.result_count cl.full_result_count %}
 </form>
 {% endblock %}

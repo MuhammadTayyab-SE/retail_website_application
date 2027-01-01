@@ -462,9 +462,9 @@ class AdminVisualIntegrationTests(TestCase):
         edit = self.client.get(reverse("admin:catalog_category_change", args=[empty_parent.pk]))
         self.assertEqual(edit.status_code, 200)
         self.assertNotContains(edit, 'id="id_parent"')
-        # Both checked and unchecked indicators are disabled and have no field name.
-        self.assertContains(response, 'disabled checked aria-label="Active"')
-        self.assertContains(response, 'disabled  aria-label="Inactive"')
+        # Status is a label in the list, not a form field.
+        self.assertContains(response, '<span class="management-badge">Active</span>')
+        self.assertContains(response, '<span class="management-badge neutral">Inactive</span>')
         form = response.context["cl"].formset.forms[0]
         self.assertNotIn("active_status", form.fields)
 
@@ -493,8 +493,8 @@ class AdminVisualIntegrationTests(TestCase):
         Category.objects.create(name="Empty parent", is_parent_category=True)
         response = self.client.get(reverse("admin:catalog_category_changelist"))
         self.assertEqual(
-            response.context["category_metrics"],
-            {"total": 2, "active": 1, "inactive": 1, "independent": 1},
+            {card["label"]: card["value"] for card in response.context["list_stats"]},
+            {"Total": 2, "Active": 1, "Inactive": 1, "Independent": 1},
         )
         self.assertContains(response, 'aria-label="Category overview"')
 
@@ -505,9 +505,12 @@ class AdminVisualIntegrationTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.context["cl"].result_list), {self.parent, empty_parent})
-        self.assertEqual(response.context["category_metrics"]["independent"], 1)
+        self.assertEqual(response.context["list_stats"][-1]["value"], 1)
         self.assertContains(response, "Without categories")
         self.assertContains(response, "Add parent category")
+        self.assertNotContains(
+            self.client.get(reverse("admin:catalog_category_changelist")), "Add parent category"
+        )
         self.assertContains(response, "<strong>Parent Categories</strong>")
         self.assertNotContains(response, 'id="category-parent"')
         filtered = self.client.get(url, {"q": "Empty"})

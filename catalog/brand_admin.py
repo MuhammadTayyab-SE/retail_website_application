@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST, require_safe
 from catalog.forms import BrandForm
 from catalog.models import Brand
 from config.admin import site
-from config.admin_lists import drop_blank_filters, status_filter
+from config.admin_lists import drop_blank_filters, status_counts, status_filter, status_stats
 
 
 @admin.register(Brand, site=site)
@@ -46,6 +46,7 @@ class BrandAdmin(admin.ModelAdmin):
         drop_blank_filters(request)
         context = {
             "list_filters": [status_filter(request)],
+            "list_stats": status_stats(request, status_counts(Brand.objects.all())),
             "can_edit_brands": self.has_change_permission(request),
             "can_delete_brands": self.has_delete_permission(request),
             "can_view_brand_products": request.user.has_perm("catalog.view_product")

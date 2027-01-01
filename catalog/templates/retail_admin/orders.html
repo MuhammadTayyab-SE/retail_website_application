@@ -1,11 +1,14 @@
 {% extends "admin/base_site.html" %}
 {% load static %}
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=11"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1">{% endblock %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=4">{% endblock %}
-{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/orders.js' %}?v=2"></script><script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=5">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/orders.js' %}?v=2"></script><script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
 {% block content_title %}{% endblock %}
 {% block content %}
-<div class="retail-page-heading list-heading"><div><h1>{{ title }}{% if section != 'overview' %} <span class="list-count">{{ order_page.paginator.count }}</span>{% endif %}</h1><p>{{ description }}</p></div>{% if section == 'overview' %}<div class="retail-heading-actions"><a class="retail-button secondary" href="{% url 'admin:orders-export' %}?{{ export_query }}">Export CSV</a><a class="retail-button" href="{% url 'admin:orders' %}">View all orders</a></div>{% endif %}</div>
+<div class="retail-page-heading list-heading"><div><h1>{{ title }}{% if section != 'overview' %} <span class="list-count">{{ order_page.paginator.count }}</span>{% endif %}</h1><p>{{ description }}</p></div>{% if section != 'overview' %}<div class="list-actions">
+    {% url 'admin:order-workspace' 'overview' as overview_url %}{% include "retail_admin/list_action.html" with url=overview_url label="Overview" icon="chart" secondary=True only %}
+    {% url 'admin:orders-export' as export_url %}{% include "retail_admin/list_action.html" with url=export_url|add:"?"|add:export_query label="Export CSV" icon="export" secondary=True only %}
+</div>{% else %}<div class="retail-heading-actions"><a class="retail-button secondary" href="{% url 'admin:orders-export' %}?{{ export_query }}">Export CSV</a><a class="retail-button" href="{% url 'admin:orders' %}">View all orders</a></div>{% endif %}</div>
 {% if section != 'overview' %}<section class="retail-card list-card" aria-label="Find orders">{% include "retail_admin/order_filters.html" %}</section>{% endif %}
 <section class="retail-stat-grid orders-stats" aria-label="Order summary for the current filters">
 {% if section == 'payments' %}
