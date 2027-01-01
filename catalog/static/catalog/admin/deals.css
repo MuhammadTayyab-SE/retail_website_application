@@ -29,7 +29,9 @@
 .deal-editor [role=tabpanel] { padding:24px; background:white; border:1px solid #dfe6ee; border-radius:12px; }
 .deal-editor .deal-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
 .deal-editor .deal-field { min-width:0; }
-.deal-field[data-field=description], .deal-field[data-field=allow_additional_discounts] { grid-column:1/-1; }
+.deal-field[data-field=description], .deal-option { grid-column:1/-1; }
+.retail-admin.change-form .deal-option { margin:0; }
+.deal-option label { margin:0; padding:0; cursor:pointer; }
 .deal-editor-page #content .deal-editor :is(.deal-field,.deal-item-search) label,
 .deal-editor-page #content label.deal-inline-label {
   display:block; font-weight:600; color:#26394d; font-size:13px; line-height:18px; margin:0 0 7px; padding:0;
@@ -39,9 +41,6 @@
   padding:8px 11px; border:1px solid #cad5df; border-radius:8px; font-size:14px;
 }
 .deal-editor-page #content .deal-editor textarea#id_description { min-height:105px; resize:vertical; }
-.deal-editor-page #content .deal-editor .deal-check { display:flex; align-items:center; gap:10px; }
-.deal-editor-page #content .deal-editor .deal-check :is(label,input) { margin:0; cursor:pointer; }
-.deal-editor-page #content .deal-editor .deal-check input { flex-shrink:0; }
 .deal-editor :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .deal-editor .deal-item-search p { margin:0 0 16px; color:#526478; }
 .deal-editor-page #content .deal-editor .inline-group { margin:18px 0 0; }
@@ -92,13 +91,9 @@
   .deal-editor .deal-pricing-preview { padding:12px; gap:10px; font-size:13px; }
 }
 
-.deal-editor-page #content .deal-editor .deal-check input.deal-switch {
   appearance:none; width:42px; height:24px; padding:3px; border:0; border-radius:16px;
   background:#8496a8; display:grid; align-items:center;
 }
-.deal-editor-page #content .deal-editor .deal-check input.deal-switch:checked { background:var(--accent); }
-.deal-editor input.deal-switch::before { content:""; width:18px; height:18px; border-radius:50%; background:white; }
-.deal-editor input.deal-switch:checked::before { transform:translateX(18px); }
 .deal-editor input[type=file]::file-selector-button {
   background:#edf5f2; color:#176447; border:0; border-radius:5px; padding:4px 10px; cursor:pointer;
 }

@@ -144,7 +144,7 @@ class DealTests(TestCase):
         self.assertIn("disabled", response.json()["error"])
         self.assertNotContains(self.client.get(reverse("home")), "Kitchen bundle")
 
-    def test_admin_deal_landing_lists_filters_and_status_action(self):
+    def test_admin_deal_landing_lists_and_filters(self):
         owner = get_user_model().objects.create_superuser(
             "deal-admin", password="Synthetic-Deal-Admin-1!"
         )
@@ -163,10 +163,7 @@ class DealTests(TestCase):
         )
         self.assertEqual(filtered.context["cl"].result_count, 1)
         self.assertContains(filtered, "Kitchen bundle")
-        toggle = reverse("admin:catalog_deal_toggle_active", args=[self.deal.pk])
-        self.assertEqual(self.client.post(toggle).status_code, 302)
-        self.deal.refresh_from_db()
-        self.assertFalse(self.deal.is_active)
+        self.assertNotContains(response, "Deactivate")
 
     def test_prices_and_stock(self):
         self.assertEqual(self.deal.original_total, Decimal("210"))
@@ -197,17 +194,6 @@ class DealTests(TestCase):
         item.unit, item.quantity = "kg", Decimal("0.50")
         self.assertEqual(item.canonical_grams, 500)
         self.assertEqual(item.original_line_total, Decimal("10"))
-
-    def test_denied_admin_toggle(self):
-        staff = get_user_model().objects.create_user("limited", is_staff=True)
-        self.client.force_login(staff)
-        response = self.client.post(
-            reverse("admin:catalog_deal_toggle_active", args=[self.deal.pk])
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(reverse("admin:login"), response.url)
-        self.deal.refresh_from_db()
-        self.assertTrue(self.deal.is_active)
 
     def test_weekly_sale_card_shows_discount_and_bundle_controls(self):
         home = self.client.get(reverse("home"))
@@ -365,6 +351,8 @@ class DealTests(TestCase):
             fields[f"items-{i}-id"] = item.pk
         fields["name"] = "Edited pack"
         fields.pop("is_active")
+        # A deal can be switched off even after one of its products was.
+        self.counted.variants.update(is_active=False)
         self.client.post(reverse("admin:catalog_deal_change", args=[deal.pk]), fields)
         deal.refresh_from_db()
         self.assertFalse(deal.is_active)

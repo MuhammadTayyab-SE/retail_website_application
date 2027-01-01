@@ -1,11 +1,21 @@
 <div class="deal-fields">
   {% for line in fieldset %}{% for field in line %}
-    <div class="deal-field{% if field.is_checkbox %} deal-check{% endif %}" data-field="{{ field.field.name }}">
-      {% if field.is_checkbox %}{{ field.field }}{% endif %}
+    {% if field.is_checkbox %}
+    <div class="deal-option category-availability-editor" data-field="{{ field.field.name }}">
+      <div class="category-availability-toggle">
+        <div class="category-availability-copy">
+          <label for="{{ field.field.id_for_label }}"><strong>{{ field.field.label }}</strong></label>
+          <span id="{{ field.field.id_for_label }}_helptext">{{ field.field.help_text }}</span>
+        </div>
+        <div class="category-availability-control">{{ field.errors }}{{ field.field }}</div>
+      </div>
+    </div>
+    {% else %}
+    <div class="deal-field" data-field="{{ field.field.name }}">
       {{ field.label_tag }}
-      {% if field.is_readonly %}<div>{{ field.contents }}</div>
-      {% elif not field.is_checkbox %}{{ field.field }}{% endif %}
+      {% if field.is_readonly %}<div>{{ field.contents }}</div>{% else %}{{ field.field }}{% endif %}
       {{ field.errors }}
     </div>
+    {% endif %}
   {% endfor %}{% endfor %}
 </div>

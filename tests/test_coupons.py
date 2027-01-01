@@ -287,37 +287,31 @@ class CouponAdminTests(TestCase):
         self.assertNotContains(page, "_addanother")
         self.assertNotContains(page, "_continue")
 
-    def test_list_switch_turns_a_coupon_on_and_off(self):
+    def test_edit_page_turns_a_coupon_off_and_the_list_has_no_switch(self):
         coupon = Coupon.objects.create(code="LIVE", title="Live", discount_percent=5)
-        url = reverse("admin:checkout_coupon_set_active", args=[coupon.pk])
-        self.assertContains(self.client.get(self.list_url, {"q": "live"}), f"{url}?q=live")
-        # Sending the same state twice, as a double click does, leaves it off.
-        for _ in range(2):
-            response = self.client.post(f"{url}?q=live", {"active": "0"})
-            self.assertRedirects(response, f"{self.list_url}?q=live")
-            coupon.refresh_from_db()
-            self.assertFalse(coupon.is_active)
+        self.assertNotContains(self.client.get(self.list_url), "Deactivate")
+        self.client.post(
+            f"{self.list_url}{coupon.pk}/change/",
+            {"code": "LIVE", "title": "Live", "discount_percent": "5"},
+        )
+        coupon.refresh_from_db()
+        self.assertFalse(coupon.is_active)
         self.assertEqual(coupon.updated_by, self.owner)
         event = AuditEvent.objects.get(action="update", module="checkout.coupon")
         self.assertIn("Active", event.details["changes"])
-        self.client.post(url, {"active": "1"})
-        coupon.refresh_from_db()
-        self.assertTrue(coupon.is_active)
-        self.assertEqual(self.client.get(url).status_code, 405)
 
     def test_view_only_workers_cannot_switch_or_edit(self):
         coupon = Coupon.objects.create(code="LIVE", title="Live", discount_percent=5)
-        url = reverse("admin:checkout_coupon_set_active", args=[coupon.pk])
         worker = get_user_model().objects.create_user("coupon-viewer", is_staff=True)
         role = Role.objects.create(name="Viewer")
         role.permissions.set(Permission.objects.filter(codename="view_coupon"))
         WorkerProfile.objects.update_or_create(user=worker, defaults={"role": role})
         self.client.force_login(worker)
-        self.assertNotContains(self.client.get(self.list_url), url)
         page = self.client.get(f"{self.list_url}{coupon.pk}/change/")
         self.assertContains(page, "Coupon details")
         self.assertNotContains(page, 'name="_save"')
-        self.assertEqual(self.client.post(url, {"active": "0"}).status_code, 403)
+        denied = self.client.post(f"{self.list_url}{coupon.pk}/change/", {"code": "LIVE"})
+        self.assertEqual(denied.status_code, 403)
         coupon.refresh_from_db()
         self.assertTrue(coupon.is_active)
 

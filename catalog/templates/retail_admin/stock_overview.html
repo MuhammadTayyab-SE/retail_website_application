@@ -1,16 +1,10 @@
 {% extends "admin/base_site.html" %}
 {% load list_toolbar static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=5">{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=6">{% endblock %}
 {% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
 {% block content_title %}<div class="retail-page-heading list-heading"><div><h1>{{ title }} <span class="list-count">{{ page.paginator.count }}</span></h1><p>Track stock levels, spot low inventory and record adjustments.</p></div></div>{% endblock %}
 {% block content %}
 <section class="retail-card stock-workspace">
-  <nav class="stock-tabs" aria-label="Inventory views">
-    <a href="{% url 'admin:catalog_stock_overview' %}"{% if section == "overview" %} aria-current="page" class="is-active"{% endif %}>Stock overview</a>
-    {% if can_adjust_stock %}<a href="{% url 'admin:catalog_stock_adjustments' %}"{% if section == "adjustments" %} aria-current="page" class="is-active"{% endif %}>Adjustments</a>{% endif %}
-    <a href="{% url 'admin:catalog_stock_histories' %}"{% if section == "history" %} aria-current="page" class="is-active"{% endif %}>Adjustment history</a>
-  </nav>
-
   <form method="get" class="list-toolbar" role="search">
     {% list_search "Search product, variant or SKU" "Name or SKU" query list_filters title="Stock levels" count=page.paginator.count %}
     {% list_filters list_filters query page.paginator.count page.paginator.count %}

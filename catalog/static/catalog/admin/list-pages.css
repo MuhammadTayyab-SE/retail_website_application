@@ -156,12 +156,6 @@
   .retail-admin #content .list-cards :is([data-icon],#changelist #result_list .field-edit_category .category-icon-button) { width:42px; min-width:42px; height:40px; min-height:40px; }
   .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody .field-photo_thumbnail { top:14px; left:14px; }
 }
-/* Computers show the filters on the page, so they need no Filters button. */
-@media(min-width:1024px) {
-  .retail-admin #content .list-filter-button,.list-filters ~ .list-active .list-clear { display:none!important; }
-  .retail-admin #content .list-filters { display:flex!important; }
-  .list-search:has(~ .list-filter-button) { margin-right:18px; }
-}
 .list-filters:not([hidden]) ~ .list-active .list-clear { display:none!important; }
 @media(max-width:767px) {
   /* Title and actions share a line; the description sits below them. */

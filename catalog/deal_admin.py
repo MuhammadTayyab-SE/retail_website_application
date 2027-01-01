@@ -4,9 +4,9 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.decorators import method_decorator
@@ -42,15 +42,24 @@ class DealForm(forms.ModelForm):
             "fixed_discount_amount",
             "allow_additional_discounts",
         )
+        labels = {
+            "is_active": "Deal is active",
+            "show_on_homepage": "Show on home page",
+            "allow_additional_discounts": "Allow additional discounts",
+        }
+        help_texts = {
+            "is_active": "Allow customers to see and buy this deal.",
+            "show_on_homepage": "Include this deal in the home page deals section.",
+            "allow_additional_discounts": "Let other discounts apply on top of the deal price.",
+        }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
-            "is_active": forms.CheckboxInput(attrs={"role": "switch", "class": "deal-switch"}),
-            "show_on_homepage": forms.CheckboxInput(
-                attrs={"role": "switch", "class": "deal-switch"}
-            ),
-            "allow_additional_discounts": forms.CheckboxInput(
-                attrs={"role": "switch", "class": "deal-switch"}
-            ),
+            **{
+                name: forms.CheckboxInput(
+                    attrs={"role": "switch", "class": "category-boolean-switch"}
+                )
+                for name in ("is_active", "show_on_homepage", "allow_additional_discounts")
+            },
         }
 
 
@@ -61,8 +70,9 @@ class DealItemInlineForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Keep the saved item so a deal can still be switched off after its product is.
         self.fields["variant"].queryset = ProductVariant.objects.filter(
-            is_active=True
+            Q(is_active=True) | Q(pk=self.instance.variant_id)
         ).select_related("product")
         self.fields["variant"].label_from_instance = lambda variant: (
             f"{variant.product.name} — {variant.sku} ({variant.label}) [{variant.inventory_unit}]"
@@ -191,8 +201,9 @@ class DealAdmin(admin.ModelAdmin):
                 "fields": (
                     ("name", "slug"),
                     "description",
-                    ("is_active", "show_on_homepage"),
                     "display_order",
+                    "is_active",
+                    "show_on_homepage",
                 )
             },
         ),
@@ -285,30 +296,11 @@ class DealAdmin(admin.ModelAdmin):
     def get_urls(self):
         return [
             path(
-                "<path:object_id>/toggle-active/",
-                self.admin_site.admin_view(self.toggle_active),
-                name="catalog_deal_toggle_active",
-            ),
-            path(
                 "pricing-preview/",
                 self.admin_site.admin_view(self.pricing_preview),
                 name="catalog_deal_pricing_preview",
             ),
         ] + super().get_urls()
-
-    @method_decorator(require_POST)
-    @transaction.atomic
-    def toggle_active(self, request, object_id):
-        if not self.has_change_permission(request):
-            raise PermissionDenied
-        deal = get_object_or_404(Deal.objects.select_for_update(), pk=object_id)
-        deal.is_active = not deal.is_active
-        deal.save(update_fields=["is_active"])
-        messages.success(
-            request,
-            f"{deal.name} is now {'active' if deal.is_active else 'inactive'}.",
-        )
-        return redirect("admin:catalog_deal_changelist")
 
     @method_decorator(require_POST)
     def pricing_preview(self, request):
