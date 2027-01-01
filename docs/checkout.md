@@ -309,7 +309,7 @@ coupon on or off without opening it.
   the shopper sees the refreshed total first.
 - Orders keep `coupon_discount` and a `coupon_snapshot`, so editing or deleting a coupon
   never changes a past order. `subtotal` stays the amount before the coupon.
-- Catalog > Coupon performance shows active coupons, how often each was applied, the
+- Reports > Coupon performance shows active coupons, how often each was applied, the
   discount given and the orders behind it. It needs both coupon and order view access.
   Cancelled and rejected orders are listed but not counted in the uses or money figures. Orders are
   matched by the saved code, so deleted coupons keep their history, and a new coupon

@@ -4,7 +4,6 @@
 {% block content_title %}{% endblock %}
 {% block content %}
 <div class="order-settings-page">
-  {% include "retail_admin/settings_tabs.html" %}
   <div class="retail-page-heading"><div><p class="retail-eyebrow">Store settings</p><h1>Order settings</h1><p>Configure checkout and delivery rules without editing code.</p></div></div>
   <form method="post" class="order-settings-form">
     {% csrf_token %}

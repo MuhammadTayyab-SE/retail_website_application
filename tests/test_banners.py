@@ -116,7 +116,12 @@ class BannerAdminTests(TestCase):
         role.permissions.add(Permission.objects.get(codename="view_homepagenews"))
         WorkerProfile.objects.create(user=reader, role=role)
         self.client.force_login(reader)
-        self.assertContains(self.client.get(overview), listing)
+        settings_page = self.client.get(overview)
+        self.assertContains(settings_page, listing)
+        self.assertNotContains(settings_page, "Store operations")
+        password_url = reverse("admin:password_change")
+        self.assertNotContains(settings_page, f'href="{password_url}"')
+        self.assertContains(settings_page, "Your sign-in provider manages your password.")
         self.assertNotContains(self.client.get(listing), 'role="switch"')
         self.assertEqual(self.client.post(status, {"active": "1"}).status_code, 403)
         visibility = reverse("admin:catalog_homepagenews_visibility")
@@ -256,19 +261,17 @@ class BannerAdminTests(TestCase):
         self.assertContains(no_results, "No matching banners")
         self.assertNotContains(no_results, "Create first banner")
 
-    def test_banners_are_accessible_from_settings_overview(self):
+    def test_banners_are_in_the_marketing_menu_and_settings(self):
         banner_list = reverse("admin:catalog_banner_changelist")
         response = self.client.get(banner_list)
         sidebar = (
             response.content.decode().split('<aside id="nav-sidebar"', 1)[1].split("</aside>")[0]
         )
-        self.assertNotIn(banner_list, sidebar)
-        self.assertIn('href="/admin/settings/" aria-current="location"', sidebar)
-        self.assertContains(
-            self.client.get(reverse("admin:settings")),
-            f'<a href="{banner_list}" class="settings-action">Manage banners</a>',
-            html=True,
-        )
+        self.assertIn('data-nav-group="marketing" open data-nav-current', sidebar)
+        self.assertIn(f'href="{banner_list}" aria-current="page"', sidebar)
+        self.assertNotIn('href="/admin/settings/" aria-current', sidebar)
+        overview = self.client.get(reverse("admin:settings"))
+        self.assertContains(overview, f'<a class="settings-row" href="{banner_list}">')
 
     def test_placement_directory_links_keep_category_scope_and_prefill_add(self):
         pantry = Category.objects.create(name="Pantry")

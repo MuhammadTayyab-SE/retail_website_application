@@ -448,7 +448,8 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertNotIn("Super Admin", navigation)
         self.assertIn("<small>Super Admin</small>", profile)
         self.assertContains(response, 'action="/admin/logout/"', count=1)
-        self.assertNotContains(response, 'href="/admin/password_change/"')
+        self.assertContains(response, 'href="/admin/password_change/"', count=1)
+        self.assertIn('href="/admin/password_change/"', navigation)
         settings = self.client.get(reverse("admin:settings"))
         self.assertContains(settings, 'href="/admin/password_change/"')
 

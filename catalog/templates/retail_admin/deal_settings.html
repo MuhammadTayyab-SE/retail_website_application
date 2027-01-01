@@ -8,7 +8,6 @@
 {% block content_title %}{% endblock %}
 {% block content %}
 <div class="deal-settings">
-  {% include "retail_admin/settings_tabs.html" %}
   <div class="retail-page-heading">
     <div><p class="retail-eyebrow">Store settings</p><h1>Deal of the Week</h1><p>Choose how bundle deals appear on your storefront.</p></div>
     {% if can_view_deals %}<a class="retail-button" href="{% url 'admin:catalog_deal_changelist' %}">Manage bundle deals</a>{% endif %}

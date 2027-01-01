@@ -429,7 +429,7 @@ class DealTests(TestCase):
         )
         self.client.force_login(user)
         overview = self.client.get(reverse("admin:settings"))
-        self.assertContains(overview, "Homepage display")
+        self.assertContains(overview, "Choose the featured deal, its homepage title and banner.")
         self.assertContains(overview, "Bundle deals")
         settings_page = self.client.get(reverse("admin:deal-settings"))
         self.assertContains(settings_page, "800 px wide by 1200 px tall")

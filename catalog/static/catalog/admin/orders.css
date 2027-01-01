@@ -127,9 +127,6 @@
 .orders-activity small { display:block; margin-top:5px; color:var(--muted); font-size:10px; }
 .orders-activity p { overflow-wrap:anywhere; color:var(--muted); line-height:1.7; }
 #order-status-form { scroll-margin-top:24px; }
-.orders-settings-tabs { display:flex; gap:8px; padding-bottom:18px; margin-bottom:24px; border-bottom:1px solid var(--border); }
-.orders-settings-tabs a { padding:10px 15px; border-radius:7px; font-size:13px; font-weight:600; }
-.orders-settings-tabs a[aria-current] { background:var(--selected); color:var(--accent-hover); }
 .orders-settings-form { max-width:1000px; overflow:hidden; }
 .orders-settings-form fieldset { margin:0; padding:0; border:0; min-width:0; }
 .orders-setting-row { display:flex; justify-content:space-between; align-items:center; gap:28px; padding:20px 24px; border-bottom:1px solid #eef2f5; }
@@ -163,7 +160,6 @@
 
 /* Order settings: grouped policy cards and on/off switches. */
 .order-settings-page { max-width: 1320px; }
-.order-settings-page .orders-settings-tabs { flex-wrap: wrap; margin-bottom: 24px; }
 .order-settings-page .retail-page-heading { margin-bottom: 24px; }
 .order-settings-form { display: grid; gap: 18px; }
 .order-settings-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }

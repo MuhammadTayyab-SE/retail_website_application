@@ -114,9 +114,9 @@ class AdminListToolbarTests(TestCase):
         brand.refresh_from_db()
         self.assertFalse(brand.is_active)
 
-    def test_deals_open_the_catalog_menu_group(self):
+    def test_deals_open_the_marketing_menu_group(self):
         response = self.client.get(reverse("admin:catalog_deal_changelist"))
-        self.assertContains(response, 'data-nav-group="catalog" open data-nav-current')
+        self.assertContains(response, 'data-nav-group="marketing" open data-nav-current')
         self.assertFalse(response.context["is_settings_workspace"])
         response = self.client.get(reverse("admin:deal-settings"))
         self.assertTrue(response.context["is_settings_workspace"])
