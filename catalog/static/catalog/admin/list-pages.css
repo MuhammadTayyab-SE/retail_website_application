@@ -1,23 +1,39 @@
 /* Shared layout for admin list pages, based on the Deals list.
    Tables become labelled cards when their container is narrow.
    The nested :is() lifts these rules above the older per-page table styles. */
-.retail-management-list #changelist.module { display:block; padding:24px; overflow:hidden; }
+.retail-management-list #changelist.module { display:block; min-height:0; padding:24px; overflow:hidden; }
 .retail-management-list #changelist .changelist-form-container { width:100%; min-width:0; }
-.retail-admin #content :is(.management-table-heading,.category-table-heading) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; margin:0 0 18px; padding:0; border:0; }
-.retail-admin #content :is(.management-table-heading,.category-table-heading) h2 { display:flex; align-items:center; gap:8px; margin:0; padding:0; border:0; background:none; color:var(--text); font-size:19px; font-weight:700; }
-.retail-admin #content :is(.management-table-heading,.category-table-heading) h2 span { padding:4px 10px; border-radius:20px; background:#eaf7ef; color:#216b45; font-size:12px; line-height:18px; font-weight:700; }
+.list-card { padding:24px; margin-bottom:22px; }
+.retail-admin .list-heading { margin-bottom:20px; }
+.list-count { display:inline-block; margin-left:4px; padding:3px 11px; border-radius:20px; background:#eaf7ef; color:#216b45; font-size:14px; line-height:20px; font-weight:700; letter-spacing:0; vertical-align:middle; font-variant-numeric:tabular-nums; }
 
-/* Filters */
-.retail-admin #content :is(.management-toolbar,.category-filter-bar) { display:flex; flex-wrap:wrap; align-items:end; gap:14px; margin:0 0 20px; padding:0; border:0; background:none; }
-.retail-admin #content .stock-toolbar { margin:0; padding:20px 20px 0; }
-.retail-admin #content :is(.management-toolbar,.category-filter-bar) > div { flex:1 1 140px; min-width:0; max-width:none; }
-.retail-admin #content :is(.management-toolbar,.category-filter-bar) > div:first-child { flex:2 1 240px; }
-.retail-admin #content :is(.management-toolbar,.category-filter-bar) label { display:block; margin:0 0 7px; padding:0; color:var(--text); font-size:13px; line-height:18px; font-weight:600; }
-.retail-admin #content :is(.management-toolbar,.category-filter-bar) :is(input,select) { box-sizing:border-box; width:100%; margin:0; min-width:0; max-width:none; height:42px; min-height:42px; padding:0 11px; border:1px solid #cad5df; border-radius:8px; background-color:#fff; }
-.retail-admin #content :is(.management-toolbar,.category-filter-bar) > .category-filter-actions { flex:0 0 auto; }
-.retail-admin #content :is([data-management-clear],[data-category-clear],.stock-clear-link) { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; height:42px; margin:0; padding:0 14px; border:1px solid #d9e2eb; border-radius:7px; background:#fff; color:var(--accent); font-size:13px; font-weight:600; white-space:nowrap; }
-.retail-admin #content :is([data-management-clear],[data-category-clear],.stock-clear-link):hover { border-color:currentColor; background:#f2f7f6; }
-.retail-admin #content .stock-toolbar button { height:42px; margin:0; }
+/* One line: search, filters, then the page actions. */
+.list-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 20px; padding:0; }
+.list-card > .list-toolbar:last-child { margin-bottom:0; }
+.stock-workspace .list-toolbar { padding:20px 20px 0; }
+.list-search { display:flex; flex:1 1 0; min-width:0; max-width:460px; }
+.retail-admin #content .list-search input { flex:1; box-sizing:border-box; width:100%; min-width:0; height:42px; min-height:42px; margin:0; padding:0 12px; border:1px solid #cad5df; border-right:0; border-radius:8px 0 0 8px; background:#fff; color:var(--text); font-size:14px; }
+.retail-admin #content :is(.list-search-button,.list-filter-button,.list-action) { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; gap:8px; box-sizing:border-box; height:42px; min-height:42px; margin:0; padding:0 14px; border-radius:8px; font-size:14px; line-height:1; font-weight:600; white-space:nowrap; }
+.retail-admin #content .list-search-button { border:1px solid var(--accent); border-radius:0 8px 8px 0; background:var(--accent); color:#fff; }
+.retail-admin #content .list-search-button:hover { background:var(--accent-hover); }
+.retail-admin #content .list-filter-button { border:1px solid #cad5df; background:#fff; color:var(--text); }
+.retail-admin #content .list-filter-button:is(:hover,[aria-expanded=true]) { border-color:var(--accent); background:#f2f7f6; color:var(--accent); }
+.list-filter-button b { display:grid; place-items:center; min-width:20px; height:20px; padding:0 5px; box-sizing:border-box; border-radius:10px; background:var(--accent); color:#fff; font-size:12px; }
+.list-toolbar svg { flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.list-actions { display:flex; gap:10px; margin-left:auto; }
+.retail-admin #content .list-toolbar :is(input,select,button,a):focus-visible { outline:2px solid var(--accent); outline-offset:2px; z-index:1; }
+.list-filters { display:grid; flex:1 0 100%; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); align-items:end; gap:14px; box-sizing:border-box; padding:16px; border:1px solid #dfe6ee; border-radius:10px; background:#f8fafb; }
+.list-filters > div { min-width:0; }
+.retail-admin #content .list-filters label { display:block; margin:0 0 7px; padding:0; color:var(--text); font-size:13px; line-height:18px; font-weight:600; }
+.retail-admin #content .list-filters :is(input:not([type=hidden]),select) { box-sizing:border-box; width:100%; min-width:0; max-width:none; height:42px; min-height:42px; margin:0; padding:0 11px; border:1px solid #cad5df; border-radius:8px; background-color:#fff; }
+.retail-admin #content .list-filters > button { height:42px; margin:0; max-width:220px; }
+.list-filters .errorlist { grid-column:1/-1; margin:6px 0 0; padding:0; list-style:none; color:var(--error); font-size:12px; }
+.list-filters > .list-presets { display:flex; flex-wrap:wrap; grid-column:1/-1; align-items:center; gap:8px; color:var(--text); font-size:13px; font-weight:600; }
+.retail-admin #content :is(.list-presets a,.list-chip) { display:inline-flex; align-items:center; gap:7px; min-height:34px; box-sizing:border-box; padding:4px 12px; border:1px solid #d9e2eb; border-radius:20px; background:#fff; color:var(--text); font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+.retail-admin #content :is(.list-presets a:is(:hover,[aria-current]),.list-chip:hover) { border-color:var(--accent); background:#eaf7ef; color:#216b45; }
+.list-active { display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:center; gap:8px; color:#596b7d; font-size:13px; }
+.list-active > span { margin-right:4px; }
+.retail-admin #content .list-clear { display:inline-flex; align-items:center; min-height:34px; padding:0 6px; font-size:13px; font-weight:600; }
 
 /* Table */
 .list-cards { container-type:inline-size; border:1px solid #dfe6ee; border-radius:10px; overflow:hidden; }
@@ -34,6 +50,12 @@
 .retail-admin #content .list-cards tbody small { display:block; margin-top:4px; color:#596b7d; font-size:12px; line-height:1.45; font-weight:400; }
 .retail-admin #content .list-cards :is(.management-empty,.stock-empty) { padding:36px 12px; text-align:center; }
 .retail-admin #content .list-cards :is(.orders-table,#changelist #result_list.orders-table) tbody td { overflow-wrap:break-word; }
+
+.list-identity { display:flex; align-items:center; gap:12px; min-width:0; }
+.list-identity .brand-logo { width:44px; height:44px; box-sizing:border-box; }
+.list-initial { display:grid; flex:0 0 44px; place-items:center; width:44px; height:44px; border-radius:9px; background:#edf5ef; color:#237044; font-size:17px; font-weight:700; }
+.list-cards .category-row-actions form { display:contents; }
+.list-cards .management-row-button { cursor:pointer; }
 
 /* Row actions */
 .retail-admin #content .list-cards :is(.category-row-actions,.activity-row-actions,.orders-row-actions) { display:flex; flex-wrap:wrap; gap:6px; white-space:normal; }
@@ -78,13 +100,24 @@
   .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody .field-photo_thumbnail { top:14px; left:14px; }
   .retail-admin #content .list-cards [data-card=actions] > .management-row-button { display:flex; }
 }
+@media(max-width:1180px) {
+  .retail-admin #content .list-action.secondary { width:42px; padding:0; }
+  .retail-admin #content .list-action.secondary > span { display:none; }
+}
 @media(max-width:767px) {
   .retail-management-list #changelist.module { padding:18px; }
-  .retail-admin #content :is(.management-toolbar,.category-filter-bar) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-  .retail-admin #content .stock-toolbar { padding:16px 16px 0; }
-  .retail-admin #content :is(.management-toolbar,.category-filter-bar) > :is(:first-child,a,button,.category-filter-actions) { grid-column:1/-1; }
-  .retail-admin #content :is(.management-toolbar,.category-filter-bar) > div:nth-of-type(even):is(:last-of-type,:has(+ .category-filter-actions)) { grid-column:1/-1; }
-  .retail-admin #content [data-category-clear] { width:100%; }
+  .list-card { padding:18px; }
+  .list-toolbar { gap:8px; }
+  .stock-workspace .list-toolbar { padding:16px 16px 0; }
+  /* 16px keeps iPhones from zooming into the field. */
+  .retail-admin #content .list-toolbar :is(input,select) { height:44px; min-height:44px; font-size:16px; }
+  .retail-admin #content :is(.list-search-button,.list-filter-button,.list-action) { position:relative; width:44px; height:44px; min-height:44px; padding:0; }
+  .retail-admin #content :is(.list-search-button,.list-filter-button,.list-action) > span { display:none; }
+  .list-filter-button b { position:absolute; top:-7px; right:-7px; }
+  .list-actions { gap:8px; }
+  .list-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:14px; }
+  .retail-admin #content .list-filters > button { grid-column:1/-1; max-width:none; height:44px; }
+  .retail-admin #content :is(.list-presets a,.list-chip,.list-clear) { min-height:40px; }
   .orders-table-card .list-cards,.stock-workspace .list-cards { margin-inline:16px; }
   .retail-admin #changelist .paginator :is(a,.this-page) { min-width:40px; min-height:40px; }
 }

@@ -21,6 +21,7 @@ from access.customer_forms import CustomerPhoneForm
 from access.models import AuditEvent, CustomerAuthSettings, CustomerProfile, Role, WorkerProfile
 from access.phone_numbers import phone_countries
 from config.admin import site
+from config.admin_lists import drop_blank_filters
 
 
 def filter_context(request, name, label, options):
@@ -42,19 +43,14 @@ def filter_context(request, name, label, options):
 
 
 def management_context(
-    request, title, description, table_title, noun, kind, add_url=None, add_label=None
+    request, title, description, search_label, placeholder, kind, add_url=None, add_label=None
 ):
-    # Native GET forms submit blank filters; omit those before Django validates lookups.
-    params = request.GET.copy()
-    for name in list(params):
-        if not params[name]:
-            del params[name]
-    request.GET = params
+    drop_blank_filters(request)
     return {
         "title": title,
         "management_description": description,
-        "management_table_title": table_title,
-        "management_noun": noun,
+        "management_search": search_label,
+        "management_placeholder": placeholder,
         "management_kind": kind,
         "management_add_url": add_url,
         "management_add_label": add_label,
@@ -207,8 +203,8 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
             request,
             "Team & access",
             "Manage your team and give each person the access they need.",
-            "Team members",
-            "users",
+            "Search team members",
+            "Name, username or email",
             "workers",
             "admin:auth_user_add",
             "Add worker",
@@ -402,8 +398,8 @@ class CustomerAdmin(admin.ModelAdmin):
             request,
             "Customers",
             "Find a customer and check their account.",
-            "All customers",
-            "customers",
+            "Search customers",
+            "Name or email",
             "customers",
         )
         context["management_filters"] = [
@@ -549,8 +545,8 @@ class RoleAdmin(SuperAdminOnly, admin.ModelAdmin):
                     request,
                     "Roles",
                     "Give each role the right access to your store.",
-                    "Access roles",
-                    "roles",
+                    "Search roles",
+                    "Role name",
                     "roles",
                     "admin:access_role_add",
                     "Add role",
@@ -674,8 +670,8 @@ class AuditEventAdmin(SuperAdminOnly, admin.ModelAdmin):
             request,
             "Activity log",
             "A clear record of who did what across your store.",
-            "Store activity",
-            "events",
+            "Search activity",
+            "User or record ID",
             "activity",
         )
         visible_events = AuditEvent.objects.exclude(
@@ -724,11 +720,9 @@ class AuditEventAdmin(SuperAdminOnly, admin.ModelAdmin):
                     .order_by("action")
                 ],
             ),
+            filter_context(request, "occurred_at__date__gte", "From date", []) | {"type": "date"},
+            filter_context(request, "occurred_at__date__lte", "To date", []) | {"type": "date"},
         ]
-        context["activity_dates"] = {
-            "from": request.GET.get("occurred_at__date__gte", ""),
-            "to": request.GET.get("occurred_at__date__lte", ""),
-        }
         return super().changelist_view(request, {**context, **(extra_context or {})})
 
     def has_add_permission(self, request):

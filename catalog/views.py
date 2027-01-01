@@ -37,6 +37,7 @@ from catalog.models import (
 )
 from catalog.storefront_pages import POLICY_PAGES_BY_SLUG
 from config.admin import site
+from config.admin_lists import list_filter
 
 HOMEPAGE_CAROUSEL_SIZE = 24
 HOMEPAGE_CATEGORY_ROW_SIZE = 12
@@ -510,11 +511,24 @@ def catalog_view(request):
         "title": "Catalog",
         "opts": Product._meta,
         "products": products,
-        "categories": Category.objects.filter(
-            pk__in=visible_products.values("category_id")
-        ).order_by("name"),
+        "list_filters": [
+            list_filter(
+                request,
+                "category",
+                "Category",
+                "All categories",
+                [
+                    (str(pk), name)
+                    for pk, name in Category.objects.filter(
+                        pk__in=visible_products.values("category_id")
+                    )
+                    .order_by("name")
+                    .values_list("pk", "name")
+                ],
+            )
+            | {"selected": selected_category}
+        ],
         "query": query,
-        "selected_category": selected_category,
         "catalog_filter_error": catalog_filter_error,
         "can_add_product": product_admin.has_add_permission(request),
         "can_change_product": product_admin.has_change_permission(request),

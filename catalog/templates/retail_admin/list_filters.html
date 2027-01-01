@@ -1,0 +1,16 @@
+{% if filters %}
+<div class="list-filters" id="list-filters" role="group" aria-label="Filters" hidden>
+  {% for filter in filters %}
+  {% if filter.type == "hidden" %}{% if filter.selected %}<input type="hidden" name="{{ filter.name }}" value="{{ filter.selected }}">{% endif %}
+  {% else %}
+  <div>
+    <label for="list-filter-{{ forloop.counter }}">{{ filter.label }}</label>
+    {% if filter.type == "date" %}<input id="list-filter-{{ forloop.counter }}" type="date" name="{{ filter.name }}" value="{{ filter.selected }}">
+    {% else %}<select id="list-filter-{{ forloop.counter }}" name="{{ filter.name }}"><option value="">{{ filter.empty_label }}</option>{% for value,label in filter.options %}<option value="{{ value }}"{% if filter.selected == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+  </div>
+  {% endif %}
+  {% endfor %}
+  <button class="retail-button" type="submit">Apply filters</button>
+</div>
+{% endif %}
+{% include "retail_admin/list_active.html" %}

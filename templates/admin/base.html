@@ -28,7 +28,7 @@
 <div id="container" class="retail-shell{% if is_popup or not has_permission %} retail-shell-simple{% endif %}">
     {% if not is_popup and has_permission %}
       {% block nav-sidebar %}{% include "admin/nav_sidebar.html" %}{% endblock %}
-      <button class="retail-menu-backdrop" type="button" aria-label="{% translate 'Close navigation' %}" aria-hidden="true" tabindex="-1" hidden></button>
+      <button class="retail-menu-backdrop" type="button" aria-label="{% translate 'Close navigation' %}" hidden></button>
     {% endif %}
     <div class="retail-workspace">
 

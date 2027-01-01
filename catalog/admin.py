@@ -22,6 +22,7 @@ from catalog.models import (
     WeightDiscountTier,
 )
 from config.admin import site
+from config.admin_lists import drop_blank_filters, list_filter, status_filter
 
 
 @admin.register(WeightDiscountTier, site=site)
@@ -71,10 +72,12 @@ class HomepageNewsAdmin(admin.ModelAdmin):
         ] + super().get_urls()
 
     def changelist_view(self, request, extra_context=None):
+        drop_blank_filters(request)
         return super().changelist_view(
             request,
             extra_context={
                 **(extra_context or {}),
+                "list_filters": [status_filter(request)],
                 "news_enabled": HomepageNewsSettings.is_enabled(),
                 "can_change_news": self.has_change_permission(request),
                 "can_delete_news": self.has_delete_permission(request),
@@ -397,16 +400,28 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
         context["is_parent_list"] = request.resolver_match.url_name == "catalog_parent_categories"
         if context["is_parent_list"]:
             context["title"] = "Parent Categories"
+        list_filters = [status_filter(request)]
+        if not context["is_parent_list"] and (
+            request.user.has_perm("catalog.view_parentcategory")
+            or request.user.has_perm("catalog.change_parentcategory")
+        ):
+            list_filters.append(
+                list_filter(
+                    request,
+                    "parent__id__exact",
+                    "Parent category",
+                    "All parents",
+                    [
+                        (str(pk), name)
+                        for pk, name in Category.objects.parents()
+                        .order_by("name")
+                        .values_list("pk", "name")
+                    ],
+                )
+            )
         context.update(
             {
-                "category_parents": Category.objects.parents().order_by("name")
-                if (
-                    request.user.has_perm("catalog.view_parentcategory")
-                    or request.user.has_perm("catalog.change_parentcategory")
-                )
-                else Category.objects.none(),
-                "selected_parent": request.GET.get("parent__id__exact", ""),
-                "selected_status": request.GET.get("is_active__exact", ""),
+                "list_filters": list_filters,
                 "category_metrics": self.get_queryset(request).aggregate(
                     total=Count("pk"),
                     active=Count("pk", filter=Q(is_active=True)),

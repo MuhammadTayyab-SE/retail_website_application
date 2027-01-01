@@ -1,0 +1,7 @@
+<div class="list-search">
+  <label class="visually-hidden" for="list-search">{{ label }}</label>
+  <input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{{ placeholder }}" maxlength="{{ maxlength|default:200 }}" autocomplete="off" enterkeyhint="search">
+  <button class="list-search-button" type="submit" aria-label="Search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span>Search</span></button>
+</div>
+{% if has_filters %}<button class="list-filter-button" type="button" aria-expanded="false" aria-controls="list-filters" aria-label="Filters{% if active_count %}, {{ active_count }} in use{% endif %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5l-3 1.5v-6.5z"/></svg><span>Filters</span>{% if active_count %}<b aria-hidden="true">{{ active_count }}</b>{% endif %}</button>{% endif %}
+{% for name,value in kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}

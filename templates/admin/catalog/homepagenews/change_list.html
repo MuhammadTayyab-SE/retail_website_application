@@ -1,14 +1,9 @@
 {% extends "admin/change_list.html" %}
-{% load static admin_urls admin_list %}
+{% load static admin_urls admin_list list_toolbar %}
 
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/homepage-news.css' %}?v=2">{% endblock %}
-{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/announcements.js' %}"></script>{% endblock %}
-{% block content_title %}
-  <div class="retail-page-heading news-page-heading">
-    <div><h1>Announcements</h1><p>Manage the announcements customers see on your homepage.</p></div>
-    {% if has_add_permission %}<a class="retail-button" data-announcement-editor href="{% url opts|admin_urlname:'add' %}">Add announcement</a>{% endif %}
-  </div>
-{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/homepage-news.css' %}?v=3"><link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=2">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/announcements.js' %}"></script><script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Announcements <span class="list-count">{{ cl.result_count }}</span></h1><p>Manage the announcements customers see on your homepage.</p></div></div>{% endblock %}
 {% block content %}
   <div class="news-workspace">
     <section class="retail-card news-visibility" aria-labelledby="news-visibility-title">
@@ -30,50 +25,27 @@
       </form>
       {% endif %}
     </section>
-    <section class="retail-card news-management" aria-labelledby="news-management-title">
-      <div class="retail-card-heading">
-        <h2 id="news-management-title">Manage announcements</h2>
-        <span class="news-status">{{ cl.result_count }} announcement{{ cl.result_count|pluralize }}</span>
-      </div>
-      <form method="get" class="news-search" role="search" aria-label="Search announcements">
-        <div class="news-search-field"><label for="announcement-query">Search announcements</label><input id="announcement-query" type="search" name="q" value="{{ cl.query }}" placeholder="Search by text"></div>
-        <div class="news-search-field"><label for="announcement-filter-status">Status</label><select id="announcement-filter-status" name="is_active__exact">
-          <option value="">All statuses</option>
-          <option value="1"{% if request.GET.is_active__exact == '1' %} selected{% endif %}>Active</option>
-          <option value="0"{% if request.GET.is_active__exact == '0' %} selected{% endif %}>Inactive</option>
-        </select></div>
-        <div class="news-search-actions">
-          <button type="submit" class="retail-button secondary">Apply filters</button>
-          {% if cl.query or cl.has_active_filters %}<a href="{% url opts|admin_urlname:'changelist' %}">Clear filters</a>{% endif %}
-        </div>
+    <section class="retail-card list-card" aria-label="Manage announcements">
+      <form method="get" class="list-toolbar" role="search">
+        {% list_search "Search announcements" "Announcement text" cl.query list_filters %}
+        <div class="list-actions">{% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add announcement" icon="add" announcement_editor=True only %}{% endif %}</div>
+        {% list_filters list_filters cl.query cl.result_count cl.full_result_count %}
       </form>
       {% if cl.result_list %}
-      <ul class="news-items" aria-label="Announcements">
-        {% for item in cl.result_list %}
-        <li class="news-item">
-          <div class="news-item-body">
-            <h3>{{ item.text }}</h3>
-            <div class="news-item-meta">
-              <span class="news-status{% if item.is_active %} news-status-active{% endif %}">{% if item.is_active %}Active{% else %}Inactive{% endif %}</span>
-              <span>Display order {{ item.display_order }}</span>
-            </div>
-          </div>
-          <div class="news-item-actions">
-            {% if can_change_news %}
-            <form method="post" data-announcement-status action="{% url 'admin:catalog_homepagenews_status' item.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
-              {% csrf_token %}
-              <input type="hidden" name="active" value="{% if item.is_active %}0{% else %}1{% endif %}">
-              <button class="news-switch" type="submit" role="switch" aria-checked="{{ item.is_active|yesno:'true,false' }}" aria-label="Publish {{ item.text }}">
-                <span class="news-switch-track" aria-hidden="true"></span>
-              </button>
-            </form>
-            {% endif %}
-            <a class="retail-button secondary" {% if can_change_news %}data-announcement-editor{% endif %} href="{% url opts|admin_urlname:'change' item.pk %}">{% if can_change_news %}Edit{% else %}View{% endif %}<span class="visually-hidden"> {{ item.text }}</span></a>
-            {% if can_delete_news %}<a class="news-remove" href="{% url opts|admin_urlname:'delete' item.pk %}">Delete<span class="visually-hidden"> {{ item.text }}</span></a>{% endif %}
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
+      <div class="list-cards"><table class="management-table">
+        <colgroup><col style="width:46%"><col style="width:14%"><col style="width:14%"><col style="width:26%"></colgroup>
+        <thead><tr><th scope="col">Announcement</th><th scope="col">Display order</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody>{% for item in cl.result_list %}<tr>
+          <th scope="row" data-card="title"><strong>{{ item.text }}</strong></th>
+          <td data-label="Display order">{{ item.display_order }}</td>
+          <td data-label="Status"><span class="management-badge{% if not item.is_active %} neutral{% endif %}">{{ item.is_active|yesno:'Active,Inactive' }}</span></td>
+          <td data-card="actions"><div class="category-row-actions">
+            <a class="management-row-button" {% if can_change_news %}data-announcement-editor{% endif %} href="{% url opts|admin_urlname:'change' item.pk %}" aria-label="{% if can_change_news %}Edit{% else %}View{% endif %} {{ item.text }}">{% if can_change_news %}Edit{% else %}View{% endif %}</a>
+            {% if can_change_news %}<form method="post" data-announcement-status action="{% url 'admin:catalog_homepagenews_status' item.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">{% csrf_token %}<input type="hidden" name="active" value="{{ item.is_active|yesno:'0,1' }}"><button class="management-row-button" type="submit" aria-label="{{ item.is_active|yesno:'Deactivate,Activate' }} {{ item.text }}">{{ item.is_active|yesno:'Deactivate,Activate' }}</button></form>{% endif %}
+            {% if can_delete_news %}<a class="management-row-button product-delete-button" href="{% url opts|admin_urlname:'delete' item.pk %}" aria-label="Delete {{ item.text }}">Delete</a>{% endif %}
+          </div></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
       {% pagination cl %}
       {% else %}
       <div class="news-empty">

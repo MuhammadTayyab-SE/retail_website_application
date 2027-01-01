@@ -20,6 +20,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -488,22 +489,52 @@ def orders_dashboard(request, section="all"):
     params.pop("page", None)
     params.pop("order", None)
     params.pop("section", None)
+    export_params = params.copy()
+    export_params["section"] = section
+    presets = {"all": "All time", "today": "Today", "7": "Last 7 days", "30": "Last 30 days"}
+    quick = params.get("quick")
+    if quick not in presets:
+        dated = any(params.get(name) for name in ("start", "end", "on"))
+        quick = "custom" if dated else "all"
     quick_ranges = []
-    for value, label in [
-        ("all", "All time"),
-        ("today", "Today"),
-        ("7", "Last 7 days"),
-        ("30", "Last 30 days"),
-    ]:
+    for value, label in presets.items():
         quick_params = params.copy()
         quick_params["quick"] = value
         quick_ranges.append(
             {
                 "label": label,
                 "query": quick_params.urlencode(),
-                "active": request.GET.get("quick", "all" if not request.GET else "custom") == value,
+                "active": quick == value,
             }
         )
+    filter_chips = []
+    if form.is_valid():
+        values = form.cleaned_data
+        dates = ""
+        if quick == "custom":
+            start, end = (
+                date_format(values[name], "j M Y") if values[name] else ""
+                for name in ("start", "end")
+            )
+            if start and end:
+                dates = start if start == end else f"{start} to {end}"
+            else:
+                dates = f"From {start}" if start else f"Until {end}"
+        elif quick != "all":
+            dates = presets[quick]
+        for names, label in (
+            (("q",), values["q"] and f"Search: {values['q']}"),
+            (("quick", "date_mode", "start", "end", "on"), dates),
+            *(
+                ((name,), values[name] and dict(form.fields[name].choices)[values[name]])
+                for name in ("status", "fulfillment", "payment")
+            ),
+        ):
+            if label:
+                others = params.copy()
+                for name in names:
+                    others.pop(name, None)
+                filter_chips.append({"label": label, "url": f"{request.path}?{others.urlencode()}"})
     activity = []
     if section in {"overview", "reports"}:
         end = form.cleaned_data.get("end") if form.is_valid() else None
@@ -562,6 +593,9 @@ def orders_dashboard(request, section="all"):
             "filters": form,
             "order_page": page,
             "filter_query": params.urlencode(),
+            "export_query": export_params.urlencode(),
+            "filter_chips": filter_chips,
+            "filter_count": len(filter_chips) - bool(params.get("q")) if filter_chips else 0,
             "order_counts": counts,
             "quick_ranges": quick_ranges,
             "activity": activity,

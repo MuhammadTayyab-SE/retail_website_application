@@ -1,11 +1,18 @@
-{% extends "admin/change_list.html" %}{% load admin_urls admin_list static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=1">{% endblock %}
+{% extends "admin/change_list.html" %}{% load admin_urls admin_list list_toolbar static %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=2">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
 {% block bodyclass %}{{ block.super }} retail-product-list retail-management-list{% endblock %}
-{% block content_title %}<div class="retail-page-heading"><div><span class="retail-eyebrow">YOUR RETAIL WORKSPACE</span><h1>Products</h1><p>Keep your stock accurate and your shelves ready.</p></div><div class="retail-heading-actions">{% if can_view_stock %}<a class="retail-button secondary" href="{% url 'admin:catalog_stock_overview' %}">Stock overview</a>{% endif %}{% if has_add_permission %}<a class="retail-button" href="{% url opts|admin_urlname:'add' %}">+ Add product</a>{% endif %}</div></div>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Products <span class="list-count">{{ cl.result_count }}</span></h1><p>Keep your stock accurate and your shelves ready.</p></div></div>{% endblock %}
 {% block object-tools %}{% endblock %}{% block filters %}{% endblock %}
 {% block search %}
-<div class="management-table-heading" data-management-summary aria-live="polite"><h2>All products <span>{{ cl.result_count }}</span></h2><span>Showing {{ cl.result_list|length }} of {{ cl.result_count }} products.</span></div>
-<form method="get" class="management-toolbar" data-management-filters role="search"><div class="management-search"><label for="product-search">Search products or SKU</label><input id="product-search" type="search" name="q" value="{{ cl.query }}" placeholder="Name or SKU" autocomplete="off"></div>{% for filter in management_filters %}<div><label for="product-filter-{{ forloop.counter }}">{{ filter.label }}</label><select id="product-filter-{{ forloop.counter }}" name="{{ filter.name }}"><option value="">{{ filter.empty_label }}</option>{% for value,label in filter.options %}<option value="{{ value }}"{% if filter.selected == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>{% endfor %}<a href="{% url opts|admin_urlname:'changelist' %}" data-management-clear>Clear all</a><noscript><button class="retail-button" type="submit">Search</button></noscript></form><p role="status" aria-live="polite" data-management-status></p>
+<form method="get" class="list-toolbar" role="search">
+  {% list_search "Search products or SKU" "Name or SKU" cl.query list_filters %}
+  <div class="list-actions">
+    {% if can_view_stock %}{% url 'admin:catalog_stock_overview' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Stock overview" icon="stock" secondary=True only %}{% endif %}
+    {% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add product" icon="add" only %}{% endif %}
+  </div>
+  {% list_filters list_filters cl.query cl.result_count cl.full_result_count %}
+</form>
 {% endblock %}
 {% block result_list %}
 <div class="list-cards"><table id="result_list" class="management-table product-table">
@@ -20,4 +27,3 @@
 </tr>{% empty %}<tr><td colspan="7" class="management-empty">No products match these filters.</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}
 {% block pagination %}{% pagination cl %}{% endblock %}
-{% block extrabody %}{{ block.super }}<script>{% include "retail_admin/management_filters_script.html" %}</script>{% endblock %}

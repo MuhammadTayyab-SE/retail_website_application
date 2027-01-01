@@ -1,31 +1,4 @@
-.orders-filter-panel { overflow:hidden; margin-bottom:22px; }
-.orders-filter-heading { display:flex; align-items:center; gap:12px; padding:20px 23px; list-style:none; cursor:pointer; }
-.orders-filter-heading::-webkit-details-marker { display:none; }
-.orders-filter-heading::marker { content:""; }
-.orders-filter-disclosure[open] > .orders-filter-heading { border-bottom:1px solid var(--border); }
-.orders-filter-heading > div { flex:1; }
-.orders-filter-heading strong { display:block; font-size:14px; }
-.orders-filter-heading small { display:block; margin-top:4px; color:var(--muted); font-size:11px; }
-.orders-filter-heading:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
-.orders-filter-toggle { display:flex; align-items:center; gap:8px; padding:8px 11px; border:1px solid var(--border); border-radius:7px; color:var(--accent); font-size:11px; font-weight:650; white-space:nowrap; }
-.orders-filter-icon { width:16px; height:16px; flex:0 0 auto; }
-.orders-filter-toggle .when-open,.orders-filter-disclosure[open] .orders-filter-toggle .when-closed { display:none; }
-.orders-filter-disclosure[open] .orders-filter-toggle .when-open { display:inline; }
-.orders-filter-chevron { transition:transform .18s ease; }
-.orders-filter-disclosure[open] .orders-filter-chevron { transform:rotate(180deg); }
-.orders-filter-symbol { display:grid; place-items:center; width:38px; height:38px; border-radius:10px; background:#ecfdf5; color:var(--accent); font-size:21px; }
-.orders-filter-pills { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:12px 23px; border-bottom:1px solid #eef2f5; }
-.orders-filter-pills > span { font-size:10px; font-weight:700; letter-spacing:.7px; color:var(--muted); margin-right:5px; }
-.orders-filter-pills a { padding:7px 11px; border:1px solid var(--border); border-radius:7px; background:var(--page-bg); color:var(--muted); font-size:11px; font-weight:600; }
-.orders-filter-pills a[aria-current],.orders-filter-pills a:hover { background:#ecfdf5; color:var(--accent); border-color:#bde6d3; }
-.orders-filters { display:grid; grid-template-columns:minmax(210px,1.4fr) repeat(3,minmax(140px,1fr)); gap:16px; padding:19px 23px; }
-.orders-filters label,.orders-status-form label,.orders-note-form label { display:block; margin-bottom:7px; color:#596b7e; font-size:11px; font-weight:650; }
-.orders-filters input,.orders-filters select { width:100%; min-width:0; }
-.orders-filters small { display:block; margin-top:5px; color:var(--muted); font-size:10px; }
-.orders-filter-content > .errorlist { margin:0 23px 16px; }
-.orders-filter-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding:14px 23px; background:#fbfcfd; border-top:1px solid var(--border); }
-.orders-filter-footer > div { display:flex; flex-wrap:wrap; gap:9px; }
-.orders-filter-footer .orders-refresh { border:1px solid #b8dacc; padding:10px 14px; border-radius:7px; font-size:12px; font-weight:600; }
+.orders-status-form label,.orders-note-form label { display:block; margin-bottom:7px; color:#596b7e; font-size:11px; font-weight:650; }
 .retail-admin .orders-stats { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
 .retail-admin .orders-stats .retail-stat,.retail-admin .orders-detail-stats .retail-stat { min-width:0; padding:19px 21px; border-radius:12px; }
 .retail-admin .orders-stats .retail-stat > span { font-size:14px; font-weight:600; line-height:1.4; }
@@ -168,9 +141,9 @@
 .orders-setting-input > input[type=checkbox] { float:right; }
 .orders-settings-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; padding:20px 24px; background:#fbfcfd; }
 .orders-settings-footer p { margin:0; max-width:620px; color:var(--muted); font-size:11px; }
-@media(max-width:1280px) { .orders-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .orders-detail-grid { grid-template-columns:minmax(0,1.3fr) minmax(285px,.85fr); } .orders-detail-hero { align-items:flex-start; } .orders-detail-hero .retail-heading-actions { max-width:300px; } }
+@media(max-width:1280px) { .orders-detail-grid { grid-template-columns:minmax(0,1.3fr) minmax(285px,.85fr); } .orders-detail-hero { align-items:flex-start; } .orders-detail-hero .retail-heading-actions { max-width:300px; } }
 @media(max-width:1000px) { .orders-overview-grid { grid-template-columns:1fr; } .orders-detail-grid { grid-template-columns:1fr; } .retail-admin .orders-stats,.retail-admin .orders-detail-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:560px) { .orders-filters { grid-template-columns:1fr; padding:16px; } .orders-filter-heading,.orders-filter-pills,.orders-filter-footer { padding-left:16px; padding-right:16px; } .orders-filter-heading small { font-size:10px; } .orders-filter-symbol { display:none; } .orders-chart { padding-inline:16px; gap:4px; } .orders-chart-column > small { font-size:7px; } .orders-chart-legend { display:none; } .orders-detail-hero { flex-direction:column; padding:20px; } .orders-detail-hero .retail-heading-actions { max-width:none; justify-content:flex-start; } .orders-detail-fields { grid-template-columns:1fr; } .orders-setting-row { flex-direction:column; align-items:flex-start; gap:12px; padding:18px; } .orders-setting-input { width:100%; max-width:none; } .orders-setting-input > input[type=checkbox] { float:none; } .orders-report-summary dl { grid-template-columns:1fr; } .orders-progress { padding-inline:12px; } .orders-progress li { font-size:9px; } }
+@media(max-width:560px) { .orders-chart { padding-inline:16px; gap:4px; } .orders-chart-column > small { font-size:7px; } .orders-chart-legend { display:none; } .orders-detail-hero { flex-direction:column; padding:20px; } .orders-detail-hero .retail-heading-actions { max-width:none; justify-content:flex-start; } .orders-detail-fields { grid-template-columns:1fr; } .orders-setting-row { flex-direction:column; align-items:flex-start; gap:12px; padding:18px; } .orders-setting-input { width:100%; max-width:none; } .orders-setting-input > input[type=checkbox] { float:none; } .orders-report-summary dl { grid-template-columns:1fr; } .orders-progress { padding-inline:12px; } .orders-progress li { font-size:9px; } }
 
 [data-cancellation-confirmation][hidden],[data-goods-received-confirmation][hidden] { display:none; }
 .retail-admin .orders-status-form .return-toggle {

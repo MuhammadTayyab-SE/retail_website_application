@@ -37,7 +37,7 @@ class ManagementScreenTests(TestCase):
         url = reverse("admin:auth_user_changelist")
         response = self.client.get(url)
         self.assertContains(response, "Team &amp; access")
-        self.assertContains(response, "Team members")
+        self.assertContains(response, "Search team members")
         self.assertContains(response, "Sample Employee")
         self.assertContains(response, "Super Admin")
         response = self.client.get(
@@ -59,7 +59,7 @@ class ManagementScreenTests(TestCase):
 
     def test_role_and_activity_screens_use_shared_layout_and_date_filters(self):
         response = self.client.get(reverse("admin:access_role_changelist"))
-        self.assertContains(response, "Access roles")
+        self.assertContains(response, "Search roles")
         self.assertContains(response, "Can view category")
         event = AuditEvent.objects.create(
             actor_name="worker",

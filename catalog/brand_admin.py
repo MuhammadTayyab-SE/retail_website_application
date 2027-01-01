@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST, require_safe
 from catalog.forms import BrandForm
 from catalog.models import Brand
 from config.admin import site
+from config.admin_lists import drop_blank_filters, status_filter
 
 
 @admin.register(Brand, site=site)
@@ -42,7 +43,9 @@ class BrandAdmin(admin.ModelAdmin):
         return super().get_queryset(request).annotate(associated_product_count=Count("products"))
 
     def changelist_view(self, request, extra_context=None):
+        drop_blank_filters(request)
         context = {
+            "list_filters": [status_filter(request)],
             "can_edit_brands": self.has_change_permission(request),
             "can_delete_brands": self.has_delete_permission(request),
             "can_view_brand_products": request.user.has_perm("catalog.view_product")

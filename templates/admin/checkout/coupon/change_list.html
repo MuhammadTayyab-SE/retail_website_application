@@ -1,89 +1,41 @@
 {% extends "admin/change_list.html" %}
-{% load static admin_urls %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=22"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=5">{% endblock %}
-{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/brands.js' %}?v=10"></script>{% endblock %}
-{% block content_title %}
-<div class="brand-page-heading coupon-page-heading">
-  <p class="retail-eyebrow">Catalog</p>
-  <div class="brand-heading-row">
-    <h1>Coupons</h1>
-    <div class="coupon-heading-actions">
-      {% if can_view_orders %}<a class="retail-button secondary" href="{% url 'admin:checkout_coupon_performance' %}">View performance</a>{% endif %}
-      {% if has_add_permission %}<a class="retail-button brand-add-button" href="{% url opts|admin_urlname:'add' %}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Add coupon</a>{% endif %}
-    </div>
-  </div>
-  <p class="brand-heading-desc">Create codes that take a percentage off a shopper's order.</p>
-</div>
-{% endblock %}
+{% load static admin_urls admin_list list_toolbar %}
+{% block bodyclass %}{{ block.super }} retail-management-list{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=7"><link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=2">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=1"></script>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Coupons <span class="list-count">{{ cl.result_count }}</span></h1><p>Create codes that take a percentage off a shopper's order.</p></div></div>{% endblock %}
 {% block object-tools %}{% endblock %}
 {% block filters %}{% endblock %}
 {% block search %}
-<div class="brand-list-heading">
-  <h2>Coupon list <span class="brand-count">{{ cl.result_count }}</span></h2>
-  <span class="brand-showing">Showing {{ cl.result_list|length }} of {{ cl.result_count }}</span>
-</div>
-<form method="get" class="brand-filter-bar" role="search" id="brand-filter-form">
-  <div class="brand-search-field">
-    <div class="brand-search-input">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
-      <input id="brand-search" type="search" name="q" value="{{ cl.query }}" placeholder="Search coupons" aria-label="Search coupons" autocomplete="off">
-    </div>
+<form method="get" class="list-toolbar" role="search">
+  {% list_search "Search coupons" "Code or title" cl.query list_filters %}
+  <div class="list-actions">
+    {% if can_view_orders %}{% url 'admin:checkout_coupon_performance' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="View performance" icon="chart" secondary=True only %}{% endif %}
+    {% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add coupon" icon="add" only %}{% endif %}
   </div>
-  <div class="brand-status-field">
-    <div class="brand-select-wrap">
-      <select id="brand-status" name="is_active__exact" aria-label="Filter by status">
-        <option value="">All statuses</option>
-        <option value="1"{% if request.GET.is_active__exact == '1' %} selected{% endif %}>Active</option>
-        <option value="0"{% if request.GET.is_active__exact == '0' %} selected{% endif %}>Inactive</option>
-      </select>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
-    </div>
-  </div>
+  {% list_filters list_filters cl.query cl.result_count cl.full_result_count %}
 </form>
 {% endblock %}
 {% block result_list %}
-<div class="results">
-  <table class="brand-table" id="result_list">
-    <thead><tr><th scope="col">Coupon</th><th scope="col">Discount</th><th scope="col">Uses</th><th scope="col">Status</th><th scope="col" class="brand-col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
-    <tbody>
-      {% for coupon in cl.result_list %}
-      <tr>
-        <th scope="row">
-          <div class="brand-list-identity">
-            <span class="brand-list-fallback" aria-hidden="true">{{ coupon.code|first }}</span>
-            <div class="brand-name-wrap">
-              <a class="brand-list-name-link" href="{% url opts|admin_urlname:'change' coupon.pk %}"><strong class="brand-list-name">{{ coupon.code }}</strong></a>
-              <span class="coupon-title">{{ coupon.title }}</span>
-            </div>
-          </div>
-        </th>
-        <td data-label="Discount"><span class="coupon-percent">{{ coupon.percent_label }} off</span></td>
-        <td class="coupon-uses" data-label="Uses">{{ coupon.uses }}{% if coupon.usage_limit %} of {{ coupon.usage_limit }}{% endif %}{% if coupon.usage_limit and coupon.uses >= coupon.usage_limit %}<small class="is-full">Limit reached</small>{% endif %}{% if coupon.customer_limit %}<small>{{ coupon.customer_limit }} per customer</small>{% endif %}</td>
-        <td>
-          {% if has_change_permission %}
-          <span class="coupon-toggle">
-            <button type="submit" class="coupon-switch" role="switch" aria-checked="{{ coupon.is_active|yesno:'true,false' }}" aria-label="{{ coupon.code }} active" name="active" value="{{ coupon.is_active|yesno:'0,1' }}" formmethod="post" formaction="{% url 'admin:checkout_coupon_set_active' coupon.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"></button>
-            <span class="coupon-toggle-label{% if not coupon.is_active %} is-off{% endif %}" aria-hidden="true">{{ coupon.is_active|yesno:'Active,Inactive' }}</span>
-          </span>
-          {% else %}
-          <span class="brand-status{% if not coupon.is_active %} brand-status-inactive{% endif %}"><span class="brand-status-dot" aria-hidden="true"></span>{{ coupon.is_active|yesno:'Active,Inactive' }}</span>
-          {% endif %}
-        </td>
-        <td class="brand-col-actions">
-          <div class="brand-menu-wrap">
-            <button type="button" class="brand-more" aria-haspopup="menu" aria-expanded="false" aria-controls="coupon-menu-{{ coupon.pk }}" aria-label="Actions for {{ coupon.code }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
-            <div class="brand-menu" id="coupon-menu-{{ coupon.pk }}" role="menu" hidden>
-              <a role="menuitem" class="brand-menu-item" href="{% url opts|admin_urlname:'change' coupon.pk %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-4-4L5 15z"/></svg>{% if has_change_permission %}Edit coupon{% else %}View coupon{% endif %}</a>
-              {% if has_delete_permission %}<a role="menuitem" class="brand-menu-item danger" href="{% url opts|admin_urlname:'delete' coupon.pk %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>Delete coupon</a>{% endif %}
-            </div>
-          </div>
-        </td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="5" class="brand-empty-list">{% if cl.full_result_count %}No coupons match these filters.{% else %}No coupons yet. Add one to give shoppers a discount code.{% endif %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+<div class="list-cards"><table id="result_list" class="management-table">
+  <colgroup><col style="width:32%"><col style="width:12%"><col style="width:18%"><col style="width:12%"><col style="width:26%"></colgroup>
+  <thead><tr><th scope="col">Coupon</th><th scope="col">Discount</th><th scope="col">Uses</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+    {% for coupon in cl.result_list %}
+    <tr>
+      <th scope="row" data-card="title"><span class="list-identity"><span class="list-initial" aria-hidden="true">{{ coupon.code|first }}</span><span><strong>{{ coupon.code }}</strong><small>{{ coupon.title }}</small></span></span></th>
+      <td data-label="Discount"><strong>{{ coupon.percent_label }} off</strong></td>
+      <td class="coupon-uses" data-label="Uses">{{ coupon.uses }}{% if coupon.usage_limit %} of {{ coupon.usage_limit }}{% endif %}{% if coupon.usage_limit and coupon.uses >= coupon.usage_limit %}<small class="is-full">Limit reached</small>{% endif %}{% if coupon.customer_limit %}<small>{{ coupon.customer_limit }} per customer</small>{% endif %}</td>
+      <td data-label="Status"><span class="management-badge{% if not coupon.is_active %} neutral{% endif %}">{{ coupon.is_active|yesno:'Active,Inactive' }}</span></td>
+      <td data-card="actions"><div class="category-row-actions">
+        <a class="management-row-button" href="{% url opts|admin_urlname:'change' coupon.pk %}" aria-label="{% if has_change_permission %}Edit{% else %}View{% endif %} {{ coupon.code }}">{% if has_change_permission %}Edit{% else %}View{% endif %}</a>
+        {% if has_change_permission %}<button class="management-row-button" type="submit" name="active" value="{{ coupon.is_active|yesno:'0,1' }}" formmethod="post" formaction="{% url 'admin:checkout_coupon_set_active' coupon.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" aria-label="{{ coupon.is_active|yesno:'Deactivate,Activate' }} {{ coupon.code }}">{{ coupon.is_active|yesno:'Deactivate,Activate' }}</button>{% endif %}
+        {% if has_delete_permission %}<a class="management-row-button product-delete-button" href="{% url opts|admin_urlname:'delete' coupon.pk %}" aria-label="Delete {{ coupon.code }}">Delete</a>{% endif %}
+      </div></td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="management-empty">{% if cl.full_result_count %}No coupons match these filters.{% else %}No coupons yet. Add one to give shoppers a discount code.{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
 {% endblock %}
-{% block pagination %}{% include "retail_admin/list_pagination.html" %}{% endblock %}
+{% block pagination %}{% pagination cl %}{% endblock %}

@@ -577,7 +577,10 @@ class ProductTests(TestCase):
         self.assertContains(response, "20% OFF")
         self.assertContains(response, "Rs 400")
         self.assertContains(response, "Low stock")
-        self.assertEqual(list(response.context["categories"]), [self.category])
+        self.assertEqual(
+            response.context["list_filters"][0]["options"],
+            [(str(self.category.pk), self.category.name)],
+        )
         self.assertContains(
             response, reverse("admin:catalog_product_change", args=[self.product.pk])
         )
@@ -607,7 +610,7 @@ class ProductTests(TestCase):
         self.assertEqual(malformed.status_code, 200)
         self.assertContains(malformed, "That category filter is not valid")
         self.assertContains(malformed, "Milk")
-        self.assertEqual(malformed.context["selected_category"], "")
+        self.assertEqual(malformed.context["list_filters"][0]["selected"], "")
 
         unknown = self.client.get(url, {"category": "999999"})
         self.assertEqual(unknown.status_code, 200)
@@ -967,14 +970,14 @@ class ProductTests(TestCase):
                     else:
                         self.assertNotContains(response, stock_url)
 
-    def test_product_lists_have_live_filters_aligned_columns_and_matching_counts(self):
+    def test_product_lists_have_filters_aligned_columns_and_matching_counts(self):
         self.client.force_login(self.owner)
         for model in ["product"]:
             response = self.client.get(reverse(f"admin:catalog_{model}_changelist"))
-            self.assertContains(response, "data-management-filters")
+            self.assertContains(response, 'class="list-toolbar"')
             self.assertContains(response, "<colgroup>")
             self.assertContains(response, "Inventory")
-            self.assertContains(response, "Showing 1 of 1 products.")
+            self.assertContains(response, 'class="list-count">1</span>')
             self.assertContains(response, "Search products or SKU")
             self.assertContains(response, "All categories")
             self.assertContains(response, "On sale")
@@ -985,7 +988,7 @@ class ProductTests(TestCase):
                 reverse(f"admin:catalog_{model}_changelist"), {"is_active__exact": "0"}
             )
             self.assertEqual(response.context["cl"].result_count, 0)
-            self.assertContains(response, "Showing 0 of 0 products.")
+            self.assertContains(response, "<span>0 of 1</span>")
 
     def test_inventory_uses_showcase_photo_and_category_filter(self):
         photo = create_photo(

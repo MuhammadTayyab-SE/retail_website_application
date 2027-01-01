@@ -109,7 +109,7 @@ class BannerAdminTests(TestCase):
         filtered = self.client.get(listing, {"q": "Delivery", "is_active__exact": "0"})
         self.assertContains(filtered, "Delivery update")
         self.assertNotContains(filtered, "Welcome offer")
-        self.assertContains(filtered, "Clear filters")
+        self.assertContains(filtered, "Clear all")
 
         reader = get_user_model().objects.create_user("announcement-reader", is_staff=True)
         role = Role.objects.create(name="Announcement reader")
@@ -124,7 +124,9 @@ class BannerAdminTests(TestCase):
 
     def test_admin_can_manage_homepage_news_and_pause_the_section(self):
         listing = reverse("admin:catalog_homepagenews_changelist")
-        self.assertContains(self.client.get(listing), "<h1>Announcements</h1>")
+        self.assertContains(
+            self.client.get(listing), '<h1>Announcements <span class="list-count">0</span></h1>'
+        )
         self.assertContains(self.client.get(listing), "Add first announcement")
         response = self.client.post(
             reverse("admin:catalog_homepagenews_add"),
@@ -188,7 +190,9 @@ class BannerAdminTests(TestCase):
         self.assertContains(prefilled, 'name="mobile_image"', count=1)
         self.assertContains(prefilled, 'name="target_mode" value="filtered"')
         self.assertContains(prefilled, 'name="_continue"')
-        self.assertNotContains(prefilled, 'class="retail-button danger banner-editor-delete-action"')
+        self.assertNotContains(
+            prefilled, 'class="retail-button danger banner-editor-delete-action"'
+        )
         response = self.client.post(
             add,
             {
@@ -246,7 +250,7 @@ class BannerAdminTests(TestCase):
         create_banner(name="Archived holiday", archived_at=timezone.now())
         response = self.client.get(url, {"q": "", "placement__exact": "", "is_active__exact": "1"})
         self.assertEqual(list(response.context["cl"].result_list), [active])
-        self.assertContains(response, "1 matching banner")
+        self.assertContains(response, 'class="list-count">1</span>')
         self.assertContains(response, 'value="1" selected')
         no_results = self.client.get(url, {"q": "Missing promotion"})
         self.assertContains(no_results, "No matching banners")
@@ -281,7 +285,7 @@ class BannerAdminTests(TestCase):
         self.assertEqual(card["label"], "Pantry")
         scoped_list = self.client.get(card["list_url"])
         self.assertEqual(list(scoped_list.context["cl"].result_list), [banner])
-        self.assertContains(scoped_list, "Remove category filter")
+        self.assertContains(scoped_list, 'aria-label="Remove Category: Pantry"')
         self.assertEqual(scoped_list.context["banner_add_url"], card["add_url"])
         self.assertContains(self.client.get(directory, {"q": "Missing"}), "No matching placements")
 
@@ -465,6 +469,7 @@ class BannerResolutionTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["testserver"])
     def test_promotional_row_appears_between_weekly_deals_and_on_sale(self):
         from catalog.models import Deal
+
         Deal.objects.create(name="Weekly pack", slug="weekly-pack", fixed_price=1)
         response = self.client.get(reverse("home"))
         self.assertNotContains(response, 'data-id="15681d7"')

@@ -5,8 +5,7 @@
   const backdrop = document.querySelector('.retail-menu-backdrop');
   const workspace = document.querySelector('.retail-workspace');
   if (!menu || !sidebar || !backdrop || !workspace) return;
-  const mobile = window.matchMedia('(max-width: 1024px)');
-  const closeButton = sidebar.querySelector('.retail-menu-close');
+  const mobile = window.matchMedia('(max-width: 1023px)');
   for (const group of sidebar.querySelectorAll('[data-nav-group]')) {
     const key = `retail-admin-nav:${group.dataset.navGroup}`;
     try {
@@ -22,12 +21,12 @@
     backdrop.hidden = !open;
     workspace.inert = open;
     if (open) {
+      // Animate only after the first open, so the menu does not slide away on page load.
+      document.body.classList.add('retail-menu-moved');
       sidebar.setAttribute('role', 'dialog');
-      sidebar.setAttribute('aria-modal', 'true');
-      closeButton?.focus();
+      (sidebar.querySelector('a[aria-current="page"]') || sidebar.querySelector('a[href]'))?.focus({ preventScroll: true });
     } else {
       sidebar.removeAttribute('role');
-      sidebar.removeAttribute('aria-modal');
     }
     if (!open && restoreFocus) menu.focus();
   }
@@ -37,17 +36,41 @@
   }
   document.body.classList.add('retail-menu-ready');
   menu.addEventListener('click', () => setOpen(menu.getAttribute('aria-expanded') !== 'true'));
-  closeButton?.addEventListener('click', () => setOpen(false, true));
   backdrop.addEventListener('click', () => setOpen(false, true));
   document.addEventListener('keydown', event => {
     if (menu.getAttribute('aria-expanded') !== 'true') return;
     if (event.key === 'Escape') { setOpen(false, true); return; }
     if (event.key !== 'Tab') return;
-    const links = Array.from(sidebar.querySelectorAll('a[href], summary, button:not([disabled])')).filter(element => element.getClientRects().length);
+    const links = [...sidebar.querySelectorAll('a[href], summary, button:not([disabled])'), backdrop].filter(element => element.getClientRects().length);
     const first = links[0], last = links[links.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   });
+  let swipe = null;
+  const scrollsSideways = target => {
+    for (let element = target; element && element !== document.body; element = element.parentElement) {
+      if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) return true;
+    }
+    return false;
+  };
+  document.addEventListener('touchstart', event => {
+    swipe = null;
+    if (!mobile.matches || event.touches.length !== 1 || !(event.target instanceof Element)) return;
+    const open = menu.getAttribute('aria-expanded') === 'true';
+    // Leave sideways gestures to tables, sliders, text selection and dialogs.
+    if (!open && (event.target.closest('input, textarea, select, dialog') || scrollsSideways(event.target))) return;
+    swipe = { x: event.touches[0].clientX, y: event.touches[0].clientY, open };
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+  document.addEventListener('touchend', event => {
+    if (!swipe) return;
+    const across = event.changedTouches[0].clientX - swipe.x;
+    const down = Math.abs(event.changedTouches[0].clientY - swipe.y);
+    const { open } = swipe;
+    swipe = null;
+    if (Math.abs(across) < 60 || Math.abs(across) < down * 1.5) return;
+    if (open ? across < 0 : across > 0) setOpen(!open, open);
+  }, { passive: true });
   mobile.addEventListener('change', updateViewport);
   updateViewport();
 })();

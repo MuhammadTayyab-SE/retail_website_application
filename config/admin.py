@@ -77,7 +77,6 @@ class RetailAdminSite(AdminSite):
         )
         context["is_banner_workspace"] = route.startswith("catalog_banner_")
         context["is_news_workspace"] = route.startswith("catalog_homepagenews_")
-        context["is_deal_workspace"] = route.startswith("catalog_deal") or route == "deal-settings"
         context["can_view_storefront_settings"] = request.user.has_perm(
             "catalog.view_storefrontsettings"
         ) or request.user.has_perm("catalog.change_storefrontsettings")
@@ -90,7 +89,7 @@ class RetailAdminSite(AdminSite):
         context["is_settings_workspace"] = (
             context["is_banner_workspace"]
             or context["is_news_workspace"]
-            or context["is_deal_workspace"]
+            or route == "deal-settings"
             or context["is_storefront_settings_workspace"]
             or route.startswith("access_customerauthsettings_")
             or route in {"settings", "order-settings", "password_change", "password_change_done"}
@@ -98,7 +97,13 @@ class RetailAdminSite(AdminSite):
         context["is_catalog_navigation"] = (
             context["is_catalog_workspace"]
             or route.startswith(
-                ("catalog_category_", "catalog_parent_", "catalog_brand_", "checkout_coupon_")
+                (
+                    "catalog_category_",
+                    "catalog_parent_",
+                    "catalog_brand_",
+                    "catalog_deal_",
+                    "checkout_coupon_",
+                )
             )
             or (route.startswith("catalog_product_") and not context["is_inventory_workspace"])
         )

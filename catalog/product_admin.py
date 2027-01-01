@@ -31,6 +31,7 @@ from catalog.models import Brand, Category, Product, ProductPhoto, ProductVarian
 from catalog.skus import SKU_LOCK
 from catalog.weights import WeightUnit
 from config.admin import site
+from config.admin_lists import drop_blank_filters, list_filter
 
 
 class PhotoInline(admin.StackedInline):
@@ -116,8 +117,8 @@ class ProductAdminBase(PlainRelatedChoicesMixin, admin.ModelAdmin):
     actions = None
 
     def changelist_view(self, request, extra_context=None):
+        drop_blank_filters(request)
         related = Category.objects.exclude(pk__in=Category.objects.parents())
-        filter_name = "category__id__exact"
         context = {
             "title": "Products",
             "has_change_permission": self.has_change_permission(request),
@@ -125,28 +126,28 @@ class ProductAdminBase(PlainRelatedChoicesMixin, admin.ModelAdmin):
             and request.user.has_perm("catalog.adjust_variant_stock"),
             "has_delete_permission": self.has_delete_permission(request),
             "can_view_history": request.user.is_superuser,
-            "management_filters": [
-                {
-                    "label": "Category",
-                    "name": filter_name,
-                    "empty_label": "All categories",
-                    "options": [(str(item.pk), item.name) for item in related],
-                    "selected": request.GET.get(filter_name, ""),
-                },
-                {
-                    "label": "Sale",
-                    "name": "is_on_sale__exact",
-                    "empty_label": "All products",
-                    "options": [("1", "On sale"), ("0", "Regular price")],
-                    "selected": request.GET.get("is_on_sale__exact", ""),
-                },
-                {
-                    "label": "Brand",
-                    "name": "brand__id__exact",
-                    "empty_label": "All brands",
-                    "options": [(str(brand.pk), brand.name) for brand in Brand.objects.all()],
-                    "selected": request.GET.get("brand__id__exact", ""),
-                },
+            "list_filters": [
+                list_filter(
+                    request,
+                    "category__id__exact",
+                    "Category",
+                    "All categories",
+                    [(str(item.pk), item.name) for item in related],
+                ),
+                list_filter(
+                    request,
+                    "is_on_sale__exact",
+                    "Sale",
+                    "All products",
+                    [("1", "On sale"), ("0", "Regular price")],
+                ),
+                list_filter(
+                    request,
+                    "brand__id__exact",
+                    "Brand",
+                    "All brands",
+                    [(str(brand.pk), brand.name) for brand in Brand.objects.all()],
+                ),
             ],
             **(extra_context or {}),
         }

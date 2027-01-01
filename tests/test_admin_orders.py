@@ -568,21 +568,35 @@ class AdminOrdersTests(TestCase):
         self.assertContains(detail, "Order information")
         self.assertNotContains(detail, 'id="orders-drawer"')
 
-    def test_order_filter_panel_is_collapsible_across_workspace_pages(self):
+    def test_order_filter_panel_starts_closed_across_workspace_pages(self):
         for section in ("all", "fulfillment", "delivery", "reports"):
             url = self.url if section == "all" else reverse("admin:order-workspace", args=[section])
             response = self.client.get(url)
+            self.assertContains(response, 'aria-expanded="false" aria-controls="list-filters"')
             self.assertContains(
                 response,
-                '<details class="orders-filter-disclosure" data-order-filter-disclosure>',
+                '<div class="list-filters" id="list-filters" role="group"'
+                ' aria-label="Filters" hidden>',
             )
-            self.assertContains(response, '<summary class="orders-filter-heading">')
-            self.assertContains(response, "Show filters")
-            self.assertContains(response, 'class="orders-filter-icon"')
-            self.assertNotContains(
-                response,
-                '<details class="orders-filter-disclosure" data-order-filter-disclosure open>',
-            )
+            self.assertContains(response, "Apply filters")
+            self.assertNotContains(response, 'class="list-chip"')
+
+    def test_order_filters_in_use_can_be_removed_one_at_a_time(self):
+        response = self.client.get(
+            self.url, {"q": "Lahore", "quick": "30", "payment": "unpaid", "status": ""}
+        )
+        chips = {chip["label"]: chip["url"] for chip in response.context["filter_chips"]}
+        self.assertEqual(
+            chips,
+            {
+                "Search: Lahore": f"{self.url}?quick=30&payment=unpaid&status=",
+                "Last 30 days": f"{self.url}?q=Lahore&payment=unpaid&status=",
+                "Unpaid": f"{self.url}?q=Lahore&quick=30&status=",
+            },
+        )
+        self.assertEqual(response.context["filter_count"], 2)
+        response = self.client.get(self.url, {"quick": "custom", "start": "2026-08-30"})
+        self.assertContains(response, "From 30 Aug 2026")
 
     def test_specific_date_and_paid_payment_queue(self):
         from zoneinfo import ZoneInfo

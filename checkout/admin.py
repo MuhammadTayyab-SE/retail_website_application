@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 from checkout.fulfilment import ORDER_STATUSES
 from checkout.models import Coupon, Order
 from config.admin import site
+from config.admin_lists import status_filter
 
 # Orders that never went ahead still count as uses, but not as sales or money given away.
 NOT_SOLD = Q(status__in=["cancelled", "rejected"])
@@ -179,6 +180,7 @@ class CouponAdmin(admin.ModelAdmin):
             {
                 **(extra_context or {}),
                 "title": "Coupons",
+                "list_filters": [status_filter(request)],
                 "has_change_permission": self.has_change_permission(request),
                 "has_delete_permission": self.has_delete_permission(request),
             },

@@ -17,6 +17,7 @@ from catalog.forms import validate_photo_upload
 from catalog.models import Deal, DealItem, DealPhoto, DealSettings, ProductVariant
 from catalog.pricing import rounded_money
 from config.admin import site
+from config.admin_lists import list_filter, status_filter
 
 
 class DealForm(forms.ModelForm):
@@ -239,9 +240,23 @@ class DealAdmin(admin.ModelAdmin):
                 "homepage": Deal.objects.filter(show_on_homepage=True).count(),
                 "globally_enabled": DealSettings.is_enabled(),
             },
-            "selected_status": request.GET.get("is_active__exact", ""),
-            "selected_visibility": request.GET.get("show_on_homepage__exact", ""),
-            "selected_discount": request.GET.get("discount_type__exact", ""),
+            "list_filters": [
+                status_filter(request),
+                list_filter(
+                    request,
+                    "show_on_homepage__exact",
+                    "Homepage",
+                    "Any visibility",
+                    [("1", "On homepage"), ("0", "Hidden")],
+                ),
+                list_filter(
+                    request,
+                    "discount_type__exact",
+                    "Pricing method",
+                    "All methods",
+                    Deal.DiscountType.choices,
+                ),
+            ],
         }
         return super().changelist_view(request, extra_context=extra_context)
 
