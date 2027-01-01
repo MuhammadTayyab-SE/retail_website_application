@@ -474,6 +474,55 @@ class Home02DatabaseTests(TestCase):
         empty = self.client.get(reverse("home"), {"category": "999999"})
         self.assertEqual(empty.context["best_selling_products"], [])
 
+    def test_home_orders_parents_then_their_categories_by_number_then_name(self):
+        self.parent.position = 2
+        self.parent.save()
+        first = Category.objects.create(name="Zebra goods", is_parent_category=True, position=1)
+        tied = Category.objects.create(name="Bakery", is_parent_category=True, position=2)
+        # Created out of order; "apple" proves that tied names ignore letter case.
+        for name, parent, position in (
+            ("Third", first, 3),
+            ("Walnut", first, 2),
+            ("apple", first, 2),
+            ("Last by letter", first, 1),
+            ("Bread", tied, 1),
+        ):
+            category = Category.objects.create(name=name, parent=parent, position=position)
+            if name != "Third":
+                create_product(name=f"{name} item", category=category)
+        create_product(name="Live apple", category=self.category)
+
+        home = self.client.get(reverse("home"))
+        self.assertEqual(
+            home.context["homepage_category_section_urls"],
+            [
+                reverse("homepage-category-section", args=[parent.pk])
+                for parent in (first, tied, self.parent)
+            ],
+        )
+        expected = ["Last by letter", "apple", "Walnut"]
+        # Six cards fit every category here, so the empty one keeps its numbered place too.
+        self.assertEqual(
+            [entry["category"].name for entry in home.context["homepage_top_categories"]],
+            [*expected, "Third", "Bread", "Live fruit"],
+        )
+        for context_name in ("homepage_categories", "homepage_departments"):
+            self.assertEqual(
+                [entry["category"] for entry in home.context[context_name]],
+                [first, tied, self.parent],
+            )
+        section = self.client.get(reverse("homepage-category-section", args=[first.pk]))
+        self.assertEqual([row["category"].name for row in section.context["rows"]], expected)
+
+    def test_footer_quick_links_follow_the_category_order(self):
+        for index in range(9):
+            Category.objects.create(name=f"Aisle {index}", position=9 - index)
+        home = self.client.get(reverse("home"))
+        order = [entry["category"] for entry in home.context["footer_categories"]]
+        links = home.context["quick_links"]
+        self.assertEqual(len(links), 6)
+        self.assertEqual(links, sorted(links, key=order.index))
+
     def test_top_category_cards_are_bounded_and_prioritize_populated_categories(self):
         for i in range(8):
             Category.objects.create(name=f"Empty category {i}")
@@ -481,6 +530,6 @@ class Home02DatabaseTests(TestCase):
         response = self.client.get(reverse("home"))
         cards = response.context["homepage_top_categories"]
         self.assertEqual(len(cards), 6)
-        self.assertEqual(cards[0]["category"], self.category)
-        self.assertEqual(cards[0]["product_count"], 1)
+        populated = [entry for entry in cards if entry["product_count"]]
+        self.assertEqual([entry["category"] for entry in populated], [self.category])
         self.assertNotIn(self.parent, [entry["category"] for entry in cards])

@@ -14,7 +14,7 @@ from django.db.models import (
     Window,
     prefetch_related_objects,
 )
-from django.db.models.functions import RowNumber
+from django.db.models.functions import Lower, RowNumber
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve, reverse
@@ -123,9 +123,13 @@ def home02(request):
         entry["product_count"] = count
         if category.parent_id:
             counts[category.parent_id] = counts.get(category.parent_id, 0) + count
-    # Give the taller category cards room, putting populated categories first.
-    top_category_cards = sorted(product_categories, key=lambda entry: not entry["product_count"])[
-        :6
+    # Populated categories fill the six cards first; the chosen cards keep the admin order.
+    chosen_ids = {
+        entry["category"].pk
+        for entry in sorted(product_categories, key=lambda entry: not entry["product_count"])[:6]
+    }
+    top_category_cards = [
+        entry for entry in product_categories if entry["category"].pk in chosen_ids
     ]
     query = request.GET.get("q", "").strip()[:200]
     selected = request.GET.get("category", "").strip()
@@ -349,9 +353,12 @@ def catalogue_redirect(request):
 
 
 def storefront_categories():
-    """Return active, reachable categories, including their breadcrumb paths."""
+    """Return active, reachable categories, including their breadcrumb paths.
+
+    Each parent is followed by its children. Siblings sort by position, then name.
+    """
     children = {}
-    for category in Category.objects.with_parent_usage():
+    for category in Category.objects.with_parent_usage().order_by("position", Lower("name"), "pk"):
         children.setdefault(category.parent_id, []).append(category)
     visible, seen = [], set()
     stack = [(category, []) for category in reversed(children.get(None, []))]
