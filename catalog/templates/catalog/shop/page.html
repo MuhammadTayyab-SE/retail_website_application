@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shop — Shera Store</title>
   {% include 'catalog/shop/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=119">
   <link rel="stylesheet" href="{% static 'catalog/shop/shop.css' %}?v=17">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=75"></script>
   <script defer src="{% static 'catalog/shop/shop.js' %}?v=6"></script>
 </head>
 {% include 'catalog/shop/header.html' %}
@@ -20,7 +20,6 @@
 <dialog id="snapshot-dialog" aria-labelledby="snapshot-dialog-title">
   <button class="snapshot-dialog-close" aria-label="Close">&times;</button>
   <h2 id="snapshot-dialog-title"></h2><p id="snapshot-dialog-message"></p>
-  <p class="snapshot-preview-note">Basket and wishlist preview. Checkout will be connected later.</p>
 </dialog>
 <div id="snapshot-status" role="status" aria-live="polite" hidden></div>
 </body>

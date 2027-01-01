@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import uuid4
 
 from django.core.paginator import Paginator
 from django.db import connection
@@ -9,6 +10,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from catalog.models import Category, Product
+from checkout.models import DeliveryPolicy, Order
 from tests.catalog_fixtures import create_product
 
 
@@ -351,7 +353,7 @@ class Home02DatabaseTests(TestCase):
         self.assertContains(response, "PKR 5.01")
         self.assertContains(response, "PKR 10.01")
         self.assertContains(response, "-49.95%")
-        self.assertNotContains(response, 'aria-label="Add Live sale apple to preview basket"')
+        self.assertNotContains(response, 'aria-label="Add Live sale apple to cart"')
 
     def test_trending_uses_newest_products_and_collections_are_bounded(self):
         products = [
@@ -413,7 +415,7 @@ class Home02DatabaseTests(TestCase):
             self.assertEqual(response.context["featured_products"], [])
             self.assertContains(response, "That category is unavailable.")
 
-    def test_top_rated_uses_bounded_unique_visible_database_products(self):
+    def test_more_to_explore_uses_bounded_unique_visible_database_products(self):
         products = [
             create_product(name=f"Random candidate {i}", category=self.category, unit="each")
             for i in range(8)
@@ -421,13 +423,24 @@ class Home02DatabaseTests(TestCase):
         hidden_category = Category.objects.create(name="Hidden random category", is_active=False)
         create_product(name="Hidden random product", category=hidden_category, unit="each")
         response = self.client.get(reverse("home"))
-        selected = response.context["homepage_top_rated_products"]
+        selected = response.context["homepage_more_products"]
         selected_ids = {product.pk for product in selected}
         self.assertEqual(len(selected), 5)
         self.assertEqual(len(selected_ids), 5)
         self.assertTrue(selected_ids.issubset({product.pk for product in products}))
         filtered = self.client.get(reverse("home"), {"q": "Random candidate 0"})
-        self.assertEqual(filtered.context["homepage_top_rated_products"], [products[0]])
+        self.assertEqual(filtered.context["homepage_more_products"], [products[0]])
+
+    def test_service_promises_follow_the_store_rules(self):
+        DeliveryPolicy.objects.update_or_create(
+            pk=1, defaults={"delivery_enabled": True, "free_delivery_threshold": 5000}
+        )
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Orders of PKR 5,000 or more")
+        for promise in ("$50", "24/7", "24 hours a day", "Any Time Return", "Top Rated"):
+            self.assertNotContains(response, promise)
+        DeliveryPolicy.objects.update(free_delivery_threshold=None)
+        self.assertNotContains(self.client.get(reverse("home")), "Free Delivery")
 
     def test_homepage_top_categories_exclude_parent_groups(self):
         product = create_product(name="Nested product", category=self.category, unit="each")
@@ -447,21 +460,49 @@ class Home02DatabaseTests(TestCase):
         filtered = self.client.get(reverse("home"), {"category": self.parent.pk})
         self.assertEqual(filtered.context["featured_products"], [product])
 
-    def test_best_selling_uses_five_visible_live_products_and_respects_search(self):
+    def test_best_selling_ranks_visible_products_by_real_orders_and_respects_search(self):
         products = [
             create_product(
                 name=f"Best candidate {i}",
                 category=self.category,
                 unit="each",
                 regular_price=100 + i,
+                stock=5,
             )
             for i in range(7)
         ]
-        create_product(
+        hidden = create_product(
             name="Hidden candidate", category=self.category, unit="each", is_active=False
         )
+        self.assertNotContains(self.client.get(reverse("home")), "Best Selling")
+
+        def sell(product, orders, status="delivered"):
+            for _ in range(orders):
+                order = Order.objects.create(
+                    idempotency_key=uuid4(),
+                    browser_owner=uuid4(),
+                    request_fingerprint="test",
+                    contact={},
+                    address={},
+                    payment_method="cod",
+                    status=status,
+                )
+                order.items.create(
+                    product=product,
+                    name=product.name,
+                    quantity=1,
+                    regular_price=100,
+                    unit_price=100,
+                    line_total=100,
+                )
+
+        for number in range(1, 7):
+            sell(products[number], number)
+        sell(products[0], 8, status="returned")
+        sell(hidden, 9)
         response = self.client.get(reverse("home"))
-        self.assertEqual(response.context["best_selling_products"], products[:5])
+        self.assertEqual(response.context["best_selling_products"], products[6:1:-1])
+        self.assertContains(response, "Best Selling")
         self.assertContains(response, 'data-id="live-')
         best_selling_html = render_to_string(
             "catalog/home02/dynamic/best-selling.html",

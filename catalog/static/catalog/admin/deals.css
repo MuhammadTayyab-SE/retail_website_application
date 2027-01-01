@@ -7,6 +7,9 @@
 
 .deal-list-identity { display:flex; align-items:center; gap:12px; }
 .deal-list-identity>span:last-child { min-width:0; }
+.deal-image-preview { display:block; width:max-content; margin-bottom:8px; }
+.deal-image-preview img { display:block; max-height:120px; border:1px solid #e1ebe5; border-radius:9px; object-fit:contain; }
+.deal-image-remove { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
 .deal-list-thumb,.deal-list-fallback {
   display:grid; width:44px; height:44px; flex:0 0 44px; place-items:center; border-radius:9px;
   background:#edf5ef; object-fit:cover; color:#237044; font-size:17px; font-weight:700;

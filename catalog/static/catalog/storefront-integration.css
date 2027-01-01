@@ -311,6 +311,14 @@ body.woocommerce ul.products li.product .storefront-product-card .product-title 
   .storefront-nav > .storefront-nav__weekly { display: none; }
 }
 @media (max-width: 991px) {
+  /* A small button in the corner stays clear of product pictures, hearts and text. */
+  #rtsb-cart-float-menu.right_center {
+    top: auto; right: 12px; bottom: 12px; transform: none; display: grid; place-items: center;
+    box-sizing: border-box; width: 60px; min-width: 0; height: 60px; padding: 0; border-radius: 50%;
+  }
+  #rtsb-cart-float-menu .rtsb-cart-float-inner { min-width: 0; padding: 0; }
+  #rtsb-cart-float-menu .storefront-cart-icon { width: 24px; height: 24px; }
+  #rtsb-cart-float-menu .cart-number-wrapper { margin: 0; font-size: 11px; line-height: 1.2; white-space: nowrap; }
   .storefront-utility__slogan { display: none; }
   .storefront-brand b { font-size: 32px; }
   .storefront-brand__mark { width: 39px; height: 39px; }

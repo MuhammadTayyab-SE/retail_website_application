@@ -1,6 +1,7 @@
 """Order tracking inside the existing retailer administration workspace."""
 
 import csv
+import re
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 from io import StringIO
@@ -29,6 +30,7 @@ from access.models import AuditEvent
 from catalog.models import StorefrontSettings
 from checkout.fulfilment import (
     FAILED_ORDER_STATUSES,
+    NOT_SOLD_STATUSES,
     ORDER_STATUSES,
     PRE_DISPATCH_CANCELLATION_STATUSES,
     STATUS_PATHS,
@@ -60,7 +62,6 @@ DISTANCE_REVIEW = Q(status="delivery_review") | Q(
     policy_snapshot__distance_verification="manual",
     policy_snapshot__delivery_radius_km__isnull=False,
 ) & ~Q(policy_snapshot__delivery_radius_km=None)
-CASH_COLLECTION_CLOSED_STATUSES = {"cancelled", "rejected", "returned"}
 QUEUE_FILTERS = {
     "fulfillment": Q(
         status__in=["placed", "confirmed", "processing", "ready_for_dispatch", "ready_for_pickup"]
@@ -76,7 +77,7 @@ QUEUE_FILTERS = {
             *FAILED_ORDER_STATUSES,
         ]
     ),
-    "payments": Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
+    "payments": Q(payment_status="unpaid") & ~Q(status__in=NOT_SOLD_STATUSES),
     "attention": DISTANCE_REVIEW | Q(status__in=FAILED_ORDER_STATUSES | {"cancelled", "rejected"}),
 }
 STORE_TIMEZONE = ZoneInfo("Asia/Karachi")
@@ -400,7 +401,10 @@ def _filtered_orders(request, section):
                 KT("contact__last_name"),
                 output_field=CharField(),
             ),
-        ).filter(
+        )
+        # Phones are stored like +923011112222, but staff type them like 0301 1112222.
+        phone = re.sub(r"[ ().+-]", "", term).lstrip("0")
+        orders = orders.filter(
             Q(
                 reference__icontains=term.upper()
                 .removeprefix("SHR-")
@@ -409,7 +413,7 @@ def _filtered_orders(request, section):
             )
             | Q(customer_name__icontains=term)
             | Q(contact__email__icontains=term)
-            | Q(contact__phone__icontains=term)
+            | (Q(contact__phone__icontains=phone) if phone.isdecimal() else Q())
             | Q(address__city__icontains=term)
             | Q(coupon_snapshot__code__icontains=term)
         )
@@ -435,19 +439,19 @@ def _order_summary(orders):
         paid=Count("pk", filter=Q(payment_status="paid")),
         unpaid=Count(
             "pk",
-            filter=Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
+            filter=Q(payment_status="unpaid") & ~Q(status__in=NOT_SOLD_STATUSES),
         ),
         review=Count("pk", filter=DISTANCE_REVIEW),
         failed=Count("pk", filter=Q(status__in=FAILED_ORDER_STATUSES)),
         cancelled=Count("pk", filter=Q(status="cancelled")),
         cod=Count("pk", filter=Q(payment_method="cod")),
-        amount=Sum("total", filter=~Q(status="cancelled"), default=Decimal("0.00")),
+        amount=Sum("total", filter=~Q(status__in=NOT_SOLD_STATUSES), default=Decimal("0.00")),
         coupon_discount=Sum(
-            "coupon_discount", filter=~Q(status="cancelled"), default=Decimal("0.00")
+            "coupon_discount", filter=~Q(status__in=NOT_SOLD_STATUSES), default=Decimal("0.00")
         ),
         unpaid_amount=Sum(
             "total",
-            filter=Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
+            filter=Q(payment_status="unpaid") & ~Q(status__in=NOT_SOLD_STATUSES),
             default=Decimal("0.00"),
         ),
         paid_amount=Sum("total", filter=Q(payment_status="paid"), default=Decimal("0.00")),
@@ -459,7 +463,7 @@ def _order_summary(orders):
 def _order_queue(orders, section, payment):
     queue = QUEUE_FILTERS.get(section, Q())
     if section == "payments" and payment == "paid":
-        queue = Q(payment_status="paid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES)
+        queue = Q(payment_status="paid") & ~Q(status__in=NOT_SOLD_STATUSES)
     return orders.filter(queue)
 
 
@@ -641,6 +645,11 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
             revision = _latest_order_status_event(order)
         status_form.fields["expected_status_event"].initial = revision
     for event in events:
+        if event.action == "order_placed" or (order.user_id and event.actor_id == order.user_id):
+            name = f"{order.contact.get('first_name', '')} {order.contact.get('last_name', '')}"
+            event.actor_label = f"{name.strip()} ({'customer' if event.actor_id else 'guest'})"
+        else:
+            event.actor_label = event.actor_name or "Store staff"
         event.summary = (
             (
                 "Status: "
@@ -682,7 +691,7 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
         "can_collect_cash": request.user.has_perm("checkout.change_order")
         and order.payment_method in {"cod", "bank_transfer"}
         and order.payment_status == "unpaid"
-        and order.status not in CASH_COLLECTION_CLOSED_STATUSES,
+        and order.status not in NOT_SOLD_STATUSES,
         "order_activity": events,
         "can_update_order": request.user.has_perm("checkout.change_order")
         and bool(status_form.fields["status"].choices),
@@ -805,7 +814,7 @@ def order_payment(request, object_id):
     if (
         order.payment_method not in {"cod", "bank_transfer"}
         or order.payment_status != "unpaid"
-        or order.status in CASH_COLLECTION_CLOSED_STATUSES
+        or order.status in NOT_SOLD_STATUSES
     ):
         form.add_error(None, "Only an unpaid order can be marked as paid here.")
     if valid and not form.errors:

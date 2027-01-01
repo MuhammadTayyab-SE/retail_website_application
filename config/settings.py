@@ -82,7 +82,7 @@ LOGIN_REDIRECT_URL = reverse_lazy("admin:index")
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 USE_TZ = True
-TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Karachi"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 MEDIA_ROOT = os.environ.get(

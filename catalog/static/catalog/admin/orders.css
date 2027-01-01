@@ -219,3 +219,6 @@
   .order-settings-page input.orders-boolean-switch { transition: none; }
 }
 .retail-admin .orders-table .orders-coupon { color:var(--accent); font-weight:600; }
+
+.retail-admin .orders-stats .orders-money { white-space:nowrap; }
+@media(max-width:560px) { .retail-admin .orders-stats .orders-money { font-size:clamp(14px,4.6vw,24px); letter-spacing:-.5px; } }

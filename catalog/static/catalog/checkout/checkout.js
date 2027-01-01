@@ -67,7 +67,7 @@
   }
   const draftFields = new Set([
     'email', 'phone', 'phone_region', 'first_name', 'last_name', 'address', 'landmark', 'city',
-    'postal_code', 'notes', 'delivery_method', 'save_address', 'address_label',
+    'postal_code', 'notes', 'delivery_method', 'payment_method', 'save_address', 'address_label',
   ]);
   const draft = JSON.parse(document.querySelector('#checkout-draft-values')?.textContent || '{}');
   const addressChoice = document.querySelector('#checkout-address-choice');

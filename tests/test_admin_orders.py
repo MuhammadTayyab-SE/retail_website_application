@@ -104,6 +104,49 @@ class AdminOrdersTests(TestCase):
             self.client.get(self.url, {"q": "not-present"}).context["order_counts"]["total"], 0
         )
 
+    def test_order_search_understands_phone_numbers_as_staff_type_them(self):
+        self.order.contact["phone"] = "+923011112222"
+        self.order.save(update_fields=["contact"])
+        for term in (
+            "03011112222",
+            "0301-111 2222",
+            "+92 301 1112222",
+            "00923011112222",
+            "1112222",
+        ):
+            with self.subTest(term=term):
+                response = self.client.get(self.url, {"q": term})
+                self.assertEqual(list(response.context["order_page"]), [self.order])
+        response = self.client.get(self.url, {"q": "03019999999"})
+        self.assertEqual(list(response.context["order_page"]), [])
+
+    def test_order_value_leaves_out_orders_that_were_not_sold(self):
+        for status, amount in (
+            ("delivered", self.order.total),
+            ("cancelled", 0),
+            ("rejected", 0),
+            ("returned", 0),
+        ):
+            with self.subTest(status=status):
+                Order.objects.filter(pk=self.order.pk).update(status=status)
+                counts = self.client.get(self.url).context["order_counts"]
+                self.assertEqual(counts["amount"], amount)
+
+    def test_order_activity_names_the_customer_and_paid_orders_say_so(self):
+        AuditEvent.objects.create(
+            action="order_placed",
+            module="checkout.order",
+            target_id=str(self.order.pk),
+            details={"to": "placed"},
+        )
+        response = self.client.get(self.detail)
+        self.assertEqual(response.context["order_activity"][0].actor_label, "Test Customer (guest)")
+        self.assertContains(response, "Amount payable")
+        Order.objects.filter(pk=self.order.pk).update(payment_status="paid")
+        response = self.client.get(self.detail)
+        self.assertContains(response, "Amount paid")
+        self.assertNotContains(response, "Amount payable")
+
     def test_dates_use_pakistan_time_and_filters_validate(self):
         from datetime import datetime, timezone
 

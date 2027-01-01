@@ -314,6 +314,11 @@ class ProductForm(StockSettingsForm):
             self.fields["inventory_type"].initial = Product.InventoryType.EACH
             if not self._creating:
                 self.fields["inventory_type"].disabled = True
+                if not self.instance.inventory_type:
+                    # Older products have no saved type; show how they are sold.
+                    self.fields["inventory_type"].choices = [
+                        ("", self.variant.get_inventory_unit_display().capitalize())
+                    ]
         if "unit" in self.fields and (
             self.instance.inventory_type
             or (self._creating and self.data.get("inventory_type") in Product.InventoryType.values)

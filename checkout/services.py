@@ -238,7 +238,7 @@ def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
                 "inventory_unit": variant.inventory_unit,
                 "name": (
                     variant.product.name
-                    if variant.is_default
+                    if variant.is_default and variant.label == "Standard"
                     else f"{variant.product.name} ({variant.label})"
                 ),
                 "sku": variant.sku,
@@ -421,7 +421,7 @@ def policy_totals(
     lines, policy, city="", delivery_method="delivery", *, enforce_rules=True, coupon=None
 ):
     if not policy or not policy.enabled:
-        raise CheckoutError("Checkout is not available until delivery rules are configured.")
+        raise CheckoutError("Checkout is not available right now. Please contact the store.")
     if delivery_method not in ("delivery", "pickup"):
         raise CheckoutError("This delivery option is not available.")
     pickup = delivery_method == "pickup"

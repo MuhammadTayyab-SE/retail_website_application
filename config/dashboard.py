@@ -6,6 +6,7 @@ from django.db.models.functions import Coalesce, TruncDate, TruncMonth
 from django.utils import timezone
 
 from catalog.models import Product, ProductVariant
+from checkout.fulfilment import NOT_SOLD_STATUSES
 from checkout.models import Order, OrderItem
 
 STORE_TIMEZONE = ZoneInfo("Asia/Karachi")
@@ -24,7 +25,7 @@ def _sales_summary(start, end, monthly):
     start_at = datetime.combine(start, time.min, STORE_TIMEZONE)
     end_at = datetime.combine(end, time.min, STORE_TIMEZONE)
     previous_start = start_at - timedelta(days=(end - start).days)
-    orders = Order.objects.exclude(status="cancelled")
+    orders = Order.objects.exclude(status__in=NOT_SOLD_STATUSES)
     current = orders.filter(created_at__gte=start_at, created_at__lt=end_at)
     previous = orders.filter(created_at__gte=previous_start, created_at__lt=start_at).aggregate(
         orders=Count("pk"),
@@ -33,7 +34,7 @@ def _sales_summary(start, end, monthly):
     )
     items = OrderItem.objects.filter(
         order__created_at__gte=start_at, order__created_at__lt=end_at
-    ).exclude(order__status="cancelled")
+    ).exclude(order__status__in=NOT_SOLD_STATUSES)
     if monthly:
         order_date = TruncMonth("created_at", tzinfo=STORE_TIMEZONE, output_field=DateField())
         buckets = [

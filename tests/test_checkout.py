@@ -277,7 +277,7 @@ class CheckoutTests(TestCase):
     def test_missing_policy_disables_checkout_without_seeding_defaults(self):
         DeliveryPolicy.objects.all().delete()
         response = self.client.get(reverse("checkout"))
-        self.assertContains(response, "until delivery rules are configured")
+        self.assertContains(response, "Checkout is not available right now")
         self.assertContains(response, "checkout/checkout.css")
         self.assertEqual(self.quote().status_code, 400)
         self.assertFalse(DeliveryPolicy.objects.exists())
@@ -938,6 +938,26 @@ class CheckoutTests(TestCase):
         self.assertEqual(form["payment_transaction_id"].value(), "TXN-BACK")
         self.assertEqual(form["billing_address"].value(), "9 Billing Road")
         self.assertFalse(form["billing_same_as_delivery"].value())
+
+    def test_payment_choice_is_kept_after_a_reload_while_it_is_offered(self):
+        self.enable_bank_transfer()
+        self.client.post(
+            reverse("checkout-draft"),
+            {"payment_method": "bank_transfer"},
+            content_type="application/json",
+        )
+        form = self.client.get(reverse("checkout")).context["form"]
+        self.assertEqual(form["payment_method"].value(), "bank_transfer")
+        DeliveryPolicy.objects.update(bank_transfer_enabled=False)
+        form = self.client.get(reverse("checkout")).context["form"]
+        self.assertEqual(form["payment_method"].value(), "cod")
+
+    def test_default_pack_size_is_named_on_the_order(self):
+        ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(
+            package_content="1 L"
+        )
+        self.assertEqual(self.place(self.payload()).status_code, 200)
+        self.assertEqual(OrderItem.objects.get().name, "Checkout milk (1 L)")
 
     def test_review_requires_draft_and_shows_refreshed_quote_message(self):
         self.assertRedirects(self.client.get(reverse("checkout-review")), reverse("checkout"))

@@ -130,6 +130,11 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
   color: #42544b;
   line-height: 1.75;
 }
+.storefront-policy-page__content h2 { margin: 30px 0 10px; color: #253a30; font-size: 21px; line-height: 1.35; }
+.storefront-policy-page__content h3 { margin: 22px 0 8px; color: #253a30; font-size: 17px; }
+.storefront-policy-page__content > :first-child { margin-top: 0; }
+.storefront-policy-page__content ul { margin: 0 0 16px; padding-inline-start: 22px; }
+.storefront-policy-page__content li { margin: 4px 0; list-style: disc; }
 .storefront-policy-page__unpublished {
   color: #66736d;
 }
@@ -333,12 +338,6 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
   background: transparent;
   border: 0;
   font-size: 28px;
-}
-.snapshot-preview-note {
-  border-top: 1px solid #e1e1e1;
-  padding-top: 16px;
-  font-size: 13px;
-  color: #757985;
 }
 #snapshot-status {
   position: fixed;

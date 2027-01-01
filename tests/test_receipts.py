@@ -89,10 +89,14 @@ class ReceiptTests(TestCase):
     def test_item_columns_distinguish_original_discounted_and_line_prices(self):
         url = reverse("checkout-confirmation", args=[self.order.public_id])
         html = self.client.get(url).content.decode()
-        self.assertInHTML('<td class="receipt-original-price">PKR 100.00</td>', html)
+        self.assertInHTML(
+            '<td data-label="Original price" class="receipt-original-price">PKR 100.00</td>', html
+        )
         self.assertNotIn("<del>", html)
-        self.assertInHTML('<td class="receipt-discount-price">PKR 75.00</td>', html)
-        self.assertInHTML("<td><strong>PKR 150.00</strong></td>", html)
+        self.assertInHTML(
+            '<td data-label="Price after deal" class="receipt-discount-price">PKR 75.00</td>', html
+        )
+        self.assertInHTML('<td data-label="Line total"><strong>PKR 150.00</strong></td>', html)
         ProductVariant.objects.filter(pk=self.product.default_variant.pk).update(is_on_sale=False)
         items = [{"id": f"live-{self.product.pk}:{self.product.default_variant.pk}", "quantity": 2}]
         lines = priced_items(items)
@@ -101,9 +105,11 @@ class ReceiptTests(TestCase):
         html = self.client.get(
             reverse("checkout-confirmation", args=[regular_order.public_id])
         ).content.decode()
-        self.assertInHTML('<td class="receipt-original-price">PKR 100.00</td>', html)
-        self.assertInHTML('<td class="receipt-no-deal">-</td>', html)
-        self.assertInHTML("<td><strong>PKR 200.00</strong></td>", html)
+        self.assertInHTML(
+            '<td data-label="Original price" class="receipt-original-price">PKR 100.00</td>', html
+        )
+        self.assertInHTML('<td data-label="Price after deal" class="receipt-no-deal">-</td>', html)
+        self.assertInHTML('<td data-label="Line total"><strong>PKR 200.00</strong></td>', html)
         text = "\n".join(
             page.extract_text() for page in PdfReader(receipt_pdf(regular_order)).pages
         )

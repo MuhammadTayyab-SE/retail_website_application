@@ -473,6 +473,26 @@ class DealTests(TestCase):
             self.assertEqual(banner["Content-Type"], "image/png")
             self.assertTrue(b"".join(banner.streaming_content).startswith(b"\x89PNG"))
 
+    def test_admin_shows_deal_pictures_to_staff_even_when_the_deal_is_off(self):
+        from tests.test_products import photo_file
+
+        photo = self.deal.photos.create(image=photo_file(), is_primary=True)
+        self.addCleanup(photo.image.delete, save=False)
+        Deal.objects.filter(pk=self.deal.pk).update(is_active=False)
+        url = reverse("admin:catalog_deal_photo", args=[photo.pk])
+        self.assertNotEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(
+            get_user_model().objects.create_superuser("pictures", password="Synthetic-only")
+        )
+        for page in (
+            reverse("admin:catalog_deal_changelist"),
+            reverse("admin:catalog_deal_change", args=[self.deal.pk]),
+        ):
+            self.assertContains(self.client.get(page), f'src="{url}"')
+        image = self.client.get(url)
+        self.assertEqual(image["Content-Type"], "image/png")
+        self.assertTrue(b"".join(image.streaming_content).startswith(b"\x89PNG"))
+
     def test_banner_never_links_to_a_deal_that_is_switched_off(self):
         hidden = Deal.objects.create(
             name="Hidden pack", slug="hidden-pack", fixed_price=1, is_active=False

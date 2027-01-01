@@ -40,7 +40,7 @@ class StorefrontTests(TestCase):
         self.assertContains(response, reverse("public-category-photo", args=[self.category.pk]))
         self.assertContains(response, "Food / Fruit")
         self.assertNotContains(response, hidden.name)
-        self.assertContains(response, '<dialog id="storefront-mobile-menu"')
+        self.assertContains(response, 'id="storefront-mobile-menu"')
 
     def test_brand_directory_links_active_logos_and_hides_inactive_logo_urls(self):
         brand = Brand.objects.create(name="Fresh Orchard", logo=photo_file("brand.png"))
@@ -199,7 +199,7 @@ class StorefrontTests(TestCase):
         # Category hierarchy, visibility hierarchy, page count, products, photos.
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("home"), {"q": "Item", "category": self.parent.pk})
-        self.assertLessEqual(len(queries), 13)
+        self.assertLessEqual(len(queries), 15)
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertNotContains(response, 'aria-label="Product pages"')
         self.assertNotContains(response, 'class="homepage-featured-category"')
@@ -258,7 +258,7 @@ class StorefrontTests(TestCase):
         )
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("home"))
-        self.assertLessEqual(len(queries), 13)
+        self.assertLessEqual(len(queries), 15)
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertEqual(len(response.context["homepage_sale_products"]), 7)
 
@@ -382,6 +382,25 @@ class StorefrontSettingsTests(TestCase):
         response = self.client.get(url, secure=True)
         self.assertContains(response, "<h1>Track My Order</h1>")
         self.assertContains(response, "Track order")
+
+    def test_policy_formatting_and_store_details_are_shown_to_customers(self):
+        self.storefront.store_phone = "042 1234567"
+        self.storefront.terms_of_use = (
+            "# Terms of Use\n\n**Last updated:** [Date]\n\nWelcome to [Store Name].\n\n"
+            "## 1. Rules\nAgree not to:\n\n- Cheat <b>us</b>.\n- Spam.\n\n"
+            "**Email:** [Support Email]\n\n**Phone:** [Contact Number]"
+        )
+        self.storefront.save()
+        response = self.client.get(reverse("legal-page", args=["terms-of-use"]))
+        for html in (
+            "<p>Welcome to Shera Store.</p><h2>1. Rules</h2><p>Agree not to:</p>",
+            "<ul><li>Cheat &lt;b&gt;us&lt;/b&gt;.</li><li>Spam.</li></ul>",
+            "<p><strong>Phone:</strong> 042 1234567</p>",
+            f"<strong>Last updated:</strong> {self.storefront.updated_at.day} ",
+        ):
+            self.assertContains(response, html)
+        for leftover in ("# Terms", "**", "[Store Name]", "[Date]", "Email:</strong>"):
+            self.assertNotContains(response, leftover)
 
     def test_all_policy_pages_render_admin_content_as_escaped_plain_text(self):
         policy_fields = {

@@ -5,6 +5,7 @@ from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from access.models import AuditEvent, Role, WorkerProfile
 from catalog.models import Category
@@ -78,8 +79,8 @@ class ManagementScreenTests(TestCase):
                 "actor_name": "worker",
                 "outcome": "success",
                 "module": "catalog.category",
-                "occurred_at__date__gte": event.occurred_at.date().isoformat(),
-                "occurred_at__date__lte": event.occurred_at.date().isoformat(),
+                "occurred_at__date__gte": timezone.localdate(event.occurred_at).isoformat(),
+                "occurred_at__date__lte": timezone.localdate(event.occurred_at).isoformat(),
             },
         )
         self.assertEqual(response.status_code, 200)

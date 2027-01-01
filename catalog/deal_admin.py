@@ -6,16 +6,17 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.http import HttpResponseRedirect, JsonResponse
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.decorators import method_decorator
 from django.utils.html import format_html
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 
 from catalog.forms import validate_photo_upload
 from catalog.models import Deal, DealItem, DealPhoto, DealSettings, ProductVariant
 from catalog.pricing import rounded_money
+from catalog.views import deal_image_response
 from config.admin import site
 from config.admin_lists import (
     list_filter,
@@ -24,6 +25,23 @@ from config.admin_lists import (
     status_filter,
     status_stats,
 )
+
+
+class DealImageInput(forms.ClearableFileInput):
+    """Show the saved image through an admin page, because uploads have no public address."""
+
+    template_name = "catalog/widgets/deal_image.html"
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        if self.is_initial(value):
+            photo = value.instance
+            context["preview_url"] = (
+                reverse("admin:catalog_deal_photo", args=[photo.pk])
+                if isinstance(photo, DealPhoto)
+                else reverse("admin:deal-settings-banner")
+            )
+        return context
 
 
 class DealForm(forms.ModelForm):
@@ -113,6 +131,9 @@ class DealItemInline(admin.TabularInline):
 
 
 class DealPhotoForm(forms.ModelForm):
+    class Meta:
+        widgets = {"image": DealImageInput(attrs={"accept": "image/jpeg,image/png,image/webp"})}
+
     def clean_image(self):
         return validate_photo_upload(self.cleaned_data["image"])
 
@@ -187,6 +208,7 @@ class DealSettingsForm(forms.ModelForm):
         widgets = {
             "maximum_displayed_deals": forms.NumberInput(attrs={"min": 1}),
             "enabled": forms.CheckboxInput(attrs={"role": "switch", "class": "deal-switch"}),
+            "vertical_banner": DealImageInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
         }
 
 
@@ -300,7 +322,17 @@ class DealAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.pricing_preview),
                 name="catalog_deal_pricing_preview",
             ),
+            path(
+                "photos/<int:pk>/",
+                self.admin_site.admin_view(require_safe(self.photo_view)),
+                name="catalog_deal_photo",
+            ),
         ] + super().get_urls()
+
+    def photo_view(self, request, pk):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        return deal_image_response(get_object_or_404(DealPhoto, pk=pk).image)
 
     @method_decorator(require_POST)
     def pricing_preview(self, request):
@@ -360,17 +392,10 @@ class DealAdmin(admin.ModelAdmin):
         if photo:
             return format_html(
                 '<img src="{}" alt="{}" class="deal-admin-thumb">',
-                photo.image.url,
+                reverse("admin:catalog_deal_photo", args=[photo.pk]),
                 photo.alt_text or obj.name,
             )
         return "No image"
-
-    @admin.display(description="Image URL")
-    def deal_image_url(self, obj):
-        photos = list(obj.photos.all())
-        photo = next((photo for photo in photos if photo.is_primary), None)
-        photo = photo or next(iter(photos), None)
-        return photo.image.url if photo else ""
 
     @admin.display(description="Items")
     def item_count(self, obj):
@@ -406,6 +431,17 @@ class DealAdmin(admin.ModelAdmin):
 
 
 @site.admin_view
+@require_safe
+def deal_settings_banner(request):
+    if not (
+        request.user.has_perm("catalog.view_dealsettings")
+        or request.user.has_perm("catalog.change_dealsettings")
+    ):
+        raise PermissionDenied
+    settings = get_object_or_404(DealSettings.objects.exclude(vertical_banner=""), pk=1)
+    return deal_image_response(settings.vertical_banner)
+
+
 def deal_settings(request):
     can_change = request.user.has_perm("catalog.change_dealsettings")
     if not can_change and (

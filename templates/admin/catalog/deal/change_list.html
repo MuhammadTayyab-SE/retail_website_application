@@ -3,7 +3,7 @@
 {% block bodyclass %}{{ block.super }} retail-deal-list retail-management-list{% endblock %}
 {% block responsive %}
   {{ block.super }}
-  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=8">
   <link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=6">
 {% endblock %}
 {% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
@@ -34,7 +34,7 @@
       <tr>
         <th scope="row" data-card="title"><span class="deal-list-identity">
           {% with photo=item.primary_photo %}
-            {% if photo %}<img class="deal-list-thumb" src="{{ photo.image.url }}" alt="">{% else %}<span class="deal-list-fallback" aria-hidden="true">{{ item.name|first|upper }}</span>{% endif %}
+            {% if photo %}<img class="deal-list-thumb" src="{% url 'admin:catalog_deal_photo' photo.pk %}" alt="">{% else %}<span class="deal-list-fallback" aria-hidden="true">{{ item.name|first|upper }}</span>{% endif %}
           {% endwith %}
           <span><strong>{{ item.name }}</strong><small>{{ item.slug }}</small></span>
         </span></th>

@@ -21,7 +21,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from checkout.fulfilment import ORDER_STATUSES
+from checkout.fulfilment import NOT_SOLD_STATUSES, ORDER_STATUSES
 from checkout.models import order_quantity_summary
 from checkout.services import rounded_money
 
@@ -66,6 +66,12 @@ def receipt_details(order):
         payment_status = "Not verified"
     else:
         payment_status = order.payment_status.replace("_", " ").capitalize()
+    if order.payment_status == "paid":
+        amount_label = "Amount paid"
+    elif order.status in NOT_SOLD_STATUSES:
+        amount_label = "Order total"
+    else:
+        amount_label = "Amount payable"
     return {
         "items": lines,
         "gross_subtotal": gross,
@@ -78,6 +84,7 @@ def receipt_details(order):
         "fulfillment": "Store Pickup" if pickup else "Standard Home Delivery",
         "payment": payment,
         "payment_status": payment_status,
+        "amount_label": amount_label,
         "transaction_id": order.payment_transaction_id if bank_transfer else "",
         "status": (
             "Pending delivery-distance review"
@@ -278,7 +285,7 @@ def receipt_pdf(order):
             "Free (PKR 0.00)" if order.delivery_fee == 0 else money(order.delivery_fee),
         ),
         ("Tax", money(order.tax)),
-        ("Amount payable", money(order.total)),
+        (data["amount_label"], money(order.total)),
     ]
     totals = Table(
         [[paragraph(title), paragraph(value, right)] for title, value in amounts],

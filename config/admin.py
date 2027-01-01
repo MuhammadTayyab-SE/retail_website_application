@@ -241,7 +241,7 @@ class RetailAdminSite(AdminSite):
 
     def get_urls(self):
         from catalog import stock_admin
-        from catalog.deal_admin import deal_settings
+        from catalog.deal_admin import deal_settings, deal_settings_banner
         from checkout import admin_views
 
         return [
@@ -319,6 +319,11 @@ class RetailAdminSite(AdminSite):
                 "settings/deals/",
                 deal_settings,
                 name="deal-settings",
+            ),
+            path(
+                "settings/deals/banner/",
+                self.admin_view(deal_settings_banner),
+                name="deal-settings-banner",
             ),
             path("settings/", self.admin_view(self.settings_view), name="settings"),
         ] + super().get_urls()

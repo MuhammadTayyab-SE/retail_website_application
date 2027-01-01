@@ -8,7 +8,9 @@ from django.db.models import (
     Exists,
     F,
     IntegerField,
+    OuterRef,
     Q,
+    Subquery,
     Value,
     When,
     Window,
@@ -35,7 +37,9 @@ from catalog.models import (
     ProductPhoto,
     StorefrontSettings,
 )
-from catalog.storefront_pages import POLICY_PAGES_BY_SLUG
+from catalog.storefront_pages import POLICY_PAGES_BY_SLUG, policy_html
+from checkout.fulfilment import NOT_SOLD_STATUSES
+from checkout.models import DeliveryPolicy, OrderItem
 from config.admin import site
 from config.admin_lists import list_filter
 
@@ -153,20 +157,33 @@ def home02(request):
     featured = list(page)
     trending = list(products.order_by(F("created_at").desc(nulls_last=True), "-pk")[:6])
     sale_products = list(products.with_selling_price().filter(display_on_sale=True)[:7])
-    # Sales history is not recorded yet; use a stable live-catalog fallback.
-    best_selling_products = featured[:5] if page.number == 1 else list(products[:5])
+    best_selling_products = list(
+        products.with_selling_stock()
+        .annotate(
+            times_sold=Subquery(
+                OrderItem.objects.filter(product=OuterRef("pk"))
+                .exclude(order__status__in=NOT_SOLD_STATUSES)
+                .order_by()
+                .values("product")
+                .annotate(total=Count("order", distinct=True))
+                .values("total")
+            )
+        )
+        .filter(times_sold__gt=0, selling_stock__gt=0)
+        .order_by("-times_sold", "name", "pk")[:5]
+    )
     banners = {
         key.replace(".", "_"): cards
         for key, cards in resolve_banners(categories, known_products=any(counts.values())).items()
     }
-    top_rated_products = list(products.order_by("?")[:5])
+    more_products = list(products.order_by("?")[:5])
     prefetch_related_objects(
         [
             *featured,
             *trending,
             *sale_products,
             *best_selling_products,
-            *top_rated_products,
+            *more_products,
         ],
         VARIANTS_WITH_STOCK,
     )
@@ -174,7 +191,7 @@ def home02(request):
         *featured,
         *trending,
         *sale_products,
-        *top_rated_products,
+        *more_products,
     ]:
         product.homepage_category = root_categories[product.category_id]
     context = {
@@ -205,10 +222,11 @@ def home02(request):
         "homepage_sale_products": sale_products,
         "best_selling_products": best_selling_products,
         "banners": banners,
+        "delivery_policy": DeliveryPolicy.objects.filter(pk=1).first(),
         "homepage_news": HomepageNews.objects.filter(
             ~Exists(HomepageNewsSettings.objects.filter(pk=1, enabled=False)), is_active=True
         ).values_list("text", flat=True),
-        "homepage_top_rated_products": top_rated_products,
+        "homepage_more_products": more_products,
         "page_obj": page,
         "query": query,
         "selected": selected,
@@ -488,7 +506,7 @@ def legal_page(request, slug):
         "catalog/storefront/policy_page.html",
         {
             "page_title": page["title"],
-            "policy_content": getattr(storefront, page["field"]),
+            "policy_content": policy_html(getattr(storefront, page["field"]), storefront),
             "storefront": storefront,
         },
     )

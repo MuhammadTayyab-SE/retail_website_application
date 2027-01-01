@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=119">
   <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=15">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
-  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=16"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=75"></script>
+  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=17"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="checkout-page">
@@ -50,7 +50,7 @@
         <progress id="checkout-delivery-progress-bar" class="sr-only" max="100" value="0" aria-labelledby="checkout-delivery-progress-label"></progress>
       </div>
     </div>
-    {% if not checkout_enabled %}<p class="checkout-policy-notice" role="status">Checkout is not available until delivery rules are configured. You can review your details below.</p>{% endif %}
+    {% if not checkout_enabled %}<p class="checkout-policy-notice" role="status">Checkout is not available right now. You can review your details below.</p>{% endif %}
     <form id="checkout-form" method="post" class="checkout-layout" data-checkout-form data-quote-url="{% url 'checkout-quote' %}" data-review-url="{% url 'checkout-review' %}" data-draft-url="{% url 'checkout-draft' %}" data-enabled="{{ checkout_enabled|yesno:'true,false' }}">
       {% csrf_token %}
       {{ form.idempotency_key }}

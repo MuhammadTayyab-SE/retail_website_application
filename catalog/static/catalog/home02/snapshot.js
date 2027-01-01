@@ -345,7 +345,7 @@
       else if (updated) updated.querySelector('[data-cart-action="remove"]').focus();
       else if (list.children.length) list.children[0].querySelector('[data-cart-action="remove"]').focus();
       else cartDrawer.querySelector('.homepage-cart-shopping').focus();
-      status(action === 'remove' ? 'Product removed from preview basket' : 'Preview basket quantity updated');
+      status(action === 'remove' ? 'Product removed from cart' : 'Cart updated');
     });
     cartDrawer.addEventListener('click', event => {
       if (event.target !== cartDrawer) return;
@@ -361,7 +361,7 @@
     cartDrawer.querySelector('.homepage-cart-clear').addEventListener('click', () => {
       if (!editBasket('clear')) return;
       cartDrawer.querySelector('.homepage-cart-shopping').focus();
-      status('Preview basket cleared');
+      status('Cart cleared');
     });
   }
 
@@ -502,7 +502,7 @@
       addBasketItem(item.id, item);
     });
     saveBasket();
-    status('Selected options added to preview basket');
+    status('Selected options added to cart');
   });
 
   function showDialog(heading, description) {
@@ -760,7 +760,7 @@
     slider?.swiper?.update();
     slider?.swiper?.slideTo(0, 0);
     widget.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    status(shown ? `${shown} matching products` : 'No matching preview products. Select All to reset.');
+    status(shown ? `${shown} matching products` : 'No matching products. Select All to reset.');
   }
 
   document.querySelectorAll('.rtsb-filter-button-item:not(a)').forEach(button => {
@@ -789,7 +789,7 @@
       }
       filterProducts(category, search.value.trim());
     } else {
-      showDialog('Store integration pending', 'This preview does not submit information. The form will be connected during dynamic integration.');
+      showDialog('Not available yet', 'This form is not available on the website yet. Please contact the store.');
     }
   }, true);
 
@@ -845,7 +845,7 @@
           return;
         }
         saveBasket();
-        status('Added bundle deal to preview basket');
+        status('Added bundle deal to cart');
         return;
       }
       // Cached templates and older cards may lack the new data attributes.
@@ -870,7 +870,7 @@
         return;
       }
       saveBasket();
-      status('Added to preview basket');
+      status('Added to cart');
       return;
     }
     if (product && /wishlist/.test(classes)) {

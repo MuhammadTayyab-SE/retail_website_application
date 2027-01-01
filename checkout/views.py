@@ -47,6 +47,7 @@ CHECKOUT_DRAFT_FIELDS = (
     "phone_region",
     *ADDRESS_FIELDS,
     "delivery_method",
+    "payment_method",
     "address_label",
     "save_address",
     "coupon_code",
@@ -167,6 +168,12 @@ def checkout_page(request):
         or (initial["delivery_method"] == "pickup" and not policy.pickup_enabled)
     ):
         initial["delivery_method"] = "delivery" if policy.delivery_enabled else "pickup"
+    if policy and not (
+        policy.bank_transfer_available
+        if initial.get("payment_method") == "bank_transfer"
+        else policy.cash_on_delivery
+    ):
+        initial["payment_method"] = initial_payment
     form_initial = initial.copy()
     if initial.get("phone_region"):
         form_initial["phone"] = (initial.get("phone"), initial["phone_region"])
@@ -228,6 +235,8 @@ def checkout_draft(request):
             draft[name] = value
     if draft.get("delivery_method") not in ("delivery", "pickup"):
         draft.pop("delivery_method", None)
+    if draft.get("payment_method") not in ("cod", "bank_transfer"):
+        draft.pop("payment_method", None)
     selected_address = data.get("selected_address")
     if isinstance(selected_address, str) and len(selected_address) <= 19:
         draft["selected_address"] = selected_address
