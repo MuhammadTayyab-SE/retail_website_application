@@ -7,7 +7,7 @@
   <title>Checkout — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=14">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=15">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
   <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
   <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=16"></script>
@@ -180,11 +180,13 @@
         <div class="checkout-coupon">
           <button type="button" class="checkout-coupon-toggle" id="checkout-coupon-toggle" aria-expanded="false" aria-controls="checkout-coupon-form">
             <i class="fas fa-ticket-alt" aria-hidden="true"></i>
-            <span><strong>Click Here.</strong> Apply Coupon</span>
+            <strong>Have a coupon code?</strong>
+            <span class="checkout-coupon-indicator" aria-hidden="true"></span>
           </button>
           <div id="checkout-coupon-form" class="checkout-coupon-form" hidden>
             <div class="checkout-coupon-row" id="checkout-coupon-entry">
-              <input type="text" id="checkout-coupon-input" placeholder="Enter coupon code" aria-label="Coupon code" aria-describedby="checkout-coupon-message" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false">
+              <label for="checkout-coupon-input">Coupon code</label>
+              <input type="text" id="checkout-coupon-input" placeholder="Enter code" aria-describedby="checkout-coupon-message" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false">
               <button type="button" id="checkout-coupon-apply">Apply</button>
             </div>
             <div class="checkout-coupon-applied" id="checkout-coupon-applied" hidden>

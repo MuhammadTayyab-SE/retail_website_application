@@ -328,6 +328,15 @@ class DealTests(TestCase):
     def test_create_and_edit_admin(self):
         user = get_user_model().objects.create_superuser("editor", password="Synthetic-only")
         self.client.force_login(user)
+        for url in (
+            reverse("admin:catalog_deal_add"),
+            reverse("admin:catalog_deal_change", args=[self.deal.pk]),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'name="_save"')
+                self.assertContains(response, 'name="_addanother"')
+                self.assertNotContains(response, 'name="_continue"')
         fields = {
             "name": "Two groceries",
             "slug": "two-groceries",

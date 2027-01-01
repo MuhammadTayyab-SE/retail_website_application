@@ -250,6 +250,8 @@ class AdminVisualIntegrationTests(TestCase):
 
     def test_category_edit_delete_action_uses_the_shared_destructive_style(self):
         response = self.client.get(reverse("admin:catalog_category_change", args=[self.child.pk]))
+        self.assertContains(response, 'name="_save"')
+        self.assertNotContains(response, 'name="_continue"')
         self.assertContains(response, 'class="deletelink"')
         self.assertContains(response, ".submit-row a.deletelink {")
         self.assertContains(response, "border:1px solid #fecaca")
@@ -317,6 +319,9 @@ class AdminVisualIntegrationTests(TestCase):
             with self.subTest(suffix=suffix):
                 response = self.client.get(reverse("admin:catalog_category_add") + suffix)
                 content = response.content.decode()
+                self.assertContains(response, 'name="_save"')
+                self.assertContains(response, 'name="_addanother"')
+                self.assertNotContains(response, 'name="_continue"')
                 self.assertContains(response, 'class="category-availability-editor"')
                 self.assertContains(response, 'id="id_is_active"')
                 self.assertContains(response, 'class="category-boolean-switch"')
