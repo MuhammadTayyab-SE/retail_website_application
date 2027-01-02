@@ -46,6 +46,7 @@ from checkout.services import (
     restore_returned_order_inventory,
 )
 from config.admin import site
+from notifications.services import order_changed
 
 ORDER_SECTIONS = {
     "overview": ("Orders overview", "Everything happening across your store, at a glance."),
@@ -790,6 +791,7 @@ def order_status(request, object_id):
             },
             request=request,
         )
+        order_changed(order)
         messages.success(request, f"{order.number} updated to {ORDER_STATUSES[order.status]}.")
         return redirect("admin:order-detail", object_id=order.public_id)
     return TemplateResponse(

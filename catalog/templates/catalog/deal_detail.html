@@ -15,7 +15,7 @@
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="deal-detail-page" id="content">
-  <article class="deal-detail-card">
+  <article class="deal-detail-card" data-offer>
     <div class="deal-detail-gallery">
       {% if deal.primary_photo %}
         <img class="deal-main-photo" src="{% url 'deal-photo' deal.primary_photo.pk %}" alt="{{ deal.primary_photo.alt_text|default:deal.name }}">
@@ -37,6 +37,7 @@
       <h1>{{ deal.name }}</h1>
       {% if deal.description %}<p>{{ deal.description }}</p>{% endif %}
       <div class="homepage-deal-prices"><del>PKR {{ deal.original_total|floatformat:2 }}</del><strong>PKR {{ deal.selling_price|floatformat:2 }}</strong></div>
+      {% include 'notifications/countdown.html' with ends_at=deal.ends_at only %}
       <h2>Included items</h2>
       <ul>
       {% for item in deal.items.all %}

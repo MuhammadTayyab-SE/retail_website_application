@@ -26,6 +26,14 @@ def live_settings(app_configs, **kwargs):
         problems.append(
             Warning("Set ADMIN_SIGN_IN_CODES=true to email staff sign-in codes.", id="store.W001")
         )
+    if not settings.PUSH_PRIVATE_KEY:
+        problems.append(
+            Warning(
+                "Set PUSH_PRIVATE_KEY to send browser notifications.",
+                hint="Create one with manage.py create_push_key.",
+                id="store.W002",
+            )
+        )
     return problems
 
 

@@ -15,6 +15,7 @@
       {{ field.label_tag }}
       {% if field.is_readonly %}<div>{{ field.contents }}</div>{% else %}{{ field.field }}{% endif %}
       {{ field.errors }}
+      {% if field.field.name == 'starts_at' or field.field.name == 'ends_at' %}<p class="deal-field-hint" id="{{ field.field.id_for_label }}_helptext">{{ field.field.help_text }}</p>{% endif %}
     </div>
     {% endif %}
   {% endfor %}{% endfor %}

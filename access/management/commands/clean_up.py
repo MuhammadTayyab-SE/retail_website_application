@@ -5,11 +5,14 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from notifications.models import Notification
+
 UNCONFIRMED_DAYS = 7
+NOTIFICATION_DAYS = 90
 
 
 class Command(BaseCommand):
-    help = "Daily clean-up: old sessions, old attempt counts and never confirmed sign-ups."
+    help = "Daily clean-up: old sessions, attempt counts, notifications and unconfirmed sign-ups."
 
     def handle(self, *args, **options):
         call_command("clearsessions")
@@ -25,3 +28,6 @@ class Command(BaseCommand):
         count = unconfirmed.count()
         unconfirmed.delete()
         self.stdout.write(f"Removed {count} sign-ups that were never confirmed.")
+        old = timezone.now() - timedelta(days=NOTIFICATION_DAYS)
+        count, _ = Notification.objects.filter(created_at__lt=old).delete()
+        self.stdout.write(f"Removed {count} old notifications.")

@@ -1,4 +1,4 @@
-<article class="homepage-deal-card" data-deal-id="{{ deal.pk }}">
+<article class="homepage-deal-card" data-offer data-deal-id="{{ deal.pk }}">
   {% with photo=deal.primary_photo %}
   {% if photo %}
     <a class="homepage-deal-image" href="{% url 'deal-detail' deal.slug %}" data-live-catalogue>
@@ -9,6 +9,7 @@
   {% endif %}
   {% endwith %}
   <div class="homepage-deal-content">
+    {% include 'notifications/countdown.html' with ends_at=deal.ends_at only %}
     <h3><a href="{% url 'deal-detail' deal.slug %}" data-live-catalogue>{{ deal.name }}</a></h3>
     {% if deal.description %}<p>{{ deal.description|truncatewords:18 }}</p>{% endif %}
     <p class="homepage-deal-items">{{ deal.items.count }} item{{ deal.items.count|pluralize }}</p>

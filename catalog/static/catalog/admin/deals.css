@@ -32,6 +32,7 @@
 .deal-editor [role=tabpanel] { padding:24px; background:white; border:1px solid #dfe6ee; border-radius:12px; }
 .deal-editor .deal-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
 .deal-editor .deal-field { min-width:0; }
+.deal-field-hint { margin:6px 0 0; color:var(--muted); font-size:12px; line-height:1.5; }
 .deal-field[data-field=description], .deal-option { grid-column:1/-1; }
 .retail-admin.change-form .deal-option { margin:0; }
 .deal-option label { margin:0; padding:0; cursor:pointer; }

@@ -1,4 +1,4 @@
-{% with current=request.resolver_match.url_name namespace=request.resolver_match.namespace %}
+{% load notification_tags %}{% with current=request.resolver_match.url_name namespace=request.resolver_match.namespace %}
 <nav class="customer-account-menu" aria-label="My account">
   {% with name=user.get_full_name|default:user.customer_profile.email %}
     <div class="customer-account-identity">
@@ -23,6 +23,7 @@
   <ul aria-label="Settings">
     <li><a data-live-shop href="{% url 'customer:profile' %}"{% if current == 'profile' or current == 'phone-change' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='user' only %} Personal Information</a></li>
     <li><a data-live-shop href="{% url 'customer:security' %}"{% if current == 'security' or current == 'password-change' or current == 'email-change' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='lock' only %} Security</a></li>
+    <li><a data-live-shop href="{% url 'customer:notifications' %}"{% if current == 'notifications' %} aria-current="page"{% endif %}>{% include 'catalog/storefront/account_icon.html' with icon='bell' only %} Notifications{% unread_count user as unread %}{% if unread %} <span class="notification-count">{{ unread }}<span class="visually-hidden"> unread</span></span>{% endif %}</a></li>
   </ul>
   <form method="post" action="{% url 'customer:logout' %}" data-live-form class="customer-form">
     {% csrf_token %}<button type="submit" data-live-shop>{% include 'catalog/storefront/account_icon.html' with icon='logout' only %} Sign Out</button>

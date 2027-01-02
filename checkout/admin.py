@@ -9,6 +9,7 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 
+from catalog.schedule import ScheduleForm
 from checkout.fulfilment import ORDER_STATUSES
 from checkout.models import Coupon, Order
 from config.admin import site
@@ -44,7 +45,7 @@ def coupon_usage():
         row["counted"] = row["uses"] - row["not_sold"]
     rows.sort(
         key=lambda row: (
-            not ("coupon" in row and row["coupon"].is_active),
+            not ("coupon" in row and row["coupon"].is_live),
             -row["uses"],
             row["code"],
         )
@@ -63,7 +64,7 @@ def use_counts(codes):
     )
 
 
-class CouponForm(forms.ModelForm):
+class CouponForm(ScheduleForm):
     class Meta:
         model = Coupon
         fields = (
@@ -72,6 +73,8 @@ class CouponForm(forms.ModelForm):
             "description",
             "discount_percent",
             "is_active",
+            "starts_at",
+            "ends_at",
             "usage_limit",
             "customer_limit",
         )
@@ -96,7 +99,7 @@ class CouponAdmin(admin.ModelAdmin):
     actions = None
     fieldsets = (
         ("Coupon", {"fields": ("code", "title", "description")}),
-        ("Discount", {"fields": ("discount_percent", "is_active")}),
+        ("Discount", {"fields": ("discount_percent", "is_active", "starts_at", "ends_at")}),
         ("Usage limits", {"fields": ("usage_limit", "customer_limit")}),
     )
 
@@ -138,7 +141,7 @@ class CouponAdmin(admin.ModelAdmin):
                 "selected_code": code,
                 "coupon_codes": sorted(row["code"] for row in rows if row["uses"]),
                 "stats": {
-                    "active": sum("coupon" in row and row["coupon"].is_active for row in rows),
+                    "active": sum("coupon" in row and row["coupon"].is_live for row in rows),
                     "coupons": sum("coupon" in row for row in rows),
                     **{
                         key: sum(row[key] for row in rows)

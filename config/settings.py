@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "catalog",
     "checkout",
     "access.apps.AccessConfig",
+    "notifications.apps.NotificationsConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -86,6 +87,7 @@ if BEHIND_HTTPS_PROXY:
     SECURE_HSTS_SECONDS = _configuration["HSTS_SECONDS"]
 SESSION_COOKIE_SAMESITE = "Lax"
 ADMIN_SIGN_IN_CODES = _configuration["ADMIN_SIGN_IN_CODES"]
+PUSH_PRIVATE_KEY = _configuration["PUSH_PRIVATE_KEY"]
 # Django only prints errors in debug mode. The hosting service keeps what is printed here.
 LOGGING = {
     "version": 1,

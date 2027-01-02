@@ -98,20 +98,6 @@ def _inventory_summary():
     )
 
 
-def attention_count(user):
-    can_view_orders = any(
-        user.has_perm(f"checkout.{action}_order") for action in ("view", "change")
-    )
-    can_view_products = any(
-        user.has_perm(f"catalog.{action}_product") for action in ("view", "change")
-    )
-    count = Order.objects.filter(status="placed").count() if can_view_orders else 0
-    if can_view_products:
-        inventory = _inventory_summary()
-        count += inventory["out_of_stock"] + inventory["low_stock"]
-    return count
-
-
 def dashboard_payload(user, period=None):
     days = {"1": 1, "3": 3, "7": 7, "30": 30, "90": 90, "365": 365}.get(str(period), 1)
     today = timezone.localdate(timezone=STORE_TIMEZONE)

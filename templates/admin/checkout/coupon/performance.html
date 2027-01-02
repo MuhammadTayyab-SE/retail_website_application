@@ -1,6 +1,6 @@
 {% extends "admin/base_site.html" %}
 {% load static tz %}
-{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=10"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=9">{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=10"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=10">{% endblock %}
 {% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=6">{% endblock %}
 {% block content_title %}{% endblock %}
 {% block bodyclass %}{{ block.super }} coupon-performance{% endblock %}
@@ -16,7 +16,7 @@
   <div class="retail-card-heading"><div><h2 id="coupon-list-title">Results by coupon</h2><p>Active coupons first, then most used. Cancelled and rejected orders are not counted.</p></div></div>
   {% if coupon_page %}<div class="list-cards"><table class="coupon-results"><thead><tr><th scope="col">Coupon</th><th scope="col">Uses</th><th scope="col">Discount given</th><th scope="col">Order value</th><th scope="col">Last used</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
   {% for row in coupon_page %}<tr class="{% if row.code == selected_code %}is-selected{% endif %}{% if not row.uses %} is-unused{% endif %}">
-    <th scope="row" data-card="title"><span class="coupon-name"><strong>{{ row.code }}</strong><span class="management-badge{% if not row.coupon.is_active %} neutral{% endif %}">{% if not row.coupon %}Deleted{% elif row.coupon.is_active %}Active{% else %}Inactive{% endif %}</span></span><small>{% if row.coupon %}{{ row.coupon.percent_label }} off &middot; {% endif %}{% firstof row.coupon.title row.title %}</small></th>
+    <th scope="row" data-card="title"><span class="coupon-name"><strong>{{ row.code }}</strong><span class="management-badge{% if not row.coupon.is_live %} neutral{% endif %}">{% if not row.coupon %}Deleted{% else %}{{ row.coupon.schedule_state }}{% endif %}</span></span><small>{% if row.coupon %}{{ row.coupon.percent_label }} off &middot; {% endif %}{% firstof row.coupon.title row.title %}</small></th>
     <td class="coupon-use-cell" data-label="Uses"><strong>{{ row.counted }}</strong>{% if row.coupon.usage_limit %} of {{ row.coupon.usage_limit }}<progress max="{{ row.coupon.usage_limit }}" value="{{ row.counted }}" aria-label="{{ row.code }} uses against its limit"></progress>{% if row.counted >= row.coupon.usage_limit %}<small class="is-full">Limit reached</small>{% endif %}{% endif %}{% if row.not_sold %}<small>Plus {{ row.not_sold }} cancelled or rejected</small>{% endif %}</td>
     <td data-label="Discount given">{% if row.uses %}PKR {{ row.discount|floatformat:2 }}{% else %}&ndash;{% endif %}</td>
     <td data-label="Order value">{% if row.uses %}PKR {{ row.sales|floatformat:2 }}{% else %}&ndash;{% endif %}</td>

@@ -12,6 +12,7 @@ from django.utils import timezone
 from access.models import AttributedModel
 from catalog.inventory import quantity_text
 from catalog.models import ProductVariant
+from catalog.schedule import ScheduledModel, window_constraint
 
 
 class DeliveryPolicy(models.Model):
@@ -141,7 +142,7 @@ class DeliveryPolicy(models.Model):
         ]
 
 
-class Coupon(AttributedModel):
+class Coupon(ScheduledModel, AttributedModel):
     code = models.CharField(
         max_length=40,
         unique=True,
@@ -194,6 +195,7 @@ class Coupon(AttributedModel):
                 condition=models.Q(usage_limit__gte=1) & models.Q(customer_limit__gte=1),
                 name="checkout_coupon_limits_positive",
             ),
+            window_constraint("checkout_coupon_valid_window"),
         ]
 
     def __str__(self):

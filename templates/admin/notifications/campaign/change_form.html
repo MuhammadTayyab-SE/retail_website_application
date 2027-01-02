@@ -1,0 +1,64 @@
+{% extends "admin/change_form.html" %}
+{% load admin_urls static %}
+{% block bodyclass %}{{ block.super }} coupon-form campaign-form{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=25"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=10"><link rel="stylesheet" href="{% static 'notifications/admin.css' %}?v=1">{% endblock %}
+{% block content_title %}<div class="retail-page-heading"><div><span class="retail-eyebrow">MARKETING</span><h1>{% if add %}Add campaign{% else %}{{ original.title }}{% endif %}</h1><p>Tell customers about a coupon, a bundle deal or any other news.</p></div><a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">Back to campaigns</a></div>{% endblock %}
+{% block content_subtitle %}{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block field_sets %}
+{% with form=adminform.form %}
+<section class="retail-card brand-editor">
+  <div class="retail-card-heading"><div><h2>{% if add %}New campaign{% elif has_change_permission %}Edit campaign{% else %}Campaign details{% endif %}</h2><p>{% if original %}Status: {{ original.state }}{% else %}It can start now or at a time you choose.{% endif %}</p></div></div>
+  <div class="brand-editor-body">
+    {% if original %}
+    <dl class="campaign-results">
+      <div><dt>Pop-up shown</dt><dd>{{ original.popup_views }}</dd></div>
+      <div><dt>Button clicked</dt><dd>{{ original.popup_clicks }}</dd></div>
+      <div><dt>Notifications sent</dt><dd>{{ original.pushes_sent }}</dd></div>
+      <div><dt>Emails sent</dt><dd>{{ original.emails_sent }}</dd></div>
+    </dl>
+    {% endif %}
+    {% if add or has_change_permission %}
+    <div class="coupon-panels">
+      <div>
+        <div class="coupon-panel-heading"><h3>Message</h3><p>The words customers read.</p></div>
+        <div class="brand-editor-fields">
+          {% include "retail_admin/brand_field.html" with field=form.title %}
+          {% include "retail_admin/brand_field.html" with field=form.message %}
+          {% include "retail_admin/brand_field.html" with field=form.button_label %}
+        </div>
+      </div>
+      <div>
+        <div class="coupon-panel-heading"><h3>Offer</h3><p>Choose a coupon or a bundle deal you already made, or leave both empty.</p></div>
+        <div class="brand-editor-fields">
+          {% include "retail_admin/brand_field.html" with field=form.coupon %}
+          {% include "retail_admin/brand_field.html" with field=form.deal %}
+          {% include "retail_admin/brand_field.html" with field=form.link %}
+        </div>
+      </div>
+    </div>
+    <div class="coupon-panels">
+      <div>
+        <div class="coupon-panel-heading"><h3>How customers hear about it</h3><p>Notifications and emails only go to customers who agreed to offers.</p></div>
+        <div class="campaign-switches">
+          {% include "retail_admin/switch_row.html" with field=form.show_popup %}
+          {% include "retail_admin/brand_field.html" with field=form.audience %}
+          {% include "retail_admin/switch_row.html" with field=form.send_push %}
+          {% include "retail_admin/switch_row.html" with field=form.send_email %}
+        </div>
+      </div>
+      <div>
+        <div class="coupon-panel-heading"><h3>Time</h3><p>Customers see a countdown when there is an end time.</p></div>
+        {% include "retail_admin/switch_row.html" with field=form.is_active %}
+        <div class="brand-editor-fields coupon-limits coupon-schedule">{% include "retail_admin/brand_field.html" with field=form.starts_at %}{% include "retail_admin/brand_field.html" with field=form.ends_at %}</div>
+      </div>
+    </div>
+    {% else %}
+    <dl class="brand-readonly"><dt>Title</dt><dd>{{ original.title }}</dd><dt>Message</dt><dd>{{ original.message }}</dd><dt>Coupon</dt><dd>{{ original.coupon.code|default:"None" }}</dd><dt>Bundle deal</dt><dd>{{ original.deal.name|default:"None" }}</dd><dt>Page to open</dt><dd>{{ original.target_url }}</dd></dl>
+    <dl class="brand-readonly"><dt>Pop-up</dt><dd>{% if original.show_popup %}{{ original.get_audience_display }}{% else %}Off{% endif %}</dd><dt>Browser notification</dt><dd>{{ original.send_push|yesno:"On,Off" }}</dd><dt>Email</dt><dd>{{ original.send_email|yesno:"On,Off" }}</dd><dt>Starts</dt><dd>{{ original.starts_at|date:"j M Y, g:i A"|default:"Right away" }}</dd><dt>Ends</dt><dd>{{ original.ends_at|date:"j M Y, g:i A"|default:"No end" }}</dd></dl>
+    {% endif %}
+  </div>
+</section>
+{% endwith %}
+{% endblock %}
+{% block submit_buttons_bottom %}<div class="brand-form-actions">{% if has_delete_permission and original %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'delete' original.pk %}">Delete</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">{% if add or has_change_permission %}Cancel{% else %}Back to campaigns{% endif %}</a>{% if add or has_change_permission %}<button type="submit" name="_save" class="button brand-submit">Save</button>{% endif %}</div>{% endblock %}

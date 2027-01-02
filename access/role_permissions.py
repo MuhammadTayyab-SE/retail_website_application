@@ -31,6 +31,7 @@ GROUPS = [
             "dealitem": "Bundle deal products",
             "dealphoto": "Bundle deal photos",
             "coupon": "Coupons",
+            "campaign": "Campaigns",
         },
     ),
     (

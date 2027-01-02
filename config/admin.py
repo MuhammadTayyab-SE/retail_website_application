@@ -11,7 +11,8 @@ from access.customer_auth import clear_sign_in_attempts, sign_in_allowed
 from access.models import WorkerProfile
 from config.admin_menu import settings_panels
 from config.admin_sign_in import AdminPasswordView, admin_sign_in_code
-from config.dashboard import attention_count, dashboard_payload
+from config.dashboard import dashboard_payload
+from notifications.services import sign_in_blocked
 
 
 @require_GET
@@ -28,6 +29,7 @@ class RetailAdminAuthenticationForm(AdminAuthenticationForm):
     def clean(self):
         username = self.cleaned_data.get("username")
         if username and not sign_in_allowed(self.request, "admin-login", username):
+            sign_in_blocked()
             raise ValidationError("Too many sign-in attempts. Try again in 15 minutes.")
         cleaned = super().clean()
         if username:
@@ -83,8 +85,10 @@ class RetailAdminSite(AdminSite):
     def each_context(self, request):
         context = super().each_context(request)
         route = request.resolver_match.url_name if request.resolver_match else ""
-        context["notification_count"] = (
-            0 if request.user.is_superuser and route == "index" else attention_count(request.user)
+        context["unread_notifications"] = (
+            request.user.notifications.filter(read_at__isnull=True).count()
+            if request.user.is_authenticated
+            else 0
         )
         product_editors = {
             "catalog_product_add",
@@ -150,6 +154,11 @@ class RetailAdminSite(AdminSite):
             "checkout_coupon_performance": "Reports / Coupon performance",
             "checkout_coupon_delete": "Marketing / Coupons / Delete coupon",
             "deal-settings": "Marketing / Deal of the Week",
+            "notifications_campaign_changelist": "Marketing / Campaigns",
+            "notifications_campaign_add": "Marketing / Campaigns / Add campaign",
+            "notifications_campaign_change": "Marketing / Campaigns / Details",
+            "notifications_campaign_delete": "Marketing / Campaigns / Delete campaign",
+            "notifications": "Notifications",
             "catalog_parent_categories": "Parent Categories",
             "settings": "Settings",
             "orders": "All orders",
@@ -228,6 +237,9 @@ class RetailAdminSite(AdminSite):
         context["can_view_coupons"] = request.user.has_perm(
             "checkout.view_coupon"
         ) or request.user.has_perm("checkout.change_coupon")
+        context["can_view_campaigns"] = request.user.has_perm(
+            "notifications.view_campaign"
+        ) or request.user.has_perm("notifications.change_campaign")
         context["can_view_deal_settings"] = request.user.has_perm(
             "catalog.view_dealsettings"
         ) or request.user.has_perm("catalog.change_dealsettings")
@@ -272,8 +284,15 @@ class RetailAdminSite(AdminSite):
         from catalog import stock_admin
         from catalog.deal_admin import deal_settings, deal_settings_banner
         from checkout import admin_views
+        from notifications.views import admin_notifications
 
         return [
+            path(
+                "notifications/",
+                self.admin_view(admin_notifications),
+                {"site": self},
+                name="notifications",
+            ),
             path("login/code/", admin_sign_in_code, {"site": self}, name="login-code"),
             path("dashboard/data/", self.admin_view(dashboard_data), name="dashboard-data"),
             path(
@@ -385,11 +404,6 @@ class RetailAdminSite(AdminSite):
             overview = dashboard["order_overview"]
             context.update(
                 dashboard=dashboard,
-                notification_count=(
-                    dashboard["inventory"].get("out_of_stock", 0)
-                    + dashboard["inventory"].get("low_stock", 0)
-                    + dashboard["pending"]
-                ),
                 dashboard_period=dashboard["period"],
                 dashboard_chart={key: dashboard[key] for key in ("chart", "revenue", "orders")},
                 dashboard_pipeline_max=max(

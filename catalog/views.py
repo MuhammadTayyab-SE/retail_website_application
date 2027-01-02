@@ -53,7 +53,7 @@ def deal_navigation(request):
     from django.utils.functional import SimpleLazyObject
 
     def label():
-        if not Deal.objects.filter(is_active=True, show_on_homepage=True).exists():
+        if not Deal.live().filter(show_on_homepage=True).exists():
             return ""
         settings = DealSettings.objects.filter(pk=1).first() or DealSettings()
         return settings.navigation_label if settings.enabled else ""
@@ -75,7 +75,7 @@ def deal_banner_link(request, destination):
         return destination
     if (
         match.url_name == "deal-detail"
-        and not Deal.objects.filter(is_active=True, slug=match.kwargs["slug"]).exists()
+        and not Deal.live().filter(slug=match.kwargs["slug"]).exists()
     ):
         return reverse("shop") + "?deals=1"
     return destination
@@ -86,7 +86,7 @@ def home02(request):
     """Keep the captured layout while supplying the live homepage collections."""
     deal_settings = None
     deals = []
-    if Deal.objects.filter(is_active=True, show_on_homepage=True).exists():
+    if Deal.live().filter(show_on_homepage=True).exists():
         deal_settings = DealSettings.objects.filter(pk=1).first() or DealSettings()
     if deal_settings and deal_settings.enabled:
         eligible = (
@@ -266,7 +266,7 @@ def deal_detail(request, slug):
 @require_safe
 def public_deal_photo(request, pk):
     photo = get_object_or_404(DealPhoto, pk=pk)
-    if not DealSettings.is_enabled() or not photo.deal.is_active:
+    if not DealSettings.is_enabled() or not photo.deal.is_live:
         raise Http404
     return deal_image_response(request, photo.image)
 

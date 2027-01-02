@@ -17,13 +17,14 @@
 .coupon-active-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 16px; border:1px solid var(--border); border-radius:9px; }
 .coupon-active-row label { padding:0; color:var(--text); font-size:13px; font-weight:650; }
 .coupon-active-row p { margin:4px 0 0; }
+.coupon-schedule { margin-top:18px; }
 @media(prefers-reduced-motion:reduce){ .retail-admin .coupon-switch,.retail-admin .coupon-switch::before { transition:none; } }
 @media(max-width:760px){
   .coupon-form .brand-editor-body { grid-template-columns:minmax(0,1fr); gap:24px; padding:20px; }
   .coupon-form .coupon-panels + .coupon-panels > div { padding-top:20px; border-top:1px solid var(--border); }
   .coupon-form .brand-field > label,.coupon-active-row label { font-size:14px; }
   .coupon-form .brand-field-hint,.coupon-panel-heading p { font-size:13px; }
-  .retail-admin.coupon-form .brand-field :is(input,textarea) { font-size:16px; }
+  .retail-admin.coupon-form .brand-field :is(input,select,textarea) { font-size:16px; }
   .retail-admin .coupon-switch.coupon-switch {
     width:44px; height:44px; padding:3px 4px;
     border-block:10px solid transparent; background-clip:padding-box;

@@ -327,7 +327,10 @@ def send_customer_email(profile, email, subject, *, path="", message="", link_wi
     except (OSError, SMTPException):
         delivered = 0
     if not delivered:
+        from notifications.services import email_failed
+
         logger.warning("Customer account email delivery failed.")
+        email_failed()
         if profile:
             record("customer_email_failed", "access.customerprofile", profile.pk, outcome="failed")
     return bool(delivered)

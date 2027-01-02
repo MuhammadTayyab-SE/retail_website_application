@@ -9,6 +9,8 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import validate_email
 from django.http.request import validate_host
 
+from notifications.push_keys import valid_private_key
+
 
 def required(env: Mapping[str, str], name: str, *, preserve: bool = False) -> str:
     value = env.get(name, "")
@@ -105,6 +107,11 @@ def configuration(env: Mapping[str, str]) -> dict:
     sign_in_codes = env.get("ADMIN_SIGN_IN_CODES", "false").strip().lower()
     if sign_in_codes not in {"true", "false"}:
         raise ImproperlyConfigured("ADMIN_SIGN_IN_CODES must be true or false.")
+    push_key = env.get("PUSH_PRIVATE_KEY", "").strip()
+    if push_key and not valid_private_key(push_key):
+        raise ImproperlyConfigured(
+            "PUSH_PRIVATE_KEY must be a key made by manage.py create_push_key."
+        )
     email_host = env.get("CUSTOMER_SMTP_HOST", "").strip()
     email_port = env.get("CUSTOMER_SMTP_PORT", "587").strip()
     if not re.fullmatch(r"[0-9]{1,5}", email_port) or not 1 <= int(email_port) <= 65535:
@@ -152,6 +159,7 @@ def configuration(env: Mapping[str, str]) -> dict:
         "BEHIND_HTTPS_PROXY": behind_proxy == "true",
         "HSTS_SECONDS": int(hsts),
         "ADMIN_SIGN_IN_CODES": sign_in_codes == "true",
+        "PUSH_PRIVATE_KEY": push_key,
         # Quick Tunnel terminates HTTPS before forwarding to the local HTTP server.
         "CSRF_TRUSTED_ORIGINS": [
             f"https://{host}"

@@ -5,6 +5,7 @@ from access import customer_profile as profile
 from access import customer_views as views
 from checkout import customer_cart, customer_lists, order_access
 from checkout import customer_orders as orders
+from notifications.views import customer_notifications
 
 app_name = "customer"
 
@@ -23,6 +24,7 @@ urlpatterns = [
     path("google/callback/", google.callback, name="google-callback"),
     path("profile/", profile.profile_details, name="profile"),
     path("security/", profile.security, name="security"),
+    path("notifications/", customer_notifications, name="notifications"),
     path("security/email/", profile.email_change, name="email-change"),
     path(
         "security/email/confirm/<str:token>/",

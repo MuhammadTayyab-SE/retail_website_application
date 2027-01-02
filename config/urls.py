@@ -30,6 +30,7 @@ from checkout import customer_lists, order_access
 from checkout import views as checkout_views
 from config.admin import site
 from config.sitemaps import SITEMAPS, robots
+from notifications import views as notification_views
 
 
 @require_safe
@@ -87,6 +88,36 @@ urlpatterns = [
     path("robots.txt", robots, name="robots"),
     path("sitemap.xml", sitemap, {"sitemaps": SITEMAPS}, name="sitemap"),
     path("health/", health, name="health"),
+    path("service-worker.js", notification_views.service_worker, name="service-worker"),
+    path("site.webmanifest", notification_views.web_manifest, name="web-manifest"),
+    path(
+        "admin/site.webmanifest",
+        notification_views.web_manifest,
+        {"admin": True},
+        name="admin-web-manifest",
+    ),
+    path("notifications/on/", notification_views.subscribe, name="push-subscribe"),
+    path("notifications/off/", notification_views.unsubscribe, name="push-unsubscribe"),
+    path("notifications/test/", notification_views.send_test, name="push-test"),
+    path("notifications/<int:pk>/", notification_views.read_notification, name="read-notification"),
+    path(
+        "notifications/stop-offers/<str:token>/",
+        notification_views.marketing_unsubscribe,
+        name="marketing-unsubscribe",
+    ),
+    path("campaigns/popup/", notification_views.campaign_popup, name="campaign-popup"),
+    path(
+        "campaigns/<int:pk>/seen/",
+        notification_views.campaign_count,
+        {"event": "view"},
+        name="campaign-seen",
+    ),
+    path(
+        "campaigns/<int:pk>/opened/",
+        notification_views.campaign_count,
+        {"event": "click"},
+        name="campaign-opened",
+    ),
     path("admin/category-photo/<int:pk>/", category_photo, name="category-photo"),
     path("admin/product-photo/<int:pk>/", product_photo, name="product-photo"),
     path("admin/catalog/view/", catalog_view, name="catalog-view"),

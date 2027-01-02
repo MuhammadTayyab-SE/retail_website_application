@@ -88,6 +88,7 @@ class RoleForm(forms.ModelForm):
                 codename__in=["view_deliverypolicy", "change_deliverypolicy"],
             )
             | Q(content_type__app_label="checkout", content_type__model="coupon")
+            | Q(content_type__app_label="notifications", content_type__model="campaign")
         )
         .exclude(content_type__model__in=["productphoto", "productvariant"])
         .select_related("content_type")

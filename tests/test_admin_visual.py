@@ -7,6 +7,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import escape
 
 from access.models import AuditEvent
@@ -96,24 +97,18 @@ class AdminVisualIntegrationTests(TestCase):
         self.assertContains(response, "8 alerts")
         self.assertNotContains(response, "12 alerts")
 
-    def test_header_notification_shows_username_initial_and_live_attention_count(self):
-        category = Category.objects.create(name="Notification products", parent=self.parent)
-        create_product(name="Unavailable product", category=category, stock=0)
-        Order.objects.create(
-            idempotency_key=uuid4(),
-            browser_owner=uuid4(),
-            contact={},
-            address={},
-            payment_method="cod",
-            status="placed",
-        )
+    def test_header_bell_shows_username_initial_and_unread_notifications(self):
+        user = get_user_model().objects.get(pk=self.client.session["_auth_user_id"])
+        for read_at in (None, None, timezone.now()):
+            user.notifications.create(kind="new_order", title="New order", url="/", read_at=read_at)
 
         response = self.client.get(reverse("admin:index"))
         self.assertContains(response, 'class="retail-header-avatar" aria-hidden="true">V</span>')
         self.assertContains(response, 'class="retail-header-notification"')
-        self.assertContains(response, 'aria-label="2 alerts requiring attention"')
-        self.assertContains(response, 'href="/admin/#needs-attention"')
-        header = response.content.decode().split('<div class="retail-header-right">')[1].split("</div>")[0]
+        self.assertContains(response, 'aria-label="Notifications, 2 unread"')
+        self.assertContains(response, 'href="/admin/notifications/"')
+        header = response.content.decode().split('<div class="retail-header-right">')[1]
+        header = header.split("</div>")[0]
         self.assertLess(
             header.index('class="retail-header-notification"'),
             header.index('class="retail-header-avatar"'),

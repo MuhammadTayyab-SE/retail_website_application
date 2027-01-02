@@ -3,7 +3,7 @@
 {% block bodyclass %}{{ block.super }} retail-deal-list retail-management-list{% endblock %}
 {% block responsive %}
   {{ block.super }}
-  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=8">
+  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=9">
   <link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=6">
 {% endblock %}
 {% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
@@ -44,7 +44,7 @@
           <small>{{ item.get_discount_type_display }}</small>
         </td>
         <td data-label="Available"><strong>{{ item.available_bundle_quantity }}</strong> bundles<small>{{ item.items.count }} item{{ item.items.count|pluralize }} per bundle</small></td>
-        <td data-label="Status"><span class="management-badge{% if not item.is_active %} neutral{% endif %}">{% if item.is_active %}Active{% else %}Inactive{% endif %}</span><small class="deal-visibility">{% if item.show_on_homepage %}Homepage{% else %}Hidden{% endif %}</small></td>
+        <td data-label="Status"><span class="management-badge{% if not item.is_live %} neutral{% endif %}">{{ item.schedule_state }}</span>{% include "notifications/window.html" with item=item only %}<small class="deal-visibility">{% if item.show_on_homepage %}Homepage{% else %}Hidden{% endif %}</small></td>
         <td data-label="Updated"><time datetime="{{ item.updated_at|date:'c' }}">{{ item.updated_at|date:"M j, Y" }}</time><small>Order {{ item.display_order }}</small></td>
         <td data-card="actions"><div class="category-row-actions">
           {% if has_change_permission %}<a class="management-row-button" data-icon="edit" title="Edit" aria-label="Edit {{ item.name }}" href="{% url opts|admin_urlname:'change' item.pk %}">Edit</a>{% endif %}

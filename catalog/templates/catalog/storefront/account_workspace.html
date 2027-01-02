@@ -1,11 +1,12 @@
 {% extends "catalog/storefront/account_form.html" %}
 
 {% block account_heading %}
-  {% if profile or address_list or security_profile or refund_help %}
+  {% if profile or address_list or security_profile or refund_help or notification_page %}
     <header class="customer-account-heading">
       <div><h1>{{ page_title }}</h1>
         {% if profile %}<p>Update your account details and contact information.</p>
         {% elif address_list %}<p>Manage your delivery addresses.</p>
+        {% elif notification_page %}<p>Order updates and offers, on this device and by email.</p>
         {% elif refund_help %}<p>How to ask for a refund or check on one.</p>
         {% else %}<p>Manage your sign-in methods and account protection.</p>{% endif %}
       </div>
@@ -95,6 +96,8 @@
         {% endif %}
       </div>
     </section>
+  {% elif notification_page %}
+    {% include 'notifications/account.html' %}
   {% elif refund_help %}
     <section class="customer-account-card">
       <div class="customer-account-card-head"><h2>Please contact the store owner</h2></div>

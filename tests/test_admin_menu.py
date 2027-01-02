@@ -61,6 +61,7 @@ class AdminMenuTests(TestCase):
                     "Deal of the Week",
                     "Bundle deals",
                     "Coupons",
+                    "Campaigns",
                 ],
                 "customers": ["Customer list"],
                 "reports": ["Order reports", "Coupon performance"],
@@ -80,6 +81,7 @@ class AdminMenuTests(TestCase):
             reverse("admin:order-workspace", args=["reports"]): "reports",
             reverse("admin:checkout_coupon_performance"): "reports",
             reverse("admin:checkout_coupon_add"): "marketing",
+            reverse("admin:notifications_campaign_add"): "marketing",
             reverse("admin:catalog_homepagenews_changelist"): "marketing",
             reverse("admin:deal-settings"): "marketing",
             reverse("admin:access_customerprofile_changelist"): "customers",
@@ -123,13 +125,16 @@ class AdminMenuTests(TestCase):
         panels = self.client.get(reverse("admin:settings")).context["panels"]
         self.assertEqual(
             {panel["title"]: [row["title"] for row in panel["settings"]] for panel in panels},
-            {"Promotions": ["Coupons"], "Accounts & access": ["Account & security"]},
+            {
+                "Promotions": ["Coupons"],
+                "Accounts & access": ["Account & security", "Notifications"],
+            },
         )
         self.assertEqual(panels[-1]["settings"][0]["url"], "")
 
     def test_every_settings_link_opens(self):
         panels = self.client.get(reverse("admin:settings")).context["panels"]
-        self.assertEqual(sum(len(panel["settings"]) for panel in panels), 12)
+        self.assertEqual(sum(len(panel["settings"]) for panel in panels), 14)
         for panel in panels:
             for row in panel["settings"]:
                 with self.subTest(row["title"]):
@@ -149,7 +154,14 @@ class AdminMenuTests(TestCase):
         self.assertEqual(found("  CASH delivery "), ["Payment methods"])
         self.assertEqual(
             found("marketing"),
-            ["Banners", "Announcements", "Deal of the Week", "Bundle deals", "Coupons"],
+            [
+                "Banners",
+                "Announcements",
+                "Deal of the Week",
+                "Bundle deals",
+                "Coupons",
+                "Campaigns",
+            ],
         )
         response = self.client.get(url, {"q": "<b>nothing</b>"})
         self.assertContains(response, "No settings found for")

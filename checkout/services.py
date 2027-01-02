@@ -22,6 +22,7 @@ from catalog.models import (
 )
 from catalog.pricing import rounded_money
 from checkout.models import Coupon, CustomerCart, DeliveryPolicy, Order, OrderItem
+from notifications.services import order_placed
 
 MAX_CART_QUANTITY = Decimal("2147483647")
 MAX_ORDER_TOTAL = Decimal("99999999999999.99")
@@ -157,10 +158,7 @@ def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
         enabled = not deal_quantities or DealSettings.is_enabled()
     if not enabled:
         raise CheckoutError("Deal of the Week purchases are currently disabled.")
-    deal_query = Deal.objects.filter(
-        pk__in=sorted(deal_quantities),
-        is_active=True,
-    ).order_by("pk")
+    deal_query = Deal.live().filter(pk__in=sorted(deal_quantities)).order_by("pk")
     if lock:
         deal_query = deal_query.select_for_update()
     entries = DealItem.objects.select_related("variant")
@@ -171,6 +169,9 @@ def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
         for deal in deal_query.prefetch_related(Prefetch("items", queryset=entries), "photos")
     }
     if set(deal_quantities) != set(deals):
+        missing = Deal.objects.filter(pk__in=set(deal_quantities) - set(deals)).order_by("pk")
+        if ended := next((deal for deal in missing if deal.is_active and deal.has_ended), None):
+            raise CheckoutError(f"{ended.name} has ended. Remove it from your cart to continue.")
         raise CheckoutError("A bundle deal is no longer available.")
     deal_items = {deal_id: list(deal.items.all()) for deal_id, deal in deals.items()}
     variant_ids = {key[1] for key in quantities if key[1]}
@@ -395,7 +396,9 @@ def redeemable_coupon(code, lines, *, user=None, email="", phone="", lock=False)
     if re.fullmatch(r"[A-Z0-9_-]{1,40}", code):
         coupons = Coupon.objects.select_for_update() if lock else Coupon.objects
         coupon = coupons.filter(code=code, is_active=True).first()
-    if not coupon:
+    if coupon and coupon.has_ended:
+        raise CouponError("This coupon has ended.")
+    if not coupon or not coupon.is_live:
         raise UnknownCouponError("This coupon code is not valid or is no longer available.")
     if not coupon_eligible_total(lines):
         raise CouponError("Coupons cannot be used on the deals in your cart.")
@@ -844,4 +847,5 @@ def place_order(items, details, user, browser_owner, accepted_quote):
                 cart.version += 1
                 cart.save(update_fields=("items", "version"))
     record("order_placed", "checkout.order", order.pk, details={"from": "", "to": "placed"})
+    order_placed(order)
     return order

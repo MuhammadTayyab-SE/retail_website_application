@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST, require_safe
 from catalog.forms import validate_photo_upload
 from catalog.models import Deal, DealItem, DealPhoto, DealSettings, ProductVariant
 from catalog.pricing import rounded_money
+from catalog.schedule import ScheduleForm
 from catalog.views import deal_image_response
 from config.admin import site
 from config.admin_lists import (
@@ -44,7 +45,7 @@ class DealImageInput(forms.ClearableFileInput):
         return context
 
 
-class DealForm(forms.ModelForm):
+class DealForm(ScheduleForm):
     class Meta:
         model = Deal
         fields = (
@@ -52,6 +53,8 @@ class DealForm(forms.ModelForm):
             "slug",
             "description",
             "is_active",
+            "starts_at",
+            "ends_at",
             "show_on_homepage",
             "display_order",
             "discount_type",
@@ -224,6 +227,7 @@ class DealAdmin(admin.ModelAdmin):
                     ("name", "slug"),
                     "description",
                     "display_order",
+                    ("starts_at", "ends_at"),
                     "is_active",
                     "show_on_homepage",
                 )

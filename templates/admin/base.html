@@ -1,10 +1,11 @@
 {# Retail shell derived from pinned Django 5.2 base; native content/media blocks retained. #}
-{% load i18n static %}<!DOCTYPE html>
+{% load i18n static notification_tags %}<!DOCTYPE html>
 {% get_current_language as LANGUAGE_CODE %}{% get_current_language_bidi as LANGUAGE_BIDI %}
 <html lang="{{ LANGUAGE_CODE|default:"en-us" }}" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}">
 <head>
 <title>{% block title %}{% endblock %}</title>
 <link rel="icon" type="image/png" href="{% static 'catalog/favicon.png' %}">
+{% if has_permission %}<link rel="manifest" href="{% url 'admin-web-manifest' %}"><link rel="apple-touch-icon" href="{% static 'notifications/icon-192.png' %}">{% push_script %}{% endif %}
 <link rel="stylesheet" href="{% block stylesheet %}{% static "admin/css/base.css" %}{% endblock %}">
 {% block dark-mode-vars %}
   <link rel="stylesheet" href="{% static "admin/css/dark_mode.css" %}">

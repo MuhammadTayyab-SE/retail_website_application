@@ -25,6 +25,7 @@ from checkout.fulfilment import (
 from checkout.models import Order, OrderItem
 from checkout.receipts import receipt_details
 from checkout.services import CheckoutError, restore_cancelled_order_inventory
+from notifications.services import order_cancelled_by_customer
 
 CUSTOMER_ORDER_STATUS_FILTERS = {
     "in_progress": ("In progress", PRE_DISPATCH_CANCELLATION_STATUSES | FAILED_ORDER_STATUSES),
@@ -274,6 +275,7 @@ def order_cancel(request, profile, public_id):
                         "inventory_restored": True,
                     },
                 )
+                order_cancelled_by_customer(order)
             messages.success(request, "Your order was cancelled.")
             return redirect("customer:order-detail", public_id=public_id)
         except CheckoutError as problem:

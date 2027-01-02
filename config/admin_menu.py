@@ -27,6 +27,7 @@ ICONS = {
     "gift": "M20 12v8H4v-8m16-4H4v4h16V8Zm-8 12V8m0 0H8.5A2.5 2.5 0 1 1 12 4.5V8Zm0 "
     "0h3.5A2.5 2.5 0 1 0 12 4.5V8Z",
     "ticket": "M3 7h18v4a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm11 0v11",
+    "bell": "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
     "lock": "M5 11h14v10H5V11Zm3 0V7a4 4 0 1 1 8 0v4m-4 4v2",
 }
 
@@ -107,6 +108,7 @@ def admin_menu(context):
         page("Deal of the Week", "admin:deal-settings", show=allowed("can_view_deal_settings")),
         listing("Deal", "Bundle deals"),
         listing("Coupon", active=route != "checkout_coupon_performance"),
+        listing("Campaign"),
     ]
     customers = [listing("CustomerProfile", "Customer list")]
     reports = [
@@ -279,6 +281,14 @@ def settings_panels(context, query=""):
                     reverse("admin:checkout_coupon_changelist"),
                     "marketing percentage",
                 ),
+                (
+                    allowed("can_view_campaigns"),
+                    "Campaigns",
+                    "Tell customers about an offer with a pop-up, notification or email.",
+                    "announce",
+                    reverse("admin:notifications_campaign_changelist"),
+                    "marketing popup push newsletter countdown",
+                ),
             ],
         ),
         (
@@ -294,6 +304,14 @@ def settings_panels(context, query=""):
                     "shield",
                     reverse("admin:password_change") if own_password else "",
                     "sign-in",
+                ),
+                (
+                    True,
+                    "Notifications",
+                    "Choose your alerts and turn them on for this device.",
+                    "bell",
+                    reverse("admin:notifications"),
+                    "browser push alerts orders stock",
                 ),
                 (
                     customer_sign_in,
