@@ -6,12 +6,15 @@ from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q, Sum
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.views.decorators.http import require_http_methods
 
@@ -19,10 +22,12 @@ from access.audit import record
 from access.customer_auth import customers, email_ready, google_ready
 from access.customer_forms import CustomerPhoneForm
 from access.models import AuditEvent, CustomerAuthSettings, CustomerProfile, Role, WorkerProfile
-from access.phone_numbers import phone_countries
+from access.phone_numbers import international, phone_countries
 from access.role_permissions import ACTIONS, permission_groups, permission_summary
+from checkout.fulfilment import NOT_SOLD_STATUSES, ORDER_STATUSES
+from checkout.models import Order
 from config.admin import site
-from config.admin_lists import drop_blank_filters
+from config.admin_lists import drop_blank_filters, stat_card
 
 
 def filter_context(request, name, label, options):
@@ -425,23 +430,25 @@ class CustomerAuthSettingsAdmin(admin.ModelAdmin):
         return HttpResponseRedirect(reverse("admin:settings"))
 
 
+def can_view_orders(user):
+    return user.has_perm("checkout.view_order") or user.has_perm("checkout.change_order")
+
+
+def status_badge(label, style=""):
+    return format_html('<span class="management-badge {}">{}</span>', style, label)
+
+
 @admin.register(CustomerProfile, site=site)
 class CustomerAdmin(admin.ModelAdmin):
     actions = None
-    list_display = ("customer_name", "masked_email", "email_verified", "account_active", "joined")
     search_fields = ("email", "user__first_name", "user__last_name")
     list_filter = (("email_verified_at", admin.EmptyFieldListFilter), "user__is_active")
     list_per_page = 25
     list_max_show_all = 25
     ordering = ("-user__date_joined", "-pk")
     change_list_template = "admin/access/management_list.html"
-    fields = readonly_fields = (
-        "customer_name",
-        "email",
-        "email_verified",
-        "account_active",
-        "joined",
-    )
+    change_form_template = "admin/access/customer_detail.html"
+    fields = readonly_fields = ("email",)
 
     def changelist_view(self, request, extra_context=None):
         context = management_context(
@@ -464,14 +471,76 @@ class CustomerAdmin(admin.ModelAdmin):
                 request, "user__is_active__exact", "Status", [("1", "Active"), ("0", "Inactive")]
             ),
         ]
+        context["management_stats"] = self.customer_stats(request)
         return super().changelist_view(request, {**context, **(extra_context or {})})
 
-    def get_readonly_fields(self, request, obj=None):
-        fields = super().get_readonly_fields(request, obj)
-        return (*fields, "contact_phone_link") if request.user.is_superuser else fields
+    def customer_stats(self, request):
+        counts = (
+            self.get_queryset(request)
+            .order_by()
+            .aggregate(
+                total=Count("pk"),
+                verified=Count("pk", filter=Q(email_verified_at__isnull=False)),
+                inactive=Count("pk", filter=Q(user__is_active=False)),
+            )
+        )
+        return [
+            stat_card(request, "Total customers", counts["total"], "total", {}),
+            stat_card(
+                request,
+                "Email verified",
+                counts["verified"],
+                "active",
+                {"email_verified_at__isempty": "0"},
+            ),
+            stat_card(
+                request,
+                "Email not verified",
+                counts["total"] - counts["verified"],
+                "group",
+                {"email_verified_at__isempty": "1"},
+            ),
+            stat_card(
+                request,
+                "Inactive accounts",
+                counts["inactive"],
+                "inactive",
+                {"user__is_active__exact": "0"},
+            ),
+        ]
 
-    def get_fields(self, request, obj=None):
-        return self.get_readonly_fields(request, obj)
+    def get_list_display(self, request):
+        columns = ["customer_name", "masked_email", "email_verified"]
+        if can_view_orders(request.user):
+            columns.append("order_count")
+        return [*columns, "joined", "account_active", "row_actions"]
+
+    def render_change_form(self, request, context, *args, obj=None, **kwargs):
+        context.update(title=str(obj), customer=obj)
+        # Phone numbers and the activity history are for Super Admins only.
+        if request.user.is_superuser:
+            context["contact_phone"] = international(obj.phone)
+        if can_view_orders(request.user):
+            context.update(self.order_context(request, obj))
+        return super().render_change_form(request, context, *args, obj=obj, **kwargs)
+
+    def order_context(self, request, customer):
+        orders = Order.objects.filter(user_id=customer.user_id)
+        sold = ~Q(status__in=NOT_SOLD_STATUSES)
+        summary = orders.aggregate(
+            count=Count("pk"),
+            value=Sum("total", filter=sold, default=0),
+            unpaid=Sum("total", filter=sold & Q(payment_status="unpaid"), default=0),
+            latest=Max("created_at"),
+        )
+        page = Paginator(orders, 10).get_page(request.GET.get("page"))
+        for order in page:
+            order.status_label = (
+                ORDER_STATUSES["delivery_review"]
+                if order.needs_distance_review
+                else ORDER_STATUSES.get(order.status, order.status.replace("_", " ").title())
+            )
+        return {"show_orders": True, "order_summary": summary, "orders": page}
 
     def get_urls(self):
         return [
@@ -484,11 +553,6 @@ class CustomerAdmin(admin.ModelAdmin):
             ),
             *super().get_urls(),
         ]
-
-    @admin.display(description="Contact phone")
-    def contact_phone_link(self, obj):
-        url = reverse("admin:access_customerprofile_contact_phone", args=[obj.pk])
-        return format_html('<a href="{}">Manage contact phone</a>', url)
 
     def contact_phone(self, request, object_id):
         if not request.user.is_superuser:
@@ -515,13 +579,14 @@ class CustomerAdmin(admin.ModelAdmin):
             {
                 **self.admin_site.each_context(request),
                 "title": "Contact phone",
+                "customer": profile,
                 "form": form,
                 "detail_url": detail_url,
             },
         )
 
     def get_queryset(self, request):
-        return (
+        customers = (
             super()
             .get_queryset(request)
             .filter(
@@ -529,6 +594,9 @@ class CustomerAdmin(admin.ModelAdmin):
             )
             .select_related("user")
         )
+        if can_view_orders(request.user):
+            customers = customers.annotate(order_count=Count("user__order"))
+        return customers
 
     def has_view_permission(self, request, obj=None):
         return request.user.has_perm("access.view_customerprofile")
@@ -542,26 +610,47 @@ class CustomerAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-    @admin.display(description="Name")
+    @admin.display(description="Name", ordering="user__first_name")
     def customer_name(self, obj):
-        return str(obj)
+        name = str(obj)
+        return format_html(
+            '<span class="customer-name"><span class="management-avatar" aria-hidden="true">{}'
+            "</span><span>{}</span></span>",
+            name[:1].upper(),
+            name,
+        )
 
     @admin.display(description="Email")
     def masked_email(self, obj):
         local, _, domain = obj.email.partition("@")
         return f"{local[:1]}***@{domain}"
 
-    @admin.display(description="Verified email", boolean=True, ordering="email_verified_at")
+    @admin.display(description="Email status", ordering="email_verified_at")
     def email_verified(self, obj):
-        return obj.email_verified_at is not None
+        if obj.email_verified_at:
+            return status_badge("Verified")
+        return status_badge("Not verified", "warning")
 
-    @admin.display(description="Active", boolean=True, ordering="user__is_active")
+    @admin.display(description="Orders", ordering="order_count")
+    def order_count(self, obj):
+        return obj.order_count
+
+    @admin.display(description="Status", ordering="user__is_active")
     def account_active(self, obj):
-        return obj.user.is_active
+        return status_badge("Active") if obj.user.is_active else status_badge("Inactive", "neutral")
 
     @admin.display(description="Joined", ordering="user__date_joined")
     def joined(self, obj):
-        return obj.user.date_joined
+        return date_format(timezone.localtime(obj.user.date_joined), "j M Y")
+
+    @admin.display(description="Actions")
+    def row_actions(self, obj):
+        return format_html(
+            '<a class="management-row-button" data-icon="view" title="View" href="{}" '
+            'aria-label="View {}">View</a>',
+            reverse("admin:access_customerprofile_change", args=[obj.pk]),
+            obj,
+        )
 
 
 @admin.register(Role, site=site)
