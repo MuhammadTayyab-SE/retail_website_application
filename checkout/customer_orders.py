@@ -8,7 +8,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
 from access.audit import record
-from access.customer_views import account_form, account_page, customer_required
+from access.customer_views import (
+    CUSTOMER_LIST_PAGE_SIZE,
+    account_form,
+    account_page,
+    customer_required,
+)
 from access.models import AuditEvent
 from checkout.fulfilment import (
     COMPLETED_ORDER_STATUSES,
@@ -194,7 +199,7 @@ def order_history(request, profile, *, repeat=False):
     else:
         orders = orders.none()
     summary = orders.annotate(item_count=Count("items")).order_by("-created_at", "-pk")
-    page = Paginator(summary, 12).get_page(request.GET.get("page"))
+    page = Paginator(summary, CUSTOMER_LIST_PAGE_SIZE).get_page(request.GET.get("page"))
     for order in page:
         order.customer_status = order_status_label(order)
     for key in list(query):

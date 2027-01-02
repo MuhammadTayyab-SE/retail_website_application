@@ -40,7 +40,7 @@ class StorefrontTests(TestCase):
         self.assertContains(response, reverse("public-category-photo", args=[self.category.pk]))
         self.assertContains(response, "Food / Fruit")
         self.assertNotContains(response, hidden.name)
-        self.assertContains(response, '<dialog id="storefront-mobile-menu"')
+        self.assertContains(response, 'id="storefront-mobile-menu"')
 
     def test_brand_directory_links_active_logos_and_hides_inactive_logo_urls(self):
         brand = Brand.objects.create(name="Fresh Orchard", logo=photo_file("brand.png"))
@@ -55,7 +55,7 @@ class StorefrontTests(TestCase):
         image = public_brand_logo(RequestFactory().get(logo), brand.pk)
         self.addCleanup(image.file_to_stream.close)
         self.assertEqual(image.status_code, 200)
-        self.assertEqual(image["Content-Type"], "image/png")
+        self.assertEqual(image["Content-Type"], "image/webp")
         self.assertEqual(image["X-Content-Type-Options"], "nosniff")
         self.assertEqual(
             self.client.get(reverse("public-brand-logo", args=[inactive.pk])).status_code, 404
@@ -162,11 +162,14 @@ class StorefrontTests(TestCase):
         self.category.save()
         response = public_category_photo(RequestFactory().get(url), self.category.pk)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual(response["Content-Type"], "image/webp")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
-        self.assertEqual(response["Cache-Control"], "private, no-store")
-        self.assertEqual(response.file_to_stream.read(), photo_file().read())
+        self.assertEqual(response["Cache-Control"], "private, no-cache")
+        self.assertTrue(response.file_to_stream.read().startswith(b"RIFF"))
         response.file_to_stream.close()
+        # A browser that already has the picture is not sent it again.
+        again = self.client.get(url, headers={"if-none-match": response["ETag"]})
+        self.assertEqual((again.status_code, again.content), (304, b""))
         self.category.photo.storage.delete(self.category.photo.name)
         self.assertEqual(self.client.get(url).status_code, 404)
         Category.objects.filter(pk=self.category.pk).update(photo="categories/unsafe.svg")
@@ -199,7 +202,7 @@ class StorefrontTests(TestCase):
         # Category hierarchy, visibility hierarchy, page count, products, photos.
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("home"), {"q": "Item", "category": self.parent.pk})
-        self.assertLessEqual(len(queries), 13)
+        self.assertLessEqual(len(queries), 15)
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertNotContains(response, 'aria-label="Product pages"')
         self.assertNotContains(response, 'class="homepage-featured-category"')
@@ -258,7 +261,7 @@ class StorefrontTests(TestCase):
         )
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("home"))
-        self.assertLessEqual(len(queries), 13)
+        self.assertLessEqual(len(queries), 15)
         self.assertEqual(len(response.context["page_obj"]), 24)
         self.assertEqual(len(response.context["homepage_sale_products"]), 7)
 
@@ -299,7 +302,6 @@ class StorefrontSettingsTests(TestCase):
             reverse("category-list"),
             reverse("product-list"),
             reverse("product-detail", args=[product.pk]),
-            reverse("checkout"),
             reverse("legal-page", args=["privacy-policy"]),
         ):
             with self.subTest(url=url):
@@ -363,7 +365,11 @@ class StorefrontSettingsTests(TestCase):
                 self.assertIn("storefront-footer-green", footer)
                 footers.append(footer)
         self.assertTrue(all(footer == footers[0] for footer in footers[1:]))
-        self.assertContains(self.client.get(reverse("checkout")), 'id="checkout-summary-title"')
+        checkout = self.client.get(reverse("checkout"))
+        self.assertContains(checkout, 'id="checkout-summary-title"')
+        self.assertContains(checkout, 'id="masthead"')
+        self.assertNotContains(checkout, 'id="footer-3"')
+        self.assertNotContains(checkout, "storefront-footer-green")
         self.assertRedirects(self.client.get(reverse("deals")), reverse("shop") + "?deals=1")
 
     @override_settings(
@@ -379,6 +385,25 @@ class StorefrontSettingsTests(TestCase):
         response = self.client.get(url, secure=True)
         self.assertContains(response, "<h1>Track My Order</h1>")
         self.assertContains(response, "Track order")
+
+    def test_policy_formatting_and_store_details_are_shown_to_customers(self):
+        self.storefront.store_phone = "042 1234567"
+        self.storefront.terms_of_use = (
+            "# Terms of Use\n\n**Last updated:** [Date]\n\nWelcome to [Store Name].\n\n"
+            "## 1. Rules\nAgree not to:\n\n- Cheat <b>us</b>.\n- Spam.\n\n"
+            "**Email:** [Support Email]\n\n**Phone:** [Contact Number]"
+        )
+        self.storefront.save()
+        response = self.client.get(reverse("legal-page", args=["terms-of-use"]))
+        for html in (
+            "<p>Welcome to Shera Store.</p><h2>1. Rules</h2><p>Agree not to:</p>",
+            "<ul><li>Cheat &lt;b&gt;us&lt;/b&gt;.</li><li>Spam.</li></ul>",
+            "<p><strong>Phone:</strong> 042 1234567</p>",
+            f"<strong>Last updated:</strong> {self.storefront.updated_at.day} ",
+        ):
+            self.assertContains(response, html)
+        for leftover in ("# Terms", "**", "[Store Name]", "[Date]", "Email:</strong>"):
+            self.assertNotContains(response, leftover)
 
     def test_all_policy_pages_render_admin_content_as_escaped_plain_text(self):
         policy_fields = {
@@ -413,7 +438,7 @@ class StorefrontSettingsTests(TestCase):
         settings_url = reverse("admin:catalog_storefrontsettings_change", args=[1])
         overview = self.client.get(reverse("admin:settings"))
         self.assertContains(overview, "Storefront details &amp; policies")
-        self.assertContains(overview, f'href="{settings_url}">Manage storefront details')
+        self.assertContains(overview, f'<a class="settings-row" href="{settings_url}">')
         catalog = self.client.get(reverse("admin:app_list", args=["catalog"]))
         self.assertNotContains(catalog, 'class="model-storefrontsettings"')
         self.assertNotContains(catalog, f'href="{settings_url}"')

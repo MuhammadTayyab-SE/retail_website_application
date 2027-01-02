@@ -1,9 +1,116 @@
 {% extends "admin/base_site.html" %}
 {% load static %}
-{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=2">{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=12">{% endblock %}
 {% block content_title %}{% endblock %}
 {% block content %}
-{% include "retail_admin/settings_tabs.html" %}
-<div class="retail-page-heading"><div><span class="retail-eyebrow">RETAILER SETTINGS</span><h1>Order settings</h1><p>Configure checkout and delivery rules without editing code.</p></div></div>
-<form method="post" class="retail-card orders-settings-form">{% csrf_token %}{{ settings_form.expected_revision }}{{ settings_form.expected_revision.errors }}{{ settings_form.non_field_errors }}<div class="retail-card-heading"><div><h2>Fulfillment & payment rules</h2><p>Saved rules apply to new checkout quotes. Existing order totals remain unchanged.</p></div></div><fieldset{% if not can_change_order_settings %} disabled{% endif %}><legend class="visually-hidden">Order policy</legend>{% for field in settings_form.visible_fields %}<div class="orders-setting-row"><div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div><div class="orders-setting-input">{{ field }}{{ field.errors }}</div></div>{% endfor %}</fieldset><div class="orders-setting-row"><div><strong>Require staff confirmation</strong><small>New orders follow the approved confirmation and fulfillment workflow.</small></div><input type="checkbox" checked disabled aria-label="Staff confirmation is required"></div><div class="orders-setting-row"><div><strong>Customer status notifications</strong><small>Email, SMS and WhatsApp notifications require a configured provider.</small></div><input type="checkbox" disabled aria-label="Customer notifications are not configured"></div><div class="orders-settings-footer"><p>Delivery distance is verified manually. Instant delivery and online payment integration remain unavailable.</p>{% if can_change_order_settings %}<button class="button" type="submit">Save order settings</button>{% else %}<p>Your role has read-only access to these settings.</p>{% endif %}</div></form>
+<div class="order-settings-page">
+  <div class="retail-page-heading"><div><p class="retail-eyebrow">Store settings</p><h1>Order settings</h1><p>Configure checkout and delivery rules without editing code.</p></div></div>
+  <form method="post" class="order-settings-form">
+    {% csrf_token %}
+    {{ settings_form.expected_revision }}
+    {{ settings_form.expected_revision.errors }}
+    {{ settings_form.non_field_errors }}
+    <fieldset class="order-settings-fieldset"{% if not can_change_order_settings %} disabled{% endif %}>
+      <legend class="visually-hidden">Order policy</legend>
+      <div class="order-settings-grid">
+        <section class="retail-card order-settings-section" aria-labelledby="order-settings-checkout-title">
+          <div class="order-settings-section-heading">
+            <h2 id="order-settings-checkout-title">Checkout &amp; payment methods</h2>
+            <p>Control checkout availability and the payment methods customers can choose.</p>
+          </div>
+          <div class="order-settings-section-body">
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.enabled %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.cash_on_delivery %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.bank_transfer_enabled %}
+          </div>
+        </section>
+
+        <section class="retail-card order-settings-section" aria-labelledby="order-settings-bank-title">
+          <div class="order-settings-section-heading">
+            <h2 id="order-settings-bank-title">Bank transfer details</h2>
+            <p>Shown to customers who choose Bank Transfer. Bank name, account title and account number must be filled before the option appears.</p>
+          </div>
+          <div class="order-settings-section-body">
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.bank_name %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.bank_account_title %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.bank_account_number %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.bank_iban %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.bank_instructions wide=True %}
+          </div>
+        </section>
+
+        <section class="retail-card order-settings-section" aria-labelledby="order-settings-charges-title">
+          <div class="order-settings-section-heading">
+            <h2 id="order-settings-charges-title">Delivery charges &amp; order limits</h2>
+            <p>Fees, minimum order values, tax and free-delivery threshold for new checkout quotes.</p>
+          </div>
+          <div class="order-settings-section-body">
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.minimum_order %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.delivery_fee %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.free_delivery_threshold %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.tax_rate %}
+          </div>
+        </section>
+
+        <section class="retail-card order-settings-section" aria-labelledby="order-settings-fulfillment-title">
+          <div class="order-settings-section-heading">
+            <h2 id="order-settings-fulfillment-title">Fulfillment options</h2>
+            <p>Enable home delivery and store pickup, and set pickup charges and allowed cities.</p>
+          </div>
+          <div class="order-settings-section-body">
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.delivery_enabled %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.pickup_enabled %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.pickup_fee %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.pickup_minimum_order %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.allowed_cities wide=True %}
+          </div>
+        </section>
+
+        <section class="retail-card order-settings-section" aria-labelledby="order-settings-dispatch-title">
+          <div class="order-settings-section-heading">
+            <h2 id="order-settings-dispatch-title">Delivery distance &amp; dispatch</h2>
+            <p>Store coordinates, delivery radius and the return address used for new delivery labels.</p>
+          </div>
+          <div class="order-settings-section-body">
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.origin_latitude %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.origin_longitude %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.delivery_radius_km %}
+            {% include "retail_admin/order_setting_field.html" with field=settings_form.return_address wide=True %}
+          </div>
+        </section>
+
+        <section class="retail-card order-settings-section" aria-labelledby="order-settings-workflow-title">
+          <div class="order-settings-section-heading">
+            <h2 id="order-settings-workflow-title">Order workflow</h2>
+            <p>Fixed workflow and notification status for this store.</p>
+          </div>
+          <div class="order-settings-section-body">
+            <div class="orders-setting-field orders-setting-toggle">
+              <div class="orders-setting-copy">
+                <strong class="orders-setting-label">Require staff confirmation</strong>
+                <small id="workflow-confirmation-help">New orders follow the approved confirmation and fulfillment workflow.</small>
+              </div>
+              <div class="orders-setting-control">
+                <span class="orders-switch"><input type="checkbox" class="orders-boolean-switch" role="switch" checked disabled aria-label="Staff confirmation is required" aria-describedby="workflow-confirmation-help"><span class="orders-switch-state" aria-hidden="true"></span></span>
+              </div>
+            </div>
+            <div class="orders-setting-field orders-setting-toggle">
+              <div class="orders-setting-copy">
+                <strong class="orders-setting-label">Customer status notifications</strong>
+                <small id="workflow-notifications-help">Email, SMS and WhatsApp notifications require a configured provider.</small>
+              </div>
+              <div class="orders-setting-control">
+                <span class="orders-switch"><input type="checkbox" class="orders-boolean-switch" role="switch" disabled aria-label="Customer notifications are not configured" aria-describedby="workflow-notifications-help"><span class="orders-switch-state" aria-hidden="true"></span></span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </fieldset>
+    <div class="order-settings-footer">
+      <p>Delivery distance is verified manually. Instant delivery and online card/wallet payment integration remain unavailable. Bank Transfer details and transaction IDs are managed with these order rules.</p>
+      {% if can_change_order_settings %}<button class="button" type="submit">Save order settings</button>{% else %}<p>Your role has read-only access to these settings.</p>{% endif %}
+    </div>
+  </form>
+</div>
 {% endblock %}

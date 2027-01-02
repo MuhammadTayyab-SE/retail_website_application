@@ -1,7 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from io import StringIO
-from threading import Barrier
+from threading import Barrier, Thread
+from unittest.mock import patch
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -228,6 +229,42 @@ class GuestOrderAccessTests(TestCase):
 
 @override_settings(ALLOWED_HOSTS=["testserver"], CUSTOMER_ACCOUNT_ORIGIN="https://testserver")
 class GuestOrderClaimConcurrencyTests(TransactionTestCase):
+    @override_settings(
+        EMAIL_HOST="smtp.example.test",
+        DEFAULT_FROM_EMAIL="help@example.test",
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    )
+    def test_claim_link_is_sent_without_waiting_for_the_scheduled_command(self):
+        user = get_user_model().objects.create_user("claimant", email=EMAIL)
+        CustomerProfile.objects.create(user=user, email=EMAIL, email_verified_at=timezone.now())
+        order = Order.objects.create(
+            idempotency_key=uuid4(),
+            browser_owner=uuid4(),
+            request_fingerprint="test",
+            contact={"email": EMAIL},
+            address={},
+            payment_method="cod",
+        )
+        started = []
+
+        def start(**kwargs):
+            started.append(Thread(**kwargs))
+            return started[-1]
+
+        client = Client()
+        client.force_login(user)
+        with patch("access.customer_auth.Thread", side_effect=start):
+            client.post(reverse("customer:claim-order"), {"reference": order.number}, secure=True)
+            for thread in started:
+                thread.join(timeout=10)
+        self.assertEqual(len(started), 1)
+        self.assertEqual([message.to for message in mail.outbox], [[EMAIL]])
+        self.assertIsNotNone(OrderAccessChallenge.objects.get().sent_at)
+        path = urlsplit(mail.outbox[0].body.splitlines()[-1]).path
+        client.post(path, secure=True)
+        order.refresh_from_db()
+        self.assertEqual(order.user_id, user.pk)
+
     def test_two_confirmations_only_record_one_claim(self):
         user = get_user_model().objects.create_user("claimant", email=EMAIL)
         profile = CustomerProfile.objects.create(

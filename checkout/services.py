@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.urls import reverse
 
 from access.audit import record
@@ -21,7 +21,7 @@ from catalog.models import (
     StockMovement,
 )
 from catalog.pricing import rounded_money
-from checkout.models import CustomerCart, DeliveryPolicy, Order, OrderItem
+from checkout.models import Coupon, CustomerCart, DeliveryPolicy, Order, OrderItem
 
 MAX_CART_QUANTITY = Decimal("2147483647")
 MAX_ORDER_TOTAL = Decimal("99999999999999.99")
@@ -29,6 +29,50 @@ MAX_ORDER_TOTAL = Decimal("99999999999999.99")
 
 class CheckoutError(ValueError):
     pass
+
+
+class CouponError(CheckoutError):
+    pass
+
+
+class QuoteChangedError(CheckoutError):
+    pass
+
+
+def cart_payload_and_fingerprint(items, details):
+    quantities, fractional, deal_quantities = cart_quantities(items)
+    variant_lines = sorted(
+        [
+            product_id,
+            variant_id,
+            quantity_text(quantity),
+            (product_id, variant_id) in fractional,
+        ]
+        for (product_id, variant_id), quantity in quantities.items()
+    )
+    payment_method = details["payment_method"]
+    transaction_id = (
+        str(details.get("payment_transaction_id", "")).strip()
+        if payment_method == "bank_transfer"
+        else ""
+    )
+    details_payload = {
+        key: value
+        for key, value in details.items()
+        if key not in {"idempotency_key", "payment_transaction_id"}
+    }
+    if payment_method == "bank_transfer":
+        details_payload["payment_transaction_id"] = transaction_id
+    payload = {
+        "items": [["variant", *line] for line in variant_lines]
+        + sorted(
+            ["deal", deal_id, quantity_text(quantity)]
+            for deal_id, quantity in deal_quantities.items()
+        ),
+        "details": details_payload,
+    }
+    fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    return (quantities, fractional, deal_quantities), transaction_id, fingerprint
 
 
 def cart_quantities(items):
@@ -88,6 +132,17 @@ def priced_item_id(line):
     if deal := line.get("deal"):
         return f"deal-{deal.pk}"
     return f"live-{line['product'].pk}:{line['variant'].pk}"
+
+
+def normalized_cart_items(items):
+    quantities, _, deal_quantities = cart_quantities(items)
+    return [
+        {"id": f"live-{product_id}:{variant_id}", "quantity": quantity_text(quantity)}
+        for (product_id, variant_id), quantity in sorted(quantities.items())
+    ] + [
+        {"id": f"deal-{deal_id}", "quantity": quantity_text(quantity)}
+        for deal_id, quantity in sorted(deal_quantities.items())
+    ]
 
 
 def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
@@ -183,7 +238,7 @@ def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
                 "inventory_unit": variant.inventory_unit,
                 "name": (
                     variant.product.name
-                    if variant.is_default
+                    if variant.is_default and variant.label == "Standard"
                     else f"{variant.product.name} ({variant.label})"
                 ),
                 "sku": variant.sku,
@@ -312,9 +367,61 @@ def _price_cart(quantities, fractional, deal_quantities, *, lock=False):
     return lines
 
 
-def policy_totals(lines, policy, city="", delivery_method="delivery", *, enforce_rules=True):
+def coupon_eligible_total(lines):
+    """Bundle deals only take a coupon when the admin allows additional discounts on them."""
+    return sum(
+        (
+            line["line_total"]
+            for line in lines
+            if not line.get("deal") or line["deal"].allow_additional_discounts
+        ),
+        Decimal("0.00"),
+    )
+
+
+def redeemable_coupon(code, lines, *, user=None, email="", phone="", lock=False):
+    """Find a coupon this shopper can use now.
+
+    Placing an order passes lock=True, so orders using the same coupon are counted one at a time.
+    """
+    code = str(code or "").strip().upper()
+    if not code:
+        return None
+    coupon = None
+    if re.fullmatch(r"[A-Z0-9_-]{1,40}", code):
+        coupons = Coupon.objects.select_for_update() if lock else Coupon.objects
+        coupon = coupons.filter(code=code, is_active=True).first()
+    if not coupon:
+        raise CouponError("This coupon code is not valid or is no longer available.")
+    if not coupon_eligible_total(lines):
+        raise CouponError("Coupons cannot be used on the deals in your cart.")
+    uses = Order.objects.coupon_uses().filter(coupon_snapshot__code=code)
+    if coupon.usage_limit and uses.count() >= coupon.usage_limit:
+        raise CouponError("This coupon has reached its usage limit.")
+    if coupon.customer_limit:
+        # Guests have no account, so the same email or phone number means the same customer.
+        customer = Q()
+        if user and user.is_authenticated:
+            customer |= Q(user=user)
+        if email:
+            customer |= Q(contact__email__iexact=email)
+        if phone:
+            customer |= Q(contact__phone=phone)
+        if customer and uses.filter(customer).count() >= coupon.customer_limit:
+            raise CouponError(
+                "You have already used this coupon."
+                if coupon.customer_limit == 1
+                else f"You have already used this coupon {coupon.customer_limit} times, "
+                "which is the most allowed."
+            )
+    return coupon
+
+
+def policy_totals(
+    lines, policy, city="", delivery_method="delivery", *, enforce_rules=True, coupon=None
+):
     if not policy or not policy.enabled:
-        raise CheckoutError("Checkout is not available until delivery rules are configured.")
+        raise CheckoutError("Checkout is not available right now. Please contact the store.")
     if delivery_method not in ("delivery", "pickup"):
         raise CheckoutError("This delivery option is not available.")
     pickup = delivery_method == "pickup"
@@ -355,16 +462,34 @@ def policy_totals(lines, policy, city="", delivery_method="delivery", *, enforce
         if threshold is not None and subtotal >= threshold
         else policy.delivery_fee
     )
-    tax = rounded_money(subtotal * policy.tax_rate / 100)
-    if subtotal + delivery + tax > MAX_ORDER_TOTAL:
+    # Minimum order and free delivery use the subtotal before the coupon, so using
+    # one never blocks an order or adds a delivery fee.
+    coupon_discount = (
+        rounded_money(coupon_eligible_total(lines) * coupon.discount_percent / 100)
+        if coupon
+        else Decimal("0.00")
+    )
+    discounted = subtotal - coupon_discount
+    tax = rounded_money(discounted * policy.tax_rate / 100)
+    total = discounted + delivery + tax
+    if total > MAX_ORDER_TOTAL:
         raise CheckoutError("The order total is too large. Please reduce the quantities.")
     return {
         "can_place_order": not bool(eligibility_error),
         "error": eligibility_error,
         "subtotal": subtotal,
+        "coupon": {
+            "code": coupon.code,
+            "title": coupon.title,
+            "description": coupon.description,
+            "percent": quantity_text(coupon.discount_percent),
+        }
+        if coupon
+        else None,
+        "coupon_discount": coupon_discount,
         "delivery_fee": delivery,
         "tax": tax,
-        "total": subtotal + delivery + tax,
+        "total": total,
         "policy_revision": policy.updated_at.isoformat(),
         "delivery_method": delivery_method,
         "free_delivery_remaining": max(Decimal("0"), threshold - subtotal)
@@ -449,7 +574,7 @@ def _restore_order_inventory(order, *, outcome, actor=None):
 
 
 def quote_snapshot(lines, totals):
-    return {
+    snapshot = {
         "items": sorted(
             [
                 (
@@ -477,29 +602,63 @@ def quote_snapshot(lines, totals):
         "policy_revision": totals["policy_revision"],
         "delivery_method": totals["delivery_method"],
     }
+    if coupon := totals["coupon"]:
+        snapshot["coupon"] = [coupon["code"], coupon["percent"], str(totals["coupon_discount"])]
+    return snapshot
+
+
+def _validate_payment_policy(policy, payment_method, transaction_id):
+    if not policy or (
+        (payment_method == "cod" and not policy.cash_on_delivery)
+        or (payment_method == "bank_transfer" and not policy.bank_transfer_available)
+        or payment_method not in {"cod", "bank_transfer"}
+    ):
+        raise CheckoutError("The selected payment method is not available.")
+    if payment_method == "bank_transfer" and not transaction_id:
+        raise CheckoutError("Enter the bank transfer transaction ID before placing your order.")
+
+
+def _quote_changed_message(lines):
+    return (
+        "Bundle contents, prices or delivery charges changed. "
+        if any(line.get("deal") for line in lines)
+        else "Prices or delivery charges changed. "
+    ) + "Review the refreshed total before placing your order again."
+
+
+def order_quote(items, details, accepted_quote=None, *, user=None):
+    """Validate current payment rules, stock and pricing without reserving stock."""
+    policy = DeliveryPolicy.objects.filter(pk=1, enabled=True).first()
+    _validate_payment_policy(
+        policy,
+        details["payment_method"],
+        details.get("payment_transaction_id", ""),
+    )
+    lines = priced_items(items)
+    totals = policy_totals(
+        lines,
+        policy,
+        details["city"],
+        details["delivery_method"],
+        coupon=redeemable_coupon(
+            details.get("coupon_code"),
+            lines,
+            user=user,
+            email=details["email"],
+            phone=details["phone"],
+        ),
+    )
+    if accepted_quote is not None and quote_snapshot(lines, totals) != accepted_quote:
+        raise QuoteChangedError(_quote_changed_message(lines))
+    return policy, lines, totals
 
 
 @transaction.atomic
 def place_order(items, details, user, browser_owner, accepted_quote):
-    quantities, fractional, deal_quantities = cart_quantities(items)
-    variant_lines = sorted(
-        [
-            product_id,
-            variant_id,
-            quantity_text(quantity),
-            (product_id, variant_id) in fractional,
-        ]
-        for (product_id, variant_id), quantity in quantities.items()
+    (quantities, fractional, deal_quantities), transaction_id, fingerprint = (
+        cart_payload_and_fingerprint(items, details)
     )
-    payload = {
-        "items": [["variant", *line] for line in variant_lines]
-        + sorted(
-            ["deal", deal_id, quantity_text(quantity)]
-            for deal_id, quantity in deal_quantities.items()
-        ),
-        "details": {key: value for key, value in details.items() if key != "idempotency_key"},
-    }
-    fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    payment_method = details["payment_method"]
     order, created = Order.objects.get_or_create(
         idempotency_key=details["idempotency_key"],
         defaults={
@@ -509,7 +668,19 @@ def place_order(items, details, user, browser_owner, accepted_quote):
             "address": {
                 key: details[key] for key in ("address", "landmark", "city", "postal_code", "notes")
             },
-            "payment_method": details["payment_method"],
+            "billing_address": {
+                key: details.get(key, "")
+                for key in (
+                    "billing_first_name",
+                    "billing_last_name",
+                    "billing_address",
+                    "billing_landmark",
+                    "billing_city",
+                    "billing_postal_code",
+                )
+            },
+            "payment_method": payment_method,
+            "payment_transaction_id": transaction_id,
             "delivery_method": details["delivery_method"],
             "request_fingerprint": fingerprint,
         },
@@ -521,9 +692,28 @@ def place_order(items, details, user, browser_owner, accepted_quote):
             return order
         if not deal_quantities:
             # Orders placed before bundles used untagged variant lines.
-            payload["items"] = variant_lines
+            quantities_legacy, fractional_legacy, _ = cart_quantities(items)
+            variant_lines = sorted(
+                [
+                    product_id,
+                    variant_id,
+                    quantity_text(quantity),
+                    (product_id, variant_id) in fractional_legacy,
+                ]
+                for (product_id, variant_id), quantity in quantities_legacy.items()
+            )
+            details_payload = {
+                key: value
+                for key, value in details.items()
+                if key not in {"idempotency_key", "payment_transaction_id"}
+            }
+            if payment_method == "bank_transfer":
+                details_payload["payment_transaction_id"] = transaction_id
             legacy_fingerprint = hashlib.sha256(
-                json.dumps(payload, sort_keys=True).encode()
+                json.dumps(
+                    {"items": variant_lines, "details": details_payload},
+                    sort_keys=True,
+                ).encode()
             ).hexdigest()
             if order.request_fingerprint == legacy_fingerprint:
                 return order
@@ -531,21 +721,28 @@ def place_order(items, details, user, browser_owner, accepted_quote):
             "This checkout was already submitted with different details. Start a new checkout."
         )
     policy = DeliveryPolicy.objects.filter(pk=1, enabled=True).first()
-    if details["payment_method"] != "cod" or not policy or not policy.cash_on_delivery:
-        raise CheckoutError("The selected payment method is not available.")
+    _validate_payment_policy(policy, payment_method, transaction_id)
     lines = _price_cart(quantities, fractional, deal_quantities, lock=True)
-    totals = policy_totals(lines, policy, details["city"], details["delivery_method"])
+    totals = policy_totals(
+        lines,
+        policy,
+        details["city"],
+        details["delivery_method"],
+        coupon=redeemable_coupon(
+            details.get("coupon_code"),
+            lines,
+            user=user,
+            email=details["email"],
+            phone=details["phone"],
+            lock=True,
+        ),
+    )
     if quote_snapshot(lines, totals) != accepted_quote:
-        raise CheckoutError(
-            (
-                "Bundle contents, prices or delivery charges changed. "
-                if any(line.get("deal") for line in lines)
-                else "Prices or delivery charges changed. "
-            )
-            + "Review the refreshed total before placing your order again."
-        )
+        raise QuoteChangedError(_quote_changed_message(lines))
     order.subtotal, order.delivery_fee = totals["subtotal"], totals["delivery_fee"]
     order.tax, order.total = totals["tax"], totals["total"]
+    order.coupon_discount = totals["coupon_discount"]
+    order.coupon_snapshot = totals["coupon"] or {}
     order.policy_snapshot = {
         "tax_rate": str(policy.tax_rate),
         "minimum_order": str(policy.minimum_order),
@@ -568,7 +765,16 @@ def place_order(items, details, user, browser_owner, accepted_quote):
         "distance_verification": policy.distance_verification,
     }
     order.save(
-        update_fields=["subtotal", "delivery_fee", "tax", "total", "policy_snapshot", "status"]
+        update_fields=[
+            "subtotal",
+            "coupon_discount",
+            "coupon_snapshot",
+            "delivery_fee",
+            "tax",
+            "total",
+            "policy_snapshot",
+            "status",
+        ]
     )
     for line in sorted(
         (line for line in lines if line["variant"] is not None),

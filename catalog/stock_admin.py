@@ -22,6 +22,7 @@ from catalog.inventory import (
 from catalog.models import InventoryBalance, Product, ProductVariant, StockMovement
 from catalog.weights import WeightUnit
 from config.admin import site
+from config.admin_lists import list_filter
 
 STOCK_FILTERS = (
     ("", "All live variants"),
@@ -61,7 +62,7 @@ def stock_overview(request, section="overview"):
         raise PermissionDenied
     titles = {"overview": "Stock Overview", "adjustments": "Adjustments", "history": "History"}
     filters = STOCK_FILTERS[:-1] if section == "adjustments" else STOCK_FILTERS
-    query = request.GET.get("q", "").strip()[:100]
+    query = request.GET.get("q", "").replace("\x00", "").strip()[:100]
     status = request.GET.get("status", "")
     if status not in dict(filters):
         status = ""
@@ -116,8 +117,10 @@ def stock_overview(request, section="overview"):
             section=section,
             page=page,
             query=query,
-            filters=filters,
-            status=status,
+            list_filters=[
+                list_filter(request, "status", "Stock status", filters[0][1], filters[1:])
+                | {"selected": status}
+            ],
             archived=status == "archived",
         ),
     )

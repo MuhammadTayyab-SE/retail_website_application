@@ -201,13 +201,28 @@ class BrandTests(TestCase):
         self.assertEqual(self.client.get(self.add_url).status_code, 403)
         self.assertEqual(self.client.post(self.change_url, {"name": "Tampered"}).status_code, 403)
         self.assertNotContains(self.client.get(reverse("admin:index")), "brands.css")
-        self.client.force_login(self.owner)
-        self.assertEqual(
-            self.client.post(
-                reverse("admin:catalog_brand_delete", args=[self.brand.pk]), {"post": "yes"}
-            ).status_code,
-            403,
+        for action in ("delete", "deactivate"):
+            url = reverse(f"admin:catalog_brand_{action}", args=[self.brand.pk])
+            self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 403)
+        self.assertTrue(Brand.objects.filter(pk=self.brand.pk, is_active=True).exists())
+
+    def test_delete_removes_unused_brands_and_deactivates_brands_with_products(self):
+        create_product(
+            name="Branded", sku="BRANDED", unit="each", brand=self.brand, category=self.category
         )
+        unused = Brand.objects.create(name="Unused brand")
+        for brand in (self.brand, unused):
+            url = reverse("admin:catalog_brand_delete", args=[brand.pk])
+            self.assertEqual(self.client.post(url).status_code, 400)
+            self.assertRedirects(self.client.post(url, {"post": "yes"}), self.list_url)
+        self.brand.refresh_from_db()
+        self.assertFalse(self.brand.is_active)
+        self.assertFalse(Brand.objects.filter(pk=unused.pk).exists())
+        url = reverse("admin:catalog_brand_deactivate", args=[self.brand.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url)
+        self.brand.refresh_from_db()
+        self.assertTrue(self.brand.is_active)
 
     def test_linked_products_filter_and_counts_and_pagination(self):
         for index in range(26):
@@ -259,7 +274,6 @@ class BrandTests(TestCase):
         self.assertNotContains(response, "Visible active brand")
         self.assertContains(response, '<option value="0" selected>Inactive</option>', html=True)
         self.assertNotContains(response, 'id="changelist-filter"')
-        self.assertContains(response, "Clear filters")
         response = self.client.get(self.list_url, {"q": "Visible", "is_active__exact": "1"})
         self.assertContains(response, "Visible active brand")
         self.assertNotContains(response, self.brand.name)
@@ -274,21 +288,19 @@ class BrandTests(TestCase):
         response = self.client.get(self.list_url)
         self.assertContains(response, f'href="{self.add_url}"')
         self.assertContains(response, f'href="{self.change_url}"')
-        self.assertContains(response, 'class="brand-edit-link"')
-        self.assertContains(response, 'class="brand-filter-bar"')
+        self.assertContains(response, 'class="list-toolbar"')
         self.assertNotContains(response, 'id="changelist-filter"')
         self.assertNotContains(response, "data-brand-editor")
-        self.assertNotContains(response, "brands.js")
         response = self.client.get(self.add_url)
         self.assertContains(response, "data-brand-editor")
         self.assertContains(response, "data-brand-image")
         self.assertContains(response, "brands.js")
         self.assertContains(response, 'name="logo"')
         self.assertContains(response, 'name="_save"')
-        self.assertNotContains(response, 'class="brand-table"')
+        self.assertNotContains(response, 'class="list-toolbar"')
         html = response.content.decode()
-        self.assertLess(html.index("brand-editor-fields"), html.index("brand-logo-editor"))
-        self.assertLess(html.index("brand-logo-editor"), html.index("brand-editor-description"))
+        self.assertLess(html.index("brand-editor-fields"), html.index("brand-status-panel"))
+        self.assertLess(html.index("brand-status-panel"), html.index("brand-logo-editor"))
 
     def test_edit_and_read_only_views_show_the_existing_logo(self):
         self.brand.logo = logo()
@@ -299,6 +311,10 @@ class BrandTests(TestCase):
         self.assertContains(response, "Current logo")
         self.assertContains(response, "data-brand-image-remove")
         self.assertContains(response, 'name="logo-clear"')
+        for url in (self.change_url, self.add_url):
+            page = self.client.get(url)
+            self.assertContains(page, "<strong>Brand is active</strong>")
+            self.assertContains(page, 'role="switch"', count=1)
         self.client.force_login(self.worker("photo-reader", "view_brand"))
         response = self.client.get(self.change_url)
         self.assertContains(response, f'src="{image_url}"')

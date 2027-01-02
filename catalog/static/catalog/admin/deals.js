@@ -52,7 +52,7 @@
   labelRows();
   document.addEventListener('formset:added', labelRows);
   document.addEventListener('formset:removed', labelRows);
-  const invalid = panels.find(panel => panel.querySelector('.errorlist, .errors'));
+  const invalid = panels.find(panel => panel.querySelector('.errorlist:not([data-deal-preview-error]), .errors'));
   if (invalid) select(tabs.find(tab => tab.dataset.dealTab === invalid.dataset.dealPanel));
   const itemSearch = root.querySelector('[data-deal-item-search]');
   function filterItemChoices() {

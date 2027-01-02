@@ -1,3 +1,4 @@
+from django.contrib.sitemaps.views import sitemap
 from django.http import JsonResponse
 from django.urls import include, path
 from django.views.decorators.http import require_safe
@@ -28,6 +29,7 @@ from catalog.views import (
 from checkout import customer_lists, order_access
 from checkout import views as checkout_views
 from config.admin import site
+from config.sitemaps import SITEMAPS, robots
 
 
 @require_safe
@@ -65,6 +67,7 @@ urlpatterns = [
     path("checkout/", checkout_views.checkout_page, name="checkout"),
     path("checkout/draft/", checkout_views.checkout_draft, name="checkout-draft"),
     path("checkout/quote/", checkout_views.checkout_quote, name="checkout-quote"),
+    path("checkout/review/", checkout_views.checkout_review, name="checkout-review"),
     path("checkout/place/", checkout_views.checkout_place, name="checkout-place"),
     path("contact-phone/validate/", validate_contact_phone, name="validate-contact-phone"),
     path(
@@ -81,6 +84,8 @@ urlpatterns = [
     path("shop/product/<int:pk>/similar/", similar_products, name="similar-products"),
     path("catalogue/", catalogue_redirect, name="storefront-catalogue"),
     path("categories/photos/<int:pk>/", public_category_photo, name="public-category-photo"),
+    path("robots.txt", robots, name="robots"),
+    path("sitemap.xml", sitemap, {"sitemaps": SITEMAPS}, name="sitemap"),
     path("health/", health, name="health"),
     path("admin/category-photo/<int:pk>/", category_photo, name="category-photo"),
     path("admin/product-photo/<int:pk>/", product_photo, name="product-photo"),

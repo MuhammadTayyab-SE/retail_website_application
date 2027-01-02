@@ -18,6 +18,7 @@ from access.audit import record
 from access.customer_auth import (
     allowed_attempt,
     customers,
+    deliver_soon,
     email_key,
     email_ready,
     normalize_email,
@@ -92,12 +93,13 @@ def queue_order_access(request, reference, email, *, claimant=None):
         if order_contact_email(order) == email and (not claimant or eligible_claim(order, claimant))
     ]
     if len(eligible) == 1:
-        OrderAccessChallenge.objects.create(
+        challenge = OrderAccessChallenge.objects.create(
             order=eligible[0],
             claimant=claimant,
             contact_key=email_key(email),
             expires_at=timezone.now() + timedelta(seconds=ORDER_ACCESS_SECONDS),
         )
+        deliver_soon(deliver_order_access_email, challenge.pk)
 
 
 def _tracking_context(order):
@@ -141,7 +143,7 @@ def _customer_tracking(request, profile):
         orders = base.exclude(status__in=ACTIVE_ORDER_STATUSES)
     else:
         orders = base
-    query = request.GET.get("q", "").strip()
+    query = request.GET.get("q", "").replace("\x00", "").strip()
     if query:
         reference = query.upper().removeprefix("#").removeprefix("SHR-").replace("-", "")
         if reference:
@@ -358,11 +360,14 @@ def confirm_order_access(request, token):
     return redirect("track-order")
 
 
-def deliver_order_access_email():
+def deliver_order_access_email(challenge_id=None):
+    challenges = OrderAccessChallenge.objects.all()
+    if challenge_id is not None:
+        challenges = challenges.filter(pk=challenge_id)
     with transaction.atomic():
         now = timezone.now()
         challenge = (
-            OrderAccessChallenge.objects.select_for_update(skip_locked=True)
+            challenges.select_for_update(skip_locked=True)
             .filter(sent_at__isnull=True, attempts__lt=5, available_at__lte=now, expires_at__gt=now)
             .order_by("available_at", "pk")
             .first()

@@ -10,7 +10,7 @@
     </a>
     {% if not variant.available_stock %}<span class="storefront-product-card__stock">Out of stock</span>
     {% elif variant.is_on_sale %}{% include 'catalog/home02/dynamic/discount-ticket.html' with corner_badge=True %}{% endif %}
-    {% include 'catalog/storefront/wishlist-button.html' %}
+    {% include 'catalog/storefront/product-image-actions.html' %}
   </div>
   <div class="storefront-product-card__body">
     <span class="storefront-product-card__category">{{ product.category.name }}</span>

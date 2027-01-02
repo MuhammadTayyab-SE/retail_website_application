@@ -44,7 +44,9 @@ function setup(storage) {
     '.homepage-cart-empty': empty, '.homepage-cart-items': items,
     '.homepage-cart-clear': clear, '.homepage-cart-close': close, '.homepage-cart-shopping': shopping,
   })[selector];
-  drawer.querySelectorAll = () => amounts;
+  const minimum = element();
+  minimum.dataset = { cartMinimum: '15.00', method: 'delivery' };
+  drawer.querySelectorAll = selector => selector === '[data-cart-minimum]' ? [minimum] : amounts;
   drawer.showModal = () => { drawer.open = true; };
   drawer.close = () => { drawer.open = false; drawer.listeners.close(); };
   drawer.getBoundingClientRect = () => ({ left: 100, right: 448, top: 0, bottom: 800 });
@@ -77,7 +79,7 @@ function setup(storage) {
       ${addCard}
     };
   })();`, runtime);
-  return { document, floating, headerCart, drawer, empty, items, clear, close, amounts, counters, headerTotal, shopping, notices, addCard: runtime.addCard };
+  return { document, floating, headerCart, drawer, minimum, empty, items, clear, close, amounts, counters, headerTotal, shopping, notices, addCard: runtime.addCard };
 }
 
 test('floating div opens empty drawer and close restores scrolling and focus', () => {
@@ -95,6 +97,18 @@ test('floating div opens empty drawer and close restores scrolling and focus', (
   assert.equal(ui.document.body.style.overflow, 'auto');
   assert.equal(ui.floating.focused, true);
   assert.equal(ui.floating.attributes['aria-expanded'], 'false');
+});
+
+test('cart shows the delivery shortfall only while a priced cart is below minimum', () => {
+  const ui = setup();
+  ui.floating.click();
+  assert.equal(ui.minimum.hidden, true);
+  const add = ui.document.listeners['snapshot:add-items'];
+  add({ detail: [{ id: 'milk', name: 'Milk', price: 1000, quantity: 1, stock: 3 }] });
+  assert.equal(ui.minimum.hidden, false);
+  assert.equal(ui.minimum.textContent, 'Add PKR 5.00 more for delivery.');
+  add({ detail: [{ id: 'bread', name: 'Bread', price: 500, quantity: 1, stock: 3 }] });
+  assert.equal(ui.minimum.hidden, true);
 });
 
 test('keyboard opens drawer, inside clicks preserve it, backdrop closes it', () => {
@@ -128,7 +142,7 @@ test('preview items and counts survive opening; Clear All returns to empty state
   ui.floating.click();
   assert.equal(ui.empty.hidden, true);
   assert.equal(ui.items.children[0].querySelector('.homepage-cart-item-details').children[0].textContent, 'Milk');
-  assert.equal(ui.items.children[0].querySelector('.homepage-cart-item-quantity').textContent, '2');
+  assert.equal(ui.items.children[0].querySelector('.homepage-cart-item-quantity').textContent, '2 each');
   assert.equal(ui.counters[0].textContent, 2);
   assert.equal(ui.amounts[0].textContent, 'Not calculated');
   assert.equal(ui.clear.disabled, false);

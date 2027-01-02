@@ -16,6 +16,7 @@ from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
@@ -26,11 +27,13 @@ from access.customer_auth import (
     EMAIL_CODE_MINUTES,
     allowed_attempt,
     can_reset_password,
+    clear_sign_in_attempts,
     customers,
     email_ready,
     google_available,
     queue_account_email,
     register_customer,
+    sign_in_allowed,
     verify_email_code,
 )
 from access.customer_forms import (
@@ -47,10 +50,13 @@ from checkout.fulfilment import (
     COMPLETED_ORDER_STATUSES,
 )
 from checkout.models import Order, OrderItem, ShoppingListItem
+from config.dashboard import STORE_TIMEZONE
 
 EMAIL_NOTICE = "If the address is eligible, we will send an email with the next step."
 DELIVERY_UNAVAILABLE = "Email is temporarily unavailable. Please try again later."
 VERIFICATION_EMAIL = "customer_verification_email"
+
+CUSTOMER_LIST_PAGE_SIZE = 10
 
 
 def account_page(view):
@@ -63,7 +69,9 @@ def account_page(view):
         elif not settings.DEBUG and not settings.CUSTOMER_ACCOUNT_ORIGIN:
             response = HttpResponse("Customer accounts are temporarily unavailable.", status=503)
         else:
-            response = view(request, *args, **kwargs)
+            # Order dates and date filters must follow the store's day, not UTC.
+            with timezone.override(STORE_TIMEZONE):
+                response = view(request, *args, **kwargs)
         response["Referrer-Policy"] = "strict-origin"
         return response
 
@@ -103,7 +111,7 @@ def sign_in(request):
     form = CustomerSignInForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"]
-        if allowed_attempt(request, "login", email, subject_limit=8, ip_limit=100):
+        if sign_in_allowed(request, "login", email):
             profile = customers().filter(email=email).first()
             user = authenticate(
                 request,
@@ -111,6 +119,7 @@ def sign_in(request):
                 password=form.cleaned_data["password"],
             )
             if user and profile and user.pk == profile.user_id and profile.email_verified_at:
+                clear_sign_in_attempts(request, "login", email)
                 login(request, user)
                 return redirect(next_url or "customer:home")
         form.add_error(None, "Unable to sign in. Check your details or try again later.")
@@ -136,7 +145,7 @@ def signup(request):
         data = form.cleaned_data
         if allowed_attempt(request, "signup", data["email"], subject_limit=4, ip_limit=30):
             code_wait_over(request, data["email"])
-            register_customer(data["name"], data["email"], data["password"], data["phone"])
+            register_customer(data["name"], data["email"], data["password"])
         request.session[VERIFICATION_EMAIL] = data["email"]
         return redirect("customer:check-email")
     return account_form(
@@ -144,7 +153,6 @@ def signup(request):
         "Create account",
         "Create account",
         form,
-        notice="Verify your email address before signing in.",
         show_google=request.user.is_anonymous and google_available(),
     )
 
@@ -271,7 +279,13 @@ def account_home(request, profile):
     owned_orders = Order.objects.filter(user_id=profile.user_id)
     orders = list(
         owned_orders.only(
-            "public_id", "created_at", "status", "total", "delivery_method", "policy_snapshot"
+            "public_id",
+            "created_at",
+            "status",
+            "total",
+            "delivery_method",
+            "policy_snapshot",
+            "coupon_snapshot",
         )[:3]
     )
     active_orders = owned_orders.filter(status__in=ACTIVE_ORDER_STATUSES)

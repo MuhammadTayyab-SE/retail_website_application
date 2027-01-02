@@ -1,0 +1,195 @@
+/* Shared layout for every admin list page: title and actions, summary figures,
+   then one card holding the search, the filters, the rows and the page links.
+   Tables become labelled cards when their container is narrow.
+   The nested :is() lifts these rules above the older per-page table styles. */
+.retail-admin.retail-management-list #changelist.module,.retail-admin.model-category.change-list #changelist.module,.retail-admin .list-card { display:block; min-height:0; padding:0; border:1px solid #dce3e9; border-radius:12px; background:#fff; box-shadow:0 2px 8px rgb(16 45 65 / 6%); overflow:hidden; }
+.retail-management-list #changelist .changelist-form-container { width:100%; min-width:0; }
+.retail-admin .list-card { margin-bottom:22px; }
+
+/* Title and page actions */
+.retail-admin .list-heading { align-items:flex-start; margin-bottom:22px; }
+.list-count { display:inline-block; margin-left:4px; padding:3px 11px; border-radius:20px; background:#eaf7ef; color:#216b45; font-size:14px; line-height:20px; font-weight:700; letter-spacing:0; vertical-align:middle; font-variant-numeric:tabular-nums; }
+.list-actions { display:flex; flex:none; gap:10px; }
+.list-action i { font-style:normal; }
+.retail-admin #content :is(.list-search-button,.list-filter-button,.list-action) { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; gap:8px; box-sizing:border-box; height:42px; min-height:42px; margin:0; padding:0 15px; border-radius:8px; font-size:14px; line-height:1; font-weight:600; white-space:nowrap; }
+:is(.list-actions,.list-toolbar) svg { flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.retail-admin #content :is(.list-actions,.list-toolbar,.list-stats,.list-cards) :is(input,select,button,a):focus-visible { outline:2px solid var(--accent); outline-offset:2px; z-index:1; }
+/* Inside the field, so a focused box stays level with the buttons beside it. */
+.retail-admin #content .list-toolbar :is(input,select):focus { outline:2px solid var(--accent); outline-offset:-2px; box-shadow:none; }
+
+/* Summary figures. Linked ones filter the list. */
+.list-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-bottom:22px; }
+.retail-admin #content .list-stat { display:flex; align-items:center; gap:14px; min-width:0; box-sizing:border-box; padding:16px 18px; border:1px solid #dce3e9; border-radius:12px; background:#fff; box-shadow:0 2px 8px rgb(16 45 65 / 6%); color:#5c6c7d; font-size:13px; line-height:1.3; font-weight:500; text-decoration:none; }
+.retail-admin #content a.list-stat:hover { border-color:#85b6a7; }
+.retail-admin #content a.list-stat[aria-current] { border-color:#62ab92; background:#f7fcf9; }
+.list-stat strong { display:block; margin-top:3px; color:var(--text); font-size:24px; line-height:1.2; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.list-stat svg { flex:none; box-sizing:border-box; width:42px; height:42px; padding:11px; border-radius:10px; background:#edf1f6; color:#496177; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.list-stat svg.active { background:#e6f5ed; color:#047857; }
+.list-stat svg.inactive { background:#f8eee7; color:#a05a26; }
+.list-stat svg:is(.group,.home,.sale) { background:#eef0f9; color:#5b5e95; }
+
+/* Search, then the filters */
+.list-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:0 10px; margin:0; padding:16px 0 0; }
+.retail-admin #content .list-title { flex:1 1 180px; min-width:0; margin-left:18px; }
+.retail-admin #content .list-title h2 { margin:0; padding:0; border:0; background:none; color:var(--text); font-size:17px; line-height:1.3; font-weight:700; letter-spacing:0; text-transform:none; }
+.retail-admin #content .list-title p { margin:3px 0 0; padding:0; color:#5c6c7d; font-size:13px; line-height:1.3; }
+.list-search { display:flex; flex:0 1 400px; min-width:0; margin-right:18px; }
+.retail-admin #content .list-search input { flex:1; box-sizing:border-box; width:100%; min-width:0; height:42px; min-height:42px; margin:0; padding:0 12px; border:1px solid #cad5df; border-right:0; border-radius:8px 0 0 8px; background:#fff; color:var(--text); font-size:14px; }
+.retail-admin #content .list-search-button { border:1px solid var(--accent); border-radius:0 8px 8px 0; background:var(--accent); color:#fff; }
+.retail-admin #content .list-search-button:hover { background:var(--accent-hover); }
+.retail-admin #content .list-filter-button { position:relative; margin-right:18px; border:1px solid #cad5df; background:#fff; color:var(--text); }
+.list-search:has(~ .list-filter-button) { margin-right:0; }
+.retail-admin #content .list-filter-button:is(:hover,[aria-expanded=true]) { border-color:#9fcbb9; background:#eef5f2; color:var(--accent); }
+.list-filter-button b { position:absolute; top:-7px; right:-7px; display:grid; place-items:center; min-width:20px; height:20px; padding:0 5px; box-sizing:border-box; border-radius:10px; background:var(--accent); color:#fff; font-size:12px; }
+.list-toolbar::after { content:""; flex:1 0 100%; height:16px; order:1; }
+.list-filters,.list-active { order:2; }
+.list-filters { display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:flex-end; gap:14px; box-sizing:border-box; min-width:0; padding:16px 18px; border-top:1px solid #e6ebf0; background:#f8fafb; }
+.list-filter-fields { display:flex; flex:1 1 460px; flex-wrap:wrap; align-items:flex-end; gap:12px; min-width:0; }
+.list-filter-fields > div { flex:1 1 135px; min-width:0; max-width:210px; }
+.list-filter-fields > div:has(> [name=date_mode]) { flex-basis:165px; }
+.retail-admin #content .list-filter-fields label { display:block; margin:0 0 7px; padding:0; color:#455466; font-size:13px; line-height:18px; font-weight:600; }
+.retail-admin #content .list-filter-fields :is(input,select) { box-sizing:border-box; width:100%; min-width:0; max-width:none; height:42px; min-height:42px; margin:0; padding:0 11px; border:1px solid #cad5df; border-radius:8px; background-color:#fff; font-size:14px; }
+.list-filter-actions { display:flex; flex:none; align-items:center; gap:6px; margin-left:auto; }
+.retail-admin #content .list-filter-actions > * { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; height:42px; min-height:42px; margin:0; padding:0 15px; border-radius:8px; font-size:14px; font-weight:600; white-space:nowrap; }
+.retail-admin #content .list-filter-actions a { color:#536477; }
+.retail-admin #content .list-filter-actions a:hover { background:#edf2f4; color:var(--text); }
+.list-filters .errorlist { flex:1 0 100%; margin:6px 0 0; padding:0; list-style:none; color:var(--error); font-size:12px; }
+.list-filters > .list-presets { display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:center; gap:8px; color:#455466; font-size:13px; font-weight:600; }
+.retail-admin #content :is(.list-presets a,.list-chip) { display:inline-flex; align-items:center; gap:7px; min-height:32px; box-sizing:border-box; padding:4px 11px; border:1px solid #d9e2eb; border-radius:7px; background:#fff; color:var(--text); font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+.retail-admin #content :is(.list-presets a:is(:hover,[aria-current]),.list-chip) { border-color:#c3e2d3; background:#e9f5ef; color:#05603f; }
+.retail-admin #content .list-chip:hover { border-color:var(--accent); }
+.list-active { display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:center; gap:8px; box-sizing:border-box; padding:11px 18px; border-top:1px solid #e6ebf0; color:#5c6c7d; font-size:13px; }
+.list-active > span { margin-right:4px; }
+.retail-admin #content .list-clear { display:inline-flex; align-items:center; min-height:32px; padding:0 6px; font-size:13px; font-weight:600; }
+
+/* Table */
+.list-cards { container-type:inline-size; border-top:1px solid #dce3e9; overflow:hidden; }
+.retail-card-heading + .list-cards { border-top:0; }
+.list-cards thead .text { display:inline-block; }
+.retail-management-list .list-cards thead .sortoptions { float:right; margin:0; padding:0; }
+.list-cards .results { overflow:visible; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) { width:100%; min-width:0; margin:0; border:0; border-collapse:collapse; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) tr { border-bottom:1px solid #e8edf1; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) tbody tr:last-child { border-bottom:0; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) thead th { padding:12px 10px; border:0; border-bottom:1px solid #dce3e9; background:#f0f3f6; color:#526274; font-size:13px; font-weight:600; letter-spacing:0; text-align:left; text-transform:none; white-space:normal; vertical-align:middle; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) thead th :is(.text,.text a,.text span) { padding:0; color:inherit; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) tbody :is(th,td) { height:auto; max-width:none; padding:13px 10px; border:0; box-shadow:none; background:none; color:#46586a; font-size:14px; font-weight:400; line-height:1.45; text-align:left; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) tr > :is(th,td):first-child { padding-left:18px; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) tr > :is(th,td):last-child { padding-right:18px; }
+.retail-admin #content .list-cards :is(table,#changelist #result_list) tbody tr:hover { background:#f8fbfa; }
+.retail-admin #content .list-cards tbody :is(strong,.field-name a,.field-customer_name) { color:var(--text); font-weight:650; }
+.retail-admin #content .list-cards tbody .field-name a:hover { color:var(--accent); }
+.retail-admin #content .list-cards tbody small { display:block; margin-top:3px; color:#5c6c7d; font-size:12px; line-height:1.45; font-weight:400; }
+.retail-admin #content .list-cards :is(.management-empty,.stock-empty,.deal-empty-state) { padding:44px 18px; text-align:center; }
+.retail-admin #content .list-cards :is(.orders-table,#changelist #result_list.orders-table) tbody td { overflow-wrap:break-word; }
+.retail-admin #content .list-cards .field-position input { box-sizing:border-box; width:68px; height:36px; min-height:36px; padding:0 6px; border:1px solid #d4dde4; border-radius:7px; text-align:center; }
+
+.list-identity { display:flex; align-items:center; gap:12px; min-width:0; }
+.list-cards :is(.list-initial,.brand-logo,.product-list-thumb,.product-list-fallback,.deal-list-thumb,.deal-list-fallback,.category-thumb) { box-sizing:border-box; width:42px; height:42px; flex:0 0 42px; border:1px solid #e1ebe5; border-radius:9px; font-size:16px; }
+.list-cards :is(.list-initial,.product-list-fallback,.deal-list-fallback) { display:grid; place-items:center; background:#edf5ef; color:#3d6f58; font-weight:700; }
+.list-cards .category-row-actions form { display:contents; }
+
+/* Status labels carry a dot so they do not rely on colour alone. */
+.list-cards :is(.management-badge,.product-stock-badge) { display:inline-flex; align-items:center; gap:6px; padding:4px 9px; border-radius:6px; background:#e5f4eb; color:#12633e; font-size:12px; line-height:1.4; font-weight:650; }
+.list-cards :is(.management-badge,.product-stock-badge)::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.list-cards :is(.management-badge,.product-stock-badge).neutral { background:#eef0f3; color:#56657a; }
+.list-cards :is(.management-badge,.product-stock-badge).warning { background:#fff1dc; color:#8a4b12; }
+
+.retail-admin.model-category #content .list-cards #changelist #result_list :is(thead .column-active_status,tbody .field-active_status),.retail-admin.model-category #content .list-cards #result_list thead .column-active_status .text { text-align:left; }
+
+/* Row actions. Icon buttons keep their text for screen readers. */
+.retail-admin #content .list-cards :is(table,#changelist #result_list) tr > :is(.management-action,.field-edit_category,.column-edit_category,.field-row_actions,.column-row_actions),.retail-admin #content .list-cards :is(table,#changelist #result_list):has([data-card=actions]) thead th:last-child { text-align:right; }
+.retail-admin #content .list-cards :is(.category-row-actions,.activity-row-actions,.orders-row-actions) { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; white-space:normal; }
+.retail-admin #content .list-cards :is(.management-row-button,.stock-action-link,.orders-row-actions a) { display:inline-flex; flex:none; align-items:center; justify-content:center; box-sizing:border-box; width:auto; min-width:0; height:34px; min-height:34px; padding:0 9px; border:1px solid #d5dee6; border-radius:7px; background:#fff; color:var(--accent); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.retail-admin #content .list-cards :is(.management-row-button,.stock-action-link,.orders-row-actions a):hover { border-color:currentColor; background:#f2f7f6; }
+.retail-admin #content .list-cards :is([data-icon],#changelist #result_list .field-edit_category .category-icon-button) { display:inline-flex; align-items:center; justify-content:center; flex:none; width:34px; min-width:34px; height:34px; min-height:34px; padding:0; overflow:hidden; border:1px solid transparent; background:transparent; color:#56687a; font-size:0; }
+.retail-admin #content .list-cards :is([data-icon],#changelist #result_list .field-edit_category .category-icon-button):hover { border-color:#cfe2d8; background:#eef4f0; color:var(--accent); }
+.retail-admin #content .list-cards :is(.product-delete-button,#changelist #result_list .field-edit_category .category-delete-link):hover { border-color:#f3cfcf; background:#fbecec; color:#b82323; }
+.list-cards [data-icon]::before { content:""; flex:none; width:18px; height:18px; background:currentColor; mask:var(--icon) center/contain no-repeat; forced-color-adjust:none; }
+[data-icon=edit] { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 16-.8 4 4-.8L18 9.4 14.6 6ZM13.5 7.1l3.4 3.4'/%3E%3C/svg%3E"); }
+[data-icon=view] { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3C/svg%3E"); }
+[data-icon=history] { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7M3 4v6h6M12 7v5l3 2'/%3E%3C/svg%3E"); }
+[data-icon=delete] { --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7M10 11v5m4-5v5'/%3E%3C/svg%3E"); }
+
+/* Page links */
+.retail-admin:is(.retail-management-list,.model-category) #changelist .paginator,.list-card > .paginator { box-sizing:border-box; width:100%; margin:0; padding:14px 18px; border:0; border-top:1px solid #dce3e9; background:#fff; font-size:13px; }
+.retail-admin #changelist .paginator .this-page { border-color:#b9dccb; background:#e4f3ec; color:#05603f; }
+.banner-bulk-actions { margin:0; padding:12px 18px; border-top:1px solid #dce3e9; }
+
+/* Cards. Django renders the category and customer cells, so their labels live here. */
+@container (max-width:860px) {
+  .retail-admin #content .list-cards :is(table,#changelist #result_list),.list-cards tbody { display:block; }
+  .list-cards :is(thead,colgroup),.list-cards td:has(> input[type=hidden]:only-child) { display:none; }
+  .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody tr { position:relative; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px 16px; padding:16px 18px; }
+  .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody :is(th,td) { display:block; width:auto; min-width:0; padding:0; }
+  .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody td[colspan] { grid-column:1/-1; padding:18px 0; }
+  .list-cards tbody :is([data-card=title],.field-name,.field-customer_name) { grid-column:1/3; grid-row:1; align-self:center; }
+  .list-cards tbody :is([data-card=actions],.field-edit_category) { grid-column:3/5; grid-row:1; align-self:center; }
+  .list-cards tbody :is([data-card=actions],.field-edit_category) > * { justify-content:end; }
+  .list-cards tbody [data-card=wide] { grid-column:1/-1; }
+  .list-cards tbody td:is([data-label],.field-parent,.field-category_count,.field-position,.field-active_status,.field-masked_email,.field-email_verified,.field-account_active,.field-joined)::before { display:block; margin-bottom:5px; color:#586b7c; font-size:12px; font-weight:400; }
+  .list-cards tbody td[data-label]::before { content:attr(data-label); }
+  .list-cards tbody .field-parent::before { content:"Parent"; }
+  .list-cards tbody .field-category_count::before { content:"Categories"; }
+  .list-cards tbody .field-position::before { content:"Position"; }
+  .list-cards tbody .field-active_status::before { content:"Status"; }
+  .list-cards tbody .field-masked_email::before { content:"Email"; }
+  .list-cards tbody .field-email_verified::before { content:"Verified email"; }
+  .list-cards tbody .field-account_active::before { content:"Active"; }
+  .list-cards tbody .field-joined::before { content:"Joined"; }
+  .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody tr > :is(th,td):is(:first-child,:last-child) { padding-inline:0; }
+  .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody .field-photo_thumbnail { position:absolute; top:16px; left:18px; }
+  .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody .field-photo_thumbnail + .field-name { display:flex; align-items:center; min-height:42px; padding-left:54px; }
+}
+@container (min-width:861px) {
+  .retail-admin #content .list-cards :is(.category-row-actions,.activity-row-actions) { flex-wrap:nowrap; }
+}
+@container (max-width:640px) {
+  .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody tr { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:14px; }
+  .list-cards tbody :is([data-card=title],.field-name,.field-customer_name) { grid-column:1/-1; }
+  /* The status sits beside the name. */
+  .list-cards tbody tr:has([data-label=Status],.field-active_status) > :is([data-card=title],.field-name) { margin-right:112px; }
+  .retail-admin #content .list-cards tbody tr:has([data-card=title],.field-name) > :is([data-label=Status],.field-active_status) { position:absolute; top:22px; right:14px; max-width:130px; text-align:right; }
+  .list-cards tbody tr:has([data-card=title],.field-name) > :is([data-label=Status],.field-active_status)::before { content:none!important; }
+  .list-cards tbody :is([data-card=actions],.field-edit_category) { grid-column:1/-1; grid-row:auto; border-top:1px solid #eef1f4!important; padding-top:10px!important; }
+  .retail-admin #content .list-cards :is(.management-row-button:not([data-icon]),.stock-action-link:not([data-icon]),.orders-row-actions a) { height:40px; min-height:40px; padding:0 13px; }
+  .retail-admin #content .list-cards :is([data-icon],#changelist #result_list .field-edit_category .category-icon-button) { width:42px; min-width:42px; height:40px; min-height:40px; }
+  .retail-admin #content .list-cards :is(table,#changelist #result_list) tbody .field-photo_thumbnail { top:14px; left:14px; }
+}
+.list-filters:not([hidden]) ~ .list-active .list-clear { display:none!important; }
+@media(max-width:767px) {
+  /* Title and actions share a line; the description sits below them. */
+  .retail-admin .list-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 10px; margin-bottom:18px; }
+  .list-heading > div:first-child { display:contents; }
+  .retail-admin #content .list-heading h1 { font-size:24px; }
+  .retail-admin .list-heading p { grid-column:1/-1; order:1; margin:0; }
+  .retail-admin .list-heading > :is(.list-actions,.retail-heading-actions) { grid-column:2; grid-row:1; }
+  .list-actions { gap:8px; }
+  .list-action i,.list-action.secondary > span { display:none; }
+  .retail-admin #content .list-action.secondary { width:42px; padding:0; }
+  .list-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:18px; }
+  .list-stats:has(> :nth-child(3):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .retail-admin #content .list-stat { gap:10px; padding:11px 12px; }
+  .list-stats:has(> :nth-child(3):last-child) svg { display:none; }
+  .list-stat strong { font-size:21px; }
+  .list-stat svg { width:36px; height:36px; padding:9px; }
+  .list-toolbar { gap:12px 8px; padding-top:14px; }
+  .list-toolbar::after { height:2px; margin-top:-2px; }
+  .retail-admin #content .list-title { flex:1 0 100%; margin:0 14px; }
+  .list-search { flex:1 1 0; margin-left:14px; }
+  .list-search:not(:has(~ .list-filter-button)),.retail-admin #content .list-filter-button { margin-right:14px; }
+  /* 16px keeps iPhones from zooming into the field. */
+  .retail-admin #content .list-toolbar :is(input,select) { height:46px; min-height:46px; font-size:16px; }
+  .retail-admin #content :is(.list-search-button,.list-filter-button) { width:46px; height:46px; min-height:46px; padding:0; }
+  .retail-admin #content :is(.list-search-button,.list-filter-button) > span { display:none; }
+  .list-toolbar :is(.list-search-button,.list-filter-button) svg { width:20px; height:20px; }
+  .list-filters { padding:14px; margin-top:-2px; }
+  .list-active { padding:10px 14px; }
+  .list-filters ~ .list-active { margin-top:-12px; }
+  .list-filter-fields { display:grid; flex:1 0 100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .list-filter-fields > div { max-width:none; }
+  .list-filter-fields > div:only-child { grid-column:1/-1; }
+  .retail-admin #content .list-filter-actions > * { height:44px; }
+  .retail-admin #content :is(.list-presets a,.list-chip,.list-clear) { min-height:40px; }
+  .retail-admin #changelist .paginator :is(a,.this-page) { min-width:40px; min-height:40px; }
+}

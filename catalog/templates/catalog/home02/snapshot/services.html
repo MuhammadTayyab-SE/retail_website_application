@@ -11,8 +11,8 @@
 
         </div>
         <div class="rt-content">
-                        <h2 class="rt-title">Free Shipping</h2>
-                        <div class="rt-text">Orders $50 or more</div>
+                        <h2 class="rt-title">{% if not delivery_policy.delivery_enabled %}Store Pickup{% elif delivery_policy.free_delivery_threshold is not None %}Free Delivery{% else %}Home Delivery{% endif %}</h2>
+                        <div class="rt-text">{% if not delivery_policy.delivery_enabled %}Collect your order from us{% elif delivery_policy.free_delivery_threshold is not None %}Orders of PKR {{ delivery_policy.free_delivery_threshold|floatformat:"-2g" }} or more{% else %}Fees shown at checkout{% endif %}</div>
 
                     </div>
     </div>
@@ -45,8 +45,8 @@
 
         </div>
         <div class="rt-content">
-                        <h2 class="rt-title">100% Return Policy</h2>
-                        <div class="rt-text">Any Time Return Product</div>
+                        <h2 class="rt-title">Returns</h2>
+                        <div class="rt-text"><a data-live-shop href="{% url 'legal-page' 'returns-and-exchanges' %}">See our return policy</a></div>
 
                     </div>
     </div>
@@ -79,8 +79,8 @@
 
         </div>
         <div class="rt-content">
-                        <h2 class="rt-title">Support 24/7</h2>
-                        <div class="rt-text">Contact us 24 hours a day</div>
+                        <h2 class="rt-title">Customer Support</h2>
+                        <div class="rt-text"><a data-live-shop href="{% url 'storefront-contact' %}">Contact our store</a></div>
 
                     </div>
     </div>

@@ -53,8 +53,7 @@ class CustomerSignupForm(CustomerEmailForm):
         max_length=4096,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
-    phone = PhoneNumberField(required=False, label="Phone number (optional)")
-    field_order = ("name", "email", "phone", "password", "password_confirmation")
+    field_order = ("name", "email", "password", "password_confirmation")
 
     def clean(self):
         data = super().clean()

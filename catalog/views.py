@@ -1,13 +1,30 @@
+from urllib.parse import urlsplit
+
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, Exists, F, Q, When, prefetch_related_objects
-from django.http import FileResponse, Http404, HttpResponse
+from django.db.models import (
+    Case,
+    Count,
+    Exists,
+    F,
+    IntegerField,
+    OuterRef,
+    Q,
+    Subquery,
+    Value,
+    When,
+    Window,
+    prefetch_related_objects,
+)
+from django.db.models.functions import Lower, RowNumber
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import Resolver404, resolve, reverse
 from django.views.decorators.http import require_safe
 
 from catalog.banner_placements import CATEGORY_RAIL
 from catalog.banners import resolve_banners
+from catalog.image_files import image_response
 from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import (
     Brand,
@@ -21,10 +38,14 @@ from catalog.models import (
     ProductPhoto,
     StorefrontSettings,
 )
-from catalog.storefront_pages import POLICY_PAGES_BY_SLUG
+from catalog.storefront_pages import POLICY_PAGES_BY_SLUG, policy_html
+from checkout.fulfilment import NOT_SOLD_STATUSES
+from checkout.models import DeliveryPolicy, OrderItem
 from config.admin import site
+from config.admin_lists import list_filter
 
 HOMEPAGE_CAROUSEL_SIZE = 24
+HOMEPAGE_CATEGORY_ROW_SIZE = 12
 DIRECTORY_PAGE_SIZE = 20
 
 
@@ -37,7 +58,27 @@ def deal_navigation(request):
         settings = DealSettings.objects.filter(pk=1).first() or DealSettings()
         return settings.navigation_label if settings.enabled else ""
 
-    return {"deal_navigation_label": SimpleLazyObject(label)}
+    return {
+        "deal_navigation_label": SimpleLazyObject(label),
+        "delivery_policy": SimpleLazyObject(lambda: DeliveryPolicy.objects.filter(pk=1).first()),
+    }
+
+
+def deal_banner_link(request, destination):
+    # A deal can be switched off after the banner is set up, so fall back to all deals.
+    link = urlsplit(destination)
+    if link.netloc not in ("", request.get_host()):
+        return destination
+    try:
+        match = resolve(link.path)
+    except Resolver404:
+        return destination
+    if (
+        match.url_name == "deal-detail"
+        and not Deal.objects.filter(is_active=True, slug=match.kwargs["slug"]).exists()
+    ):
+        return reverse("shop") + "?deals=1"
+    return destination
 
 
 @require_safe
@@ -90,11 +131,15 @@ def home02(request):
         entry["product_count"] = count
         if category.parent_id:
             counts[category.parent_id] = counts.get(category.parent_id, 0) + count
-    # Give the taller category cards room, putting populated categories first.
-    top_category_cards = sorted(product_categories, key=lambda entry: not entry["product_count"])[
-        :6
+    # Populated categories fill the six cards first; the chosen cards keep the admin order.
+    chosen_ids = {
+        entry["category"].pk
+        for entry in sorted(product_categories, key=lambda entry: not entry["product_count"])[:6]
+    }
+    top_category_cards = [
+        entry for entry in product_categories if entry["category"].pk in chosen_ids
     ]
-    query = request.GET.get("q", "").strip()[:200]
+    query = request.GET.get("q", "").replace("\x00", "").strip()[:200]
     selected = request.GET.get("category", "").strip()
     selected_id = (
         int(selected) if selected.isascii() and selected.isdigit() and len(selected) < 19 else None
@@ -116,20 +161,33 @@ def home02(request):
     featured = list(page)
     trending = list(products.order_by(F("created_at").desc(nulls_last=True), "-pk")[:6])
     sale_products = list(products.with_selling_price().filter(display_on_sale=True)[:7])
-    # Sales history is not recorded yet; use a stable live-catalog fallback.
-    best_selling_products = featured[:5] if page.number == 1 else list(products[:5])
+    best_selling_products = list(
+        products.with_selling_stock()
+        .annotate(
+            times_sold=Subquery(
+                OrderItem.objects.filter(product=OuterRef("pk"))
+                .exclude(order__status__in=NOT_SOLD_STATUSES)
+                .order_by()
+                .values("product")
+                .annotate(total=Count("order", distinct=True))
+                .values("total")
+            )
+        )
+        .filter(times_sold__gt=0, selling_stock__gt=0)
+        .order_by("-times_sold", "name", "pk")[:5]
+    )
     banners = {
         key.replace(".", "_"): cards
         for key, cards in resolve_banners(categories, known_products=any(counts.values())).items()
     }
-    top_rated_products = list(products.order_by("?")[:5])
+    more_products = list(products.order_by("?")[:5])
     prefetch_related_objects(
         [
             *featured,
             *trending,
             *sale_products,
             *best_selling_products,
-            *top_rated_products,
+            *more_products,
         ],
         VARIANTS_WITH_STOCK,
     )
@@ -137,11 +195,14 @@ def home02(request):
         *featured,
         *trending,
         *sale_products,
-        *top_rated_products,
+        *more_products,
     ]:
         product.homepage_category = root_categories[product.category_id]
     context = {
         "deal_settings": deal_settings,
+        "deal_banner_link": (
+            deal_banner_link(request, deal_settings.banner_destination) if deals else ""
+        ),
         "deal_navigation_label": deal_settings.navigation_label if deals else "",
         "homepage_deals": deals,
         "featured_deal": featured_deal,
@@ -168,7 +229,7 @@ def home02(request):
         "homepage_news": HomepageNews.objects.filter(
             ~Exists(HomepageNewsSettings.objects.filter(pk=1, enabled=False)), is_active=True
         ).values_list("text", flat=True),
-        "homepage_top_rated_products": top_rated_products,
+        "homepage_more_products": more_products,
         "page_obj": page,
         "query": query,
         "selected": selected,
@@ -207,7 +268,7 @@ def public_deal_photo(request, pk):
     photo = get_object_or_404(DealPhoto, pk=pk)
     if not DealSettings.is_enabled() or not photo.deal.is_active:
         raise Http404
-    return deal_image_response(photo.image)
+    return deal_image_response(request, photo.image)
 
 
 @require_safe
@@ -215,23 +276,11 @@ def deal_banner(request):
     settings = get_object_or_404(DealSettings, pk=1, enabled=True)
     if not settings.vertical_banner:
         raise Http404
-    return deal_image_response(settings.vertical_banner)
+    return deal_image_response(request, settings.vertical_banner)
 
 
-def deal_image_response(image):
-    try:
-        extension = image.name.rsplit(".", 1)[-1].lower()
-        content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(
-            extension
-        )
-        if not content_type:
-            raise Http404
-        response = FileResponse(image.open("rb"), content_type=content_type)
-    except FileNotFoundError as exc:
-        raise Http404 from exc
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
+def deal_image_response(request, image):
+    return image_response(request, image, 800)
 
 
 @require_safe
@@ -247,26 +296,59 @@ def homepage_category_section(request, pk):
     )
     if category is None:
         raise Http404
-    scope = storefront_category_scope(categories, pk)
-    products = list(
-        Product.objects.visible(category_ids=scope).prefetch_related(VARIANTS_WITH_STOCK)[
-            :HOMEPAGE_CAROUSEL_SIZE
-        ]
-    )
-    if not products:
+    rows = homepage_category_rows(categories, category)
+    if not rows:
         return HttpResponse(status=204)
-    for product in products:
-        product.homepage_category = category
     banners = resolve_banners(categories, category_id=category.pk, known_products=True)
     return render(
         request,
         "catalog/home02/dynamic/category-section.html",
         {
             "category": category,
-            "products": products,
+            "rows": rows,
             "category_banners": banners.get(CATEGORY_RAIL),
         },
     )
+
+
+def homepage_category_rows(categories, root):
+    """Return one bounded product row per populated direct child of a root category."""
+    # Deeper categories join their direct child's row; the root's own products come last.
+    row_ids = {root.pk: root.pk}
+    rows = {}
+    for entry in categories:
+        category = entry["category"]
+        if category.parent_id == root.pk:
+            row_ids[category.pk] = category.pk
+            rows[category.pk] = {"category": category, "products": []}
+        elif category.parent_id in row_ids:
+            row_ids[category.pk] = row_ids[category.parent_id]
+    rows[root.pk] = {"category": root, "products": []}
+    # The subquery keeps the variant join from numbering a product more than once.
+    products = (
+        Product.objects.filter(
+            pk__in=Product.objects.visible(category_ids=row_ids).order_by().values("pk")
+        )
+        .annotate(
+            row_id=Case(
+                *[When(category_id=pk, then=Value(row_id)) for pk, row_id in row_ids.items()],
+                output_field=IntegerField(),
+            )
+        )
+        .annotate(
+            row_position=Window(
+                RowNumber(), partition_by=F("row_id"), order_by=[F("name").asc(), F("pk").asc()]
+            )
+        )
+        .filter(row_position__lte=HOMEPAGE_CATEGORY_ROW_SIZE)
+        .select_related("category")
+        .prefetch_related(VARIANTS_WITH_STOCK)
+        .order_by("name", "pk")
+    )
+    for product in products:
+        product.homepage_category = root
+        rows[product.row_id]["products"].append(product)
+    return [row for row in rows.values() if row["products"]]
 
 
 @require_safe
@@ -280,9 +362,12 @@ def catalogue_redirect(request):
 
 
 def storefront_categories():
-    """Return active, reachable categories, including their breadcrumb paths."""
+    """Return active, reachable categories, including their breadcrumb paths.
+
+    Each parent is followed by its children. Siblings sort by position, then name.
+    """
     children = {}
-    for category in Category.objects.with_parent_usage():
+    for category in Category.objects.with_parent_usage().order_by("position", Lower("name"), "pk"):
         children.setdefault(category.parent_id, []).append(category)
     visible, seen = [], set()
     stack = [(category, []) for category in reversed(children.get(None, []))]
@@ -315,13 +400,13 @@ def public_category_photo(request, pk):
     )
     if category is None:
         raise Http404
-    return serve_catalog_photo(category.photo)
+    return image_response(request, category.photo, 400)
 
 
 @require_safe
 def public_brand_logo(request, pk):
     brand = get_object_or_404(Brand, pk=pk, is_active=True)
-    return serve_catalog_photo(brand.logo)
+    return image_response(request, brand.logo, 400)
 
 
 @require_safe
@@ -346,27 +431,11 @@ def category_photo(request, pk):
     category = get_object_or_404(Category, pk=pk)
     if not site._registry[Category].has_view_permission(request, category):
         raise PermissionDenied
-    return serve_catalog_photo(category.photo)
+    return image_response(request, category.photo, 400)
 
 
-def serve_catalog_photo(photo):
-    if not photo:
-        raise Http404
-    extension = photo.name.rsplit(".", 1)[-1].lower()
-    content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(extension)
-    if not content_type:
-        raise Http404
-    try:
-        response = FileResponse(photo.open("rb"), content_type=content_type)
-    except FileNotFoundError as exc:
-        raise Http404 from exc
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
-
-
-def serve_product_photo(photo):
-    return serve_catalog_photo(photo.image)
+def serve_product_photo(request, photo):
+    return image_response(request, photo.image, 800)
 
 
 @require_safe
@@ -377,7 +446,7 @@ def product_photo(request, pk):
         or request.user.has_perm("catalog.change_product")
     ):
         raise PermissionDenied
-    return serve_product_photo(get_object_or_404(ProductPhoto, pk=pk))
+    return serve_product_photo(request, get_object_or_404(ProductPhoto, pk=pk))
 
 
 @require_safe
@@ -385,9 +454,8 @@ def product_list(request):
     products = (
         Product.objects.visible().select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
     )
-    return render(
-        request, "catalog/products.html", {"products": products, "page_title": "Products"}
-    )
+    page = Paginator(products, DIRECTORY_PAGE_SIZE).get_page(request.GET.get("page"))
+    return render(request, "catalog/products.html", {"products": page, "page_title": "Products"})
 
 
 @require_safe
@@ -412,7 +480,7 @@ def legal_page(request, slug):
         "catalog/storefront/policy_page.html",
         {
             "page_title": page["title"],
-            "policy_content": getattr(storefront, page["field"]),
+            "policy_content": policy_html(getattr(storefront, page["field"]), storefront),
             "storefront": storefront,
         },
     )
@@ -426,7 +494,7 @@ def catalog_view(request):
         raise PermissionDenied
     visible_products = Product.objects.visible()
     products = visible_products.select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
-    query = request.GET.get("q", "").strip()
+    query = request.GET.get("q", "").replace("\x00", "").strip()
     selected_category = request.GET.get("category", "").strip()
     catalog_filter_error = ""
     if query:
@@ -441,12 +509,25 @@ def catalog_view(request):
         **site.each_context(request),
         "title": "Catalog",
         "opts": Product._meta,
-        "products": products,
-        "categories": Category.objects.filter(
-            pk__in=visible_products.values("category_id")
-        ).order_by("name"),
+        "products": Paginator(products, DIRECTORY_PAGE_SIZE).get_page(request.GET.get("page")),
+        "list_filters": [
+            list_filter(
+                request,
+                "category",
+                "Category",
+                "All categories",
+                [
+                    (str(pk), name)
+                    for pk, name in Category.objects.filter(
+                        pk__in=visible_products.values("category_id")
+                    )
+                    .order_by("name")
+                    .values_list("pk", "name")
+                ],
+            )
+            | {"selected": selected_category}
+        ],
         "query": query,
-        "selected_category": selected_category,
         "catalog_filter_error": catalog_filter_error,
         "can_add_product": product_admin.has_add_permission(request),
         "can_change_product": product_admin.has_change_permission(request),
@@ -459,4 +540,4 @@ def public_product_photo(request, pk):
     photo = get_object_or_404(
         ProductPhoto, pk=pk, variant__is_active=True, variant__product__in=Product.objects.visible()
     )
-    return serve_product_photo(photo)
+    return serve_product_photo(request, photo)

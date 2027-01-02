@@ -1,3 +1,4 @@
+import re
 from io import StringIO
 from urllib.parse import urlsplit
 
@@ -9,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from access.models import CustomerEmailRequest, CustomerProfile
+from catalog.models import StorefrontSettings
 
 
 @override_settings(
@@ -52,6 +54,36 @@ class CustomerWorkspaceTests(TestCase):
         )
         self.assertRedirects(response, reverse("customer:addresses"), fetch_redirect_response=False)
         return self.profile.addresses.get(label=label)
+
+    def test_refund_page_follows_buy_again_and_shows_only_saved_store_details(self):
+        url = reverse("customer:refund")
+        StorefrontSettings.objects.update_or_create(
+            pk=1, defaults={"store_phone": "0300 1234567", "store_address": "5 Market Road"}
+        )
+        page = self.client.get(url, secure=True)
+        self.assertContains(page, "contact the store owner directly")
+        main = page.content.decode().split('class="customer-account-main"', 1)[1]
+        main = main.split("<footer", 1)[0]
+        self.assertIn('href="tel:03001234567"', main)
+        self.assertIn("5 Market Road", main)
+        self.assertNotIn("Open map", main)
+        self.assertNotIn("<form", main)
+        menu = page.content.decode().split('class="customer-account-sidebar"', 1)[1]
+        links = re.findall(r'<a data-live-shop href="([^"]+)"', menu)
+        self.assertEqual(links[links.index(reverse("customer:buy-again-history")) + 1], url)
+        self.assertIn(f'href="{url}" aria-current="page"', menu)
+
+        StorefrontSettings.objects.update(store_phone="", store_address="")
+        page = self.client.get(url, secure=True)
+        self.assertContains(page, "contact details are not listed here yet")
+        self.assertNotContains(page, "Call the store")
+
+    def test_refund_page_requires_sign_in(self):
+        url = reverse("customer:refund")
+        response = Client().get(url, secure=True)
+        self.assertRedirects(
+            response, f"{reverse('customer:login')}?next={url}", fetch_redirect_response=False
+        )
 
     def test_address_default_owner_scope_and_checkout_prefill(self):
         home = self.add_address("Home")
@@ -156,6 +188,7 @@ class CustomerWorkspaceTests(TestCase):
         self.assertContains(account, 'id="storefront-account-drawer"')
         self.assertContains(account, 'id="storefront-mobile-menu"')
         self.assertContains(account, 'class="customer-account-sidebar"')
+        self.assertContains(account, "catalog/storefront/account-menu.js")
         self.assertNotContains(account, 'id="rtsb-cart-float-menu"')
         self.assertContains(account, 'aria-controls="homepage-cart-drawer"')
         self.assertContains(account, 'href="/account/addresses/" aria-current="page"', count=3)

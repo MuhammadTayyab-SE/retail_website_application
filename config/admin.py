@@ -1,11 +1,14 @@
 from django.contrib.admin import AdminSite
 from django.contrib.admin.forms import AdminAuthenticationForm
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import path
 from django.views.decorators.http import require_GET
 
+from access.customer_auth import clear_sign_in_attempts, sign_in_allowed
 from access.models import WorkerProfile
+from config.admin_menu import settings_panels
 from config.dashboard import attention_count, dashboard_payload
 
 
@@ -20,6 +23,15 @@ def dashboard_data(request):
 
 
 class RetailAdminAuthenticationForm(AdminAuthenticationForm):
+    def clean(self):
+        username = self.cleaned_data.get("username")
+        if username and not sign_in_allowed(self.request, "admin-login", username):
+            raise ValidationError("Too many sign-in attempts. Try again in 15 minutes.")
+        cleaned = super().clean()
+        if username:
+            clear_sign_in_attempts(self.request, "admin-login", username)
+        return cleaned
+
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if not user.is_superuser and not (
@@ -56,10 +68,6 @@ class RetailAdminSite(AdminSite):
         context["notification_count"] = (
             0 if request.user.is_superuser and route == "index" else attention_count(request.user)
         )
-        context["has_team_navigation"] = any(
-            app["app_label"] != "catalog" and any(model.get("admin_url") for model in app["models"])
-            for app in context["available_apps"]
-        )
         product_editors = {
             "catalog_product_add",
             "catalog_product_change",
@@ -76,7 +84,6 @@ class RetailAdminSite(AdminSite):
         )
         context["is_banner_workspace"] = route.startswith("catalog_banner_")
         context["is_news_workspace"] = route.startswith("catalog_homepagenews_")
-        context["is_deal_workspace"] = route.startswith("catalog_deal") or route == "deal-settings"
         context["can_view_storefront_settings"] = request.user.has_perm(
             "catalog.view_storefrontsettings"
         ) or request.user.has_perm("catalog.change_storefrontsettings")
@@ -89,42 +96,42 @@ class RetailAdminSite(AdminSite):
         context["is_settings_workspace"] = (
             context["is_banner_workspace"]
             or context["is_news_workspace"]
-            or context["is_deal_workspace"]
+            or route == "deal-settings"
             or context["is_storefront_settings_workspace"]
             or route.startswith("access_customerauthsettings_")
             or route in {"settings", "order-settings", "password_change", "password_change_done"}
         )
-        context["is_catalog_navigation"] = (
-            context["is_catalog_workspace"]
-            or route.startswith(("catalog_category_", "catalog_parent_", "catalog_brand_"))
-            or (route.startswith("catalog_product_") and not context["is_inventory_workspace"])
+        # Pages that edit one group of settings; they lead back to the Settings page.
+        context["is_settings_page"] = (
+            route in {"order-settings", "deal-settings", "password_change", "password_change_done"}
+            or context["is_storefront_settings_workspace"]
+            or route.startswith("access_customerauthsettings_")
         )
-        context["is_order_navigation"] = route == "orders" or (
-            route.startswith("order-") and route != "order-settings"
-        )
-        context["is_team_navigation"] = route.startswith(
-            ("auth_user_", "access_")
-        ) and not route.startswith("access_customerauthsettings_")
         context["workspace_header"] = {
             "index": "Overview",
             "catalog_category_changelist": "Categories",
             "catalog_brand_changelist": "Brands",
             "catalog_brand_add": "Brands / Add brand",
             "catalog_brand_change": "Brands / Details",
-            "catalog_banner_changelist": "Settings / Banners",
-            "catalog_banner_add": "Settings / Banners / Add banner",
-            "catalog_banner_change": "Settings / Banners / Details",
-            "catalog_banner_placements": "Settings / Banners / Placements",
-            "catalog_homepagenews_changelist": "Settings / Announcements",
-            "catalog_homepagenews_add": "Settings / Announcements / Add announcement",
-            "catalog_homepagenews_change": "Settings / Announcements / Details",
-            "catalog_homepagenews_delete": "Settings / Announcements / Remove announcement",
+            "catalog_banner_changelist": "Marketing / Banners",
+            "catalog_banner_add": "Marketing / Banners / Add banner",
+            "catalog_banner_change": "Marketing / Banners / Details",
+            "catalog_banner_placements": "Marketing / Banners / Placements",
+            "catalog_homepagenews_changelist": "Marketing / Announcements",
+            "catalog_homepagenews_add": "Marketing / Announcements / Add announcement",
+            "catalog_homepagenews_change": "Marketing / Announcements / Details",
+            "catalog_homepagenews_delete": "Marketing / Announcements / Remove announcement",
             "catalog_storefrontsettings_changelist": "Settings / Storefront details & policies",
             "catalog_storefrontsettings_change": "Settings / Storefront details & policies",
-            "catalog_deal_changelist": "Deals",
-            "catalog_deal_add": "Deals / Add deal",
-            "catalog_deal_change": "Deals / Details",
-            "deal-settings": "Settings / Deal of the Week",
+            "catalog_deal_changelist": "Marketing / Bundle deals",
+            "catalog_deal_add": "Marketing / Bundle deals / Add deal",
+            "catalog_deal_change": "Marketing / Bundle deals / Details",
+            "checkout_coupon_changelist": "Marketing / Coupons",
+            "checkout_coupon_add": "Marketing / Coupons / Add coupon",
+            "checkout_coupon_change": "Marketing / Coupons / Details",
+            "checkout_coupon_performance": "Reports / Coupon performance",
+            "checkout_coupon_delete": "Marketing / Coupons / Delete coupon",
+            "deal-settings": "Marketing / Deal of the Week",
             "catalog_parent_categories": "Parent Categories",
             "settings": "Settings",
             "orders": "All orders",
@@ -134,8 +141,9 @@ class RetailAdminSite(AdminSite):
             "order-note": "Orders / Notes",
             "order-label": "Orders / Delivery label",
             "order-settings": "Settings / Orders",
-            "password_change": "Settings / Change password",
-            "password_change_done": "Settings / Change password",
+            "access_customerauthsettings_change": "Settings / Customer authentication",
+            "password_change": "Team & security / Change password",
+            "password_change_done": "Team & security / Change password",
             "auth_user_changelist": "Workers",
             "auth_user_add": "Workers / Add worker",
             "auth_user_change": "Workers / Account",
@@ -199,6 +207,9 @@ class RetailAdminSite(AdminSite):
         context["can_view_deals"] = request.user.has_perm(
             "catalog.view_deal"
         ) or request.user.has_perm("catalog.change_deal")
+        context["can_view_coupons"] = request.user.has_perm(
+            "checkout.view_coupon"
+        ) or request.user.has_perm("checkout.change_coupon")
         context["can_view_deal_settings"] = request.user.has_perm(
             "catalog.view_dealsettings"
         ) or request.user.has_perm("catalog.change_dealsettings")
@@ -241,7 +252,7 @@ class RetailAdminSite(AdminSite):
 
     def get_urls(self):
         from catalog import stock_admin
-        from catalog.deal_admin import deal_settings
+        from catalog.deal_admin import deal_settings, deal_settings_banner
         from checkout import admin_views
 
         return [
@@ -320,15 +331,19 @@ class RetailAdminSite(AdminSite):
                 deal_settings,
                 name="deal-settings",
             ),
+            path(
+                "settings/deals/banner/",
+                self.admin_view(deal_settings_banner),
+                name="deal-settings-banner",
+            ),
             path("settings/", self.admin_view(self.settings_view), name="settings"),
         ] + super().get_urls()
 
     def settings_view(self, request):
-        return TemplateResponse(
-            request,
-            "retail_admin/settings.html",
-            {**self.each_context(request), "title": "Settings"},
-        )
+        context = {**self.each_context(request), "title": "Settings", "request": request}
+        query = request.GET.get("q", "").strip()[:100]
+        context.update(query=query, panels=settings_panels(context, query))
+        return TemplateResponse(request, "retail_admin/settings.html", context)
 
     def has_permission(self, request):
         user = request.user

@@ -1,0 +1,30 @@
+{% extends "catalog/storefront/account_list_base.html" %}
+
+{% block account_content %}
+  <section class="customer-account-card customer-list-panel">
+    {% if confirm_delete %}
+      {% include 'catalog/storefront/account_list_delete_fields.html' %}
+    {% elif item %}
+      <form method="post" class="customer-form customer-list-form" data-live-form>
+        {% csrf_token %}
+        <div class="customer-list-product">
+          {% include 'catalog/storefront/account_list_photo.html' with variant=item.variant only %}
+          <strong>{{ item.product.name }}</strong>
+        </div>
+        {{ form.non_field_errors }}
+        <div>{{ form.variant.as_field_group }}</div>
+        <div>{{ form.quantity.as_field_group }}</div>
+        <div class="customer-list-form-actions">
+          <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:list-detail' shopping_list.pk %}">Cancel</a>
+          <button type="submit" data-live-shop>Save options</button>
+        </div>
+      </form>
+    {% elif shopping_list %}
+      {% url 'customer:list-detail' shopping_list.pk as cancel_url %}
+      {% include 'catalog/storefront/account_list_name_fields.html' with action=request.path form=name_form cancel=cancel_url submit='Save changes' %}
+    {% else %}
+      {% url 'customer:lists' as cancel_url %}
+      {% include 'catalog/storefront/account_list_name_fields.html' with action=request.path form=name_form cancel=cancel_url submit='Create list' %}
+    {% endif %}
+  </section>
+{% endblock %}

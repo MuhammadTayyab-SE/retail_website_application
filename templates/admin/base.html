@@ -4,6 +4,7 @@
 <html lang="{{ LANGUAGE_CODE|default:"en-us" }}" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}">
 <head>
 <title>{% block title %}{% endblock %}</title>
+<link rel="icon" type="image/png" href="{% static 'catalog/favicon.png' %}">
 <link rel="stylesheet" href="{% block stylesheet %}{% static "admin/css/base.css" %}{% endblock %}">
 {% block dark-mode-vars %}
   <link rel="stylesheet" href="{% static "admin/css/dark_mode.css" %}">
@@ -21,14 +22,14 @@
 {% block blockbots %}<meta name="robots" content="NONE,NOARCHIVE">{% endblock %}
 </head>
 
-<body class="retail-admin{% if is_settings_workspace %} retail-settings-workspace{% endif %} {% if is_popup %}popup {% endif %}{% block bodyclass %}{% endblock %}"
+<body class="retail-admin{% if is_settings_workspace %} retail-settings-workspace{% endif %}{% if is_settings_page %} retail-settings-page{% endif %} {% if is_popup %}popup {% endif %}{% block bodyclass %}{% endblock %}"
   data-admin-utc-offset="{% now "Z" %}">
 <a href="#content-start" class="skip-to-content-link">{% translate 'Skip to main content' %}</a>
 <!-- Container -->
 <div id="container" class="retail-shell{% if is_popup or not has_permission %} retail-shell-simple{% endif %}">
     {% if not is_popup and has_permission %}
       {% block nav-sidebar %}{% include "admin/nav_sidebar.html" %}{% endblock %}
-      <button class="retail-menu-backdrop" type="button" aria-label="{% translate 'Close navigation' %}" aria-hidden="true" tabindex="-1" hidden></button>
+      <button class="retail-menu-backdrop" type="button" aria-label="{% translate 'Close navigation' %}" hidden></button>
     {% endif %}
     <div class="retail-workspace">
 

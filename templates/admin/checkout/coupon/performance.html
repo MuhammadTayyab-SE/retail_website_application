@@ -1,0 +1,46 @@
+{% extends "admin/base_site.html" %}
+{% load static tz %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=10"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=9">{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=6">{% endblock %}
+{% block content_title %}{% endblock %}
+{% block bodyclass %}{{ block.super }} coupon-performance{% endblock %}
+{% block content %}
+<div class="retail-page-heading"><div><span class="retail-eyebrow">YOUR RETAIL WORKSPACE</span><h1>Coupon performance</h1><p>See which coupons are active, how often they are used and on which orders.</p></div><div class="retail-heading-actions"><a class="retail-button secondary" href="{% url 'admin:checkout_coupon_changelist' %}">Manage coupons</a></div></div>
+<section class="retail-stat-grid orders-stats coupon-stats" aria-label="Coupon summary">
+  <article class="retail-stat"><span>Active coupons</span><strong>{{ stats.active }}</strong><small>Of {{ stats.coupons }} coupon{{ stats.coupons|pluralize }}</small></article>
+  <article class="retail-stat"><span>Coupon orders</span><strong>{{ stats.counted }}</strong><small>{% if stats.not_sold %}Plus {{ stats.not_sold }} cancelled or rejected{% else %}Placed with a coupon{% endif %}</small></article>
+  <article class="retail-stat"><span>Discount given</span><strong><span class="coupon-currency">PKR</span> {{ stats.discount|floatformat:2 }}</strong><small>Taken off those orders</small></article>
+  <article class="retail-stat"><span>Order value</span><strong><span class="coupon-currency">PKR</span> {{ stats.sales|floatformat:2 }}</strong><small>Totals after the discount</small></article>
+</section>
+<section class="retail-card orders-table-card" aria-labelledby="coupon-list-title">
+  <div class="retail-card-heading"><div><h2 id="coupon-list-title">Results by coupon</h2><p>Active coupons first, then most used. Cancelled and rejected orders are not counted.</p></div></div>
+  {% if coupon_page %}<div class="list-cards"><table class="coupon-results"><thead><tr><th scope="col">Coupon</th><th scope="col">Uses</th><th scope="col">Discount given</th><th scope="col">Order value</th><th scope="col">Last used</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+  {% for row in coupon_page %}<tr class="{% if row.code == selected_code %}is-selected{% endif %}{% if not row.uses %} is-unused{% endif %}">
+    <th scope="row" data-card="title"><span class="coupon-name"><strong>{{ row.code }}</strong><span class="management-badge{% if not row.coupon.is_active %} neutral{% endif %}">{% if not row.coupon %}Deleted{% elif row.coupon.is_active %}Active{% else %}Inactive{% endif %}</span></span><small>{% if row.coupon %}{{ row.coupon.percent_label }} off &middot; {% endif %}{% firstof row.coupon.title row.title %}</small></th>
+    <td class="coupon-use-cell" data-label="Uses"><strong>{{ row.counted }}</strong>{% if row.coupon.usage_limit %} of {{ row.coupon.usage_limit }}<progress max="{{ row.coupon.usage_limit }}" value="{{ row.counted }}" aria-label="{{ row.code }} uses against its limit"></progress>{% if row.counted >= row.coupon.usage_limit %}<small class="is-full">Limit reached</small>{% endif %}{% endif %}{% if row.not_sold %}<small>Plus {{ row.not_sold }} cancelled or rejected</small>{% endif %}</td>
+    <td data-label="Discount given">{% if row.uses %}PKR {{ row.discount|floatformat:2 }}{% else %}&ndash;{% endif %}</td>
+    <td data-label="Order value">{% if row.uses %}PKR {{ row.sales|floatformat:2 }}{% else %}&ndash;{% endif %}</td>
+    <td data-label="Last used">{% if row.last_used %}{% timezone "Asia/Karachi" %}{{ row.last_used|date:"d M Y" }}{% endtimezone %}{% else %}Not used yet{% endif %}</td>
+    <td data-card="actions">{% if row.uses %}<div class="category-row-actions"><a class="management-row-button" href="?code={{ row.code|urlencode }}#coupon-orders" aria-label="View orders that used {{ row.code }}">View orders</a></div>{% endif %}</td>
+  </tr>{% endfor %}
+  </tbody></table></div>
+  {% if coupon_page.paginator.num_pages > 1 %}<nav class="orders-pagination" aria-label="Coupons pagination"><span>Showing {{ coupon_page.start_index }}–{{ coupon_page.end_index }} of {{ coupon_page.paginator.count }}</span><div>{% if coupon_page.has_previous %}<a href="?coupons={{ coupon_page.previous_page_number }}">← Previous</a>{% endif %}<span>Page {{ coupon_page.number }} of {{ coupon_page.paginator.num_pages }}</span>{% if coupon_page.has_next %}<a href="?coupons={{ coupon_page.next_page_number }}">Next →</a>{% endif %}</div></nav>{% endif %}
+  {% else %}<div class="retail-empty"><h3>No coupons yet</h3><p>Add a coupon to start tracking its use.</p></div>{% endif %}
+</section>
+<section class="retail-card orders-table-card" id="coupon-orders" aria-labelledby="coupon-orders-title">
+  <div class="retail-card-heading coupon-orders-heading"><div><h2 id="coupon-orders-title">{% if selected_code %}Orders that used {{ selected_code }}{% else %}Orders that used a coupon{% endif %}</h2><p>{{ order_page.paginator.count }} order{{ order_page.paginator.count|pluralize }}, newest first</p></div>
+  {% if coupon_codes %}<form method="get" action="#coupon-orders" class="coupon-order-filter"><label class="visually-hidden" for="coupon-code">Coupon</label><select id="coupon-code" name="code"><option value="">All coupons</option>{% for code in coupon_codes %}<option value="{{ code }}"{% if code == selected_code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select><button class="retail-button" type="submit">Show</button></form>{% endif %}</div>
+  {% if order_page %}<div class="list-cards"><table class="orders-table coupon-orders"><thead><tr><th scope="col">Order / date</th><th scope="col">Customer</th><th scope="col">Coupon</th><th scope="col">Discount</th><th scope="col">Order total</th><th scope="col">Status</th></tr></thead><tbody>
+  {% for order in order_page %}<tr>
+    <th scope="row" data-card="title"><a href="{% url 'admin:order-detail' order.public_id %}">{{ order.number }}</a>{% timezone "Asia/Karachi" %}<small><time datetime="{{ order.created_at|date:'c' }}">{{ order.created_at|date:"d M Y · H:i" }} PKT</time></small>{% endtimezone %}</th>
+    <td data-label="Customer">{{ order.contact.first_name }} {{ order.contact.last_name }}<small>{{ order.contact.phone }}</small></td>
+    <td data-label="Coupon">{{ order.coupon_label }}</td>
+    <td data-label="Discount">-PKR {{ order.coupon_discount|floatformat:2 }}</td>
+    <td data-label="Order total"><strong>PKR {{ order.total|floatformat:2 }}</strong></td>
+    <td class="coupon-order-status">{% include 'catalog/storefront/order_status_badge.html' with order=order label=order.status_label only %}</td>
+  </tr>{% endfor %}
+  </tbody></table></div>
+  {% if order_page.paginator.num_pages > 1 %}<nav class="orders-pagination" aria-label="Orders pagination"><span>Showing {{ order_page.start_index }}–{{ order_page.end_index }} of {{ order_page.paginator.count }}</span><div>{% if order_page.has_previous %}<a href="?code={{ selected_code|urlencode }}&amp;page={{ order_page.previous_page_number }}#coupon-orders">← Previous</a>{% endif %}<span>Page {{ order_page.number }} of {{ order_page.paginator.num_pages }}</span>{% if order_page.has_next %}<a href="?code={{ selected_code|urlencode }}&amp;page={{ order_page.next_page_number }}#coupon-orders">Next →</a>{% endif %}</div></nav>{% endif %}
+  {% else %}<div class="retail-empty"><h3>No orders yet</h3><p>Orders placed with a coupon appear here.</p></div>{% endif %}
+</section>
+{% endblock %}

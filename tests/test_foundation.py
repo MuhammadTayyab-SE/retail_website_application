@@ -1,16 +1,17 @@
 import os
-from unittest import TestCase
+from unittest import TestCase as UnitTestCase
 from unittest.mock import patch
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection, transaction
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
 
 from config.environment import configuration
 
 
-class EnvironmentTests(TestCase):
+class EnvironmentTests(UnitTestCase):
     def setUp(self):
         self.env = {
             "DJANGO_SECRET_KEY": "synthetic-test-key-" * 4,
@@ -34,6 +35,13 @@ class EnvironmentTests(TestCase):
         self.assertEqual(configuration(env)["CSRF_TRUSTED_ORIGINS"], [])
         dev = configuration(env | {"DJANGO_DEBUG": "true"})
         self.assertEqual(dev["CSRF_TRUSTED_ORIGINS"], ["https://example.trycloudflare.com"])
+
+    def test_https_proxy_is_trusted_only_when_configured(self):
+        self.assertFalse(configuration(self.env)["BEHIND_HTTPS_PROXY"])
+        env = self.env | {"DJANGO_BEHIND_HTTPS_PROXY": "true"}
+        self.assertTrue(configuration(env)["BEHIND_HTTPS_PROXY"])
+        with self.assertRaises(ImproperlyConfigured):
+            configuration(env | {"DJANGO_BEHIND_HTTPS_PROXY": "maybe"})
 
     def test_secret_and_password_preserve_significant_whitespace(self):
         secret = "  " + self.env["DJANGO_SECRET_KEY"] + " \t"
@@ -128,12 +136,19 @@ class HealthTests(SimpleTestCase):
         for method in ("post", "put", "patch", "delete", "options"):
             self.assertEqual(getattr(self.client, method)("/health/").status_code, 405)
 
-    def test_invalid_host_and_missing_routes_do_not_disclose_configuration(self):
+    def test_invalid_host_does_not_disclose_configuration(self):
         response = self.client.get("/health/", HTTP_HOST="untrusted.invalid")
         self.assertEqual(response.status_code, 400)
         self.assertNotContains(response, settings.SECRET_KEY, status_code=400)
-        for route in ("/unimplemented-route/",):
-            self.assertEqual(self.client.get(route).status_code, 404)
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class NotFoundPageTests(TestCase):
+    def test_missing_page_offers_a_way_back(self):
+        response = self.client.get("/unimplemented-route/")
+        self.assertContains(response, "Page not found", status_code=404)
+        self.assertContains(response, reverse("shop"), status_code=404)
+        self.assertNotContains(response, settings.SECRET_KEY, status_code=404)
 
 
 class PostgreSQLTests(TransactionTestCase):

@@ -71,15 +71,28 @@ def can_reset_password(profile):
     return profile.user.has_usable_password() or hasattr(profile, "google_identity")
 
 
+def visitor_address(request):
+    if settings.BEHIND_HTTPS_PROXY:
+        # Only the last entry comes from our proxy. Visitors can invent the earlier ones.
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").rsplit(",", 1)[-1].strip()
+        if forwarded:
+            return forwarded
+    return request.META.get("REMOTE_ADDR", "")
+
+
+def throttle_key(action, scope, identity):
+    return salted_hmac(
+        "customer-auth-throttle", f"{action}:{scope}:{identity}", algorithm="sha256"
+    ).hexdigest()
+
+
 def allowed_attempt(request, action, subject, *, subject_limit, ip_limit, minutes=15):
     now = timezone.now()
     for scope, identity, ceiling in (
-        ("ip", request.META.get("REMOTE_ADDR", ""), ip_limit),
+        ("ip", visitor_address(request), ip_limit),
         ("subject", subject, subject_limit),
     ):
-        key = salted_hmac(
-            "customer-auth-throttle", f"{action}:{scope}:{identity}", algorithm="sha256"
-        ).hexdigest()
+        key = throttle_key(action, scope, identity)
         with transaction.atomic():
             bucket, _ = CustomerAuthThrottle.objects.select_for_update().get_or_create(
                 key=key, defaults={"expires_at": now + timedelta(minutes=minutes)}
@@ -94,7 +107,28 @@ def allowed_attempt(request, action, subject, *, subject_limit, ip_limit, minute
     return True
 
 
-def register_customer(name, email, password, phone=""):
+def sign_in_allowed(request, action, account):
+    """Stop one visitor guessing, without letting a stranger easily lock the owner out."""
+    return allowed_attempt(
+        request,
+        action,
+        f"{visitor_address(request)}:{account}",
+        subject_limit=8,
+        ip_limit=100,
+    ) and allowed_attempt(request, f"{action}-account", account, subject_limit=100, ip_limit=100)
+
+
+def clear_sign_in_attempts(request, action, account):
+    """Forget wrong guesses after a correct password, so ordinary sign-ins never add up."""
+    CustomerAuthThrottle.objects.filter(
+        key__in=(
+            throttle_key(action, "subject", f"{visitor_address(request)}:{account}"),
+            throttle_key(f"{action}-account", "subject", account),
+        )
+    ).delete()
+
+
+def register_customer(name, email, password):
     user = get_user_model()(username=f"customer-{uuid4().hex}", email=email, first_name=name)
     # Password hashing takes the same work for new and existing addresses.
     user.set_password(password)
@@ -103,7 +137,7 @@ def register_customer(name, email, password, phone=""):
     try:
         with transaction.atomic():
             user.save(force_insert=True)
-            profile = CustomerProfile.objects.create(user=user, email=email, phone=phone)
+            profile = CustomerProfile.objects.create(user=user, email=email)
             queue_account_email(profile, verify=True)
             record("customer_registered", "access.customerprofile", profile.pk)
     except IntegrityError:
@@ -153,24 +187,29 @@ def queue_account_email(profile, *, verify):
     job = CustomerEmailRequest.objects.create(
         customer=profile, email_key=email_key(profile.email), verify=verify
     )
-    if verify:
-        # Shoppers wait for the code, but sending it in the request would reveal by its
-        # duration which addresses have accounts. The scheduled command retries failures.
-        transaction.on_commit(
-            lambda: Thread(target=deliver_in_background, args=(job.pk,), daemon=True).start()
-        )
+    deliver_soon(deliver_account_email, job.pk)
 
 
-def deliver_in_background(job_id):
+def deliver_soon(deliver, request_id):
+    # Customers wait for these emails, but sending them in the request would reveal by its
+    # duration which addresses have accounts. The scheduled command retries failures.
+    transaction.on_commit(
+        lambda: Thread(
+            target=deliver_in_background, args=(deliver, request_id), daemon=True
+        ).start()
+    )
+
+
+def deliver_in_background(deliver, request_id):
     try:
-        deliver_account_email(job_id)
+        deliver(request_id)
     finally:
         connection.close()
 
 
 def queue_email_change(profile, *, previous_email=""):
     purpose = CustomerEmailRequest.Purpose
-    CustomerEmailRequest.objects.create(
+    job = CustomerEmailRequest.objects.create(
         customer=profile,
         email_key=email_key(profile.email),
         verify=False,
@@ -178,6 +217,7 @@ def queue_email_change(profile, *, previous_email=""):
         recipient=previous_email,
         change_id=profile.email_change_id,
     )
+    deliver_soon(deliver_account_email, job.pk)
 
 
 def email_change_proof(profile):
