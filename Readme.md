@@ -54,7 +54,7 @@ $localPassword = Read-Host 'Local database password' -AsSecureString
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', $localPassword).Password
 ```
 
-Lock pins Django 5.2.18 and dependencies. `.env.example` contains placeholders only; `manage.py` loads the checkout-local `.env` when present, without overriding process variables. Missing/blank/placeholder required values and malformed settings fail without echoing values. Secret keys need 50 characters; DEBUG is explicitly true/false; hosts exclude wildcards/ports; ports use ASCII integers 1–65535. Database names use lowercase ASCII letters/digits/underscores, begin with a letter, and have <=63 characters; system databases are rejected. Test name starts test_ and differs from development. Use synthetic local data, never production credentials/data.
+Lock pins Django 5.2.20 and dependencies. `.env.example` contains placeholders only; `manage.py` loads the checkout-local `.env` when present, without overriding process variables. Missing/blank/placeholder required values and malformed settings fail without echoing values. Secret keys need 50 characters; DEBUG is explicitly true/false; hosts exclude wildcards/ports; ports use ASCII integers 1–65535. Database names use lowercase ASCII letters/digits/underscores, begin with a letter, and have <=63 characters; system databases are rejected. Test name starts test_ and differs from development. Use synthetic local data, never production credentials/data.
 
 ## Initialize local PostgreSQL
 
@@ -237,8 +237,8 @@ serving this version.
 
 Existing verified customers can always sign in with their password. Keep recovery
 email available whenever customer accounts exist. The registration switch controls
-new accounts. Run `python manage.py purge_customer_auth_throttles` periodically to
-remove expired rate-limit rows. When using an HTTP proxy, configure client-IP
+new accounts. Run `python manage.py clean_up` every night to remove expired
+rate-limit rows, old sessions and sign-ups not confirmed within seven days. When using an HTTP proxy, configure client-IP
 handling at the trusted proxy/server boundary. The application uses REMOTE_ADDR
 and does not accept forwarded client addresses from arbitrary requests.
 
@@ -293,4 +293,4 @@ before placing the order.
 
 ## Behind an HTTPS proxy
 
-Set `DJANGO_BEHIND_HTTPS_PROXY=true` only when one trusted proxy handles HTTPS. It must overwrite `X-Forwarded-Proto` on every request and add the visitor address as the last entry of `X-Forwarded-For`. Django then redirects to HTTPS, sends a one-hour HSTS header and limits sign-ins by the real visitor address. Raise `SECURE_HSTS_SECONDS` once HTTPS is proven.
+Set `DJANGO_BEHIND_HTTPS_PROXY=true` only when one trusted proxy handles HTTPS. It must overwrite `X-Forwarded-Proto` on every request and add the visitor address as the last entry of `X-Forwarded-For`. Django then redirects to HTTPS, sends a one-hour HSTS header and limits sign-ins by the real visitor address. Raise `DJANGO_HSTS_SECONDS` once HTTPS is proven. Follow [the going live checklist](docs/go-live.md).

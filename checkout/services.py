@@ -35,6 +35,10 @@ class CouponError(CheckoutError):
     pass
 
 
+class UnknownCouponError(CouponError):
+    """No usable coupon has this code, so the shopper may be guessing."""
+
+
 class QuoteChangedError(CheckoutError):
     pass
 
@@ -392,7 +396,7 @@ def redeemable_coupon(code, lines, *, user=None, email="", phone="", lock=False)
         coupons = Coupon.objects.select_for_update() if lock else Coupon.objects
         coupon = coupons.filter(code=code, is_active=True).first()
     if not coupon:
-        raise CouponError("This coupon code is not valid or is no longer available.")
+        raise UnknownCouponError("This coupon code is not valid or is no longer available.")
     if not coupon_eligible_total(lines):
         raise CouponError("Coupons cannot be used on the deals in your cart.")
     uses = Order.objects.coupon_uses().filter(coupon_snapshot__code=code)

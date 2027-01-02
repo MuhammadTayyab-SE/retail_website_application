@@ -25,4 +25,4 @@
 {% block submit_buttons_bottom %}
   {% with show_save_and_continue=False %}{{ block.super }}{% endwith %}
 {% endblock %}
-{% block admin_change_form_document_ready %}{{ block.super }}<script>{% include "catalog/category_photo_script.html" %}const activeSwitch=document.getElementById("id_is_active");if(activeSwitch){const updateActiveState=()=>activeSwitch.setAttribute("aria-checked",String(activeSwitch.checked));updateActiveState();activeSwitch.addEventListener("change",updateActiveState);}</script>{% endblock %}
+{% block admin_change_form_document_ready %}{{ block.super }}<script nonce="{{ request.csp_nonce }}">{% include "catalog/category_photo_script.html" %}const activeSwitch=document.getElementById("id_is_active");if(activeSwitch){const updateActiveState=()=>activeSwitch.setAttribute("aria-checked",String(activeSwitch.checked));updateActiveState();activeSwitch.addEventListener("change",updateActiveState);}</script>{% endblock %}

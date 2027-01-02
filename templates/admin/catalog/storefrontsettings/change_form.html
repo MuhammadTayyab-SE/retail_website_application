@@ -58,7 +58,7 @@
       {% include "admin/includes/fieldset.html" with prefix="storefront" id_prefix=0 id_suffix=forloop.counter0 %}
     </details>
   {% endfor %}
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     document.querySelector('.storefront-sections').addEventListener('click', (event) => {
       const link = event.target.closest('a');
       if (link) document.getElementById(link.hash.slice(1)).open = true;

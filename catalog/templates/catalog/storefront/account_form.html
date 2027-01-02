@@ -94,6 +94,10 @@
               </label>
               {% endif %}
 
+              {% if form.leave_blank %}
+              <div hidden><label>{{ form.leave_blank.label }} {{ form.leave_blank }}</label></div>
+              {% endif %}
+
               {% if form.email %}
               <label class="auth-field">Email
                 <input type="email" name="email" autocomplete="email" placeholder="name@example.com" value="{{ form.email.value|default:'' }}" {% if form.email.errors %}aria-invalid="true"{% endif %}>
@@ -190,7 +194,7 @@
       </div>
     </div>
   </div>
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     (function () {
       document.querySelectorAll('.auth-pw').forEach(function (wrap) {
         var input = wrap.querySelector('input');

@@ -23,13 +23,16 @@
           <input type="hidden" name="filter" value="all">
           <div class="ot-mobile-head"><h2>Select order</h2><span class="ot-count">{{ tracking_active_count }} active</span></div>
           <label class="ot-sr" for="tracking-order-select">Select order</label>
-          <select id="tracking-order-select" name="order" onchange="window.location.search='filter=all&order='+this.value">
+          <select id="tracking-order-select" name="order">
             {% for order in tracking_all_orders %}
               <option value="{{ order.public_id }}" {% if order.public_id == selected_order.public_id %}selected{% endif %}>#{{ order.number }} &middot; {{ order.customer_status }}</option>
             {% endfor %}
           </select>
           <noscript><button type="submit">View order</button></noscript>
         </form>
+        <script nonce="{{ request.csp_nonce }}">
+          document.querySelector('#tracking-order-select').addEventListener('change', event => event.target.form.submit());
+        </script>
         <div class="ot-tabs" role="group" aria-label="Order filter">
           <a data-live-shop href="?filter=active{% if tracking_query %}&q={{ tracking_query|urlencode }}{% endif %}"{% if tracking_tab == 'active' %} aria-current="true"{% endif %}>Active</a>
           <a data-live-shop href="?filter=past{% if tracking_query %}&q={{ tracking_query|urlencode }}{% endif %}"{% if tracking_tab == 'past' %} aria-current="true"{% endif %}>Past</a>

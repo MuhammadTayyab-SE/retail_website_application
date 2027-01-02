@@ -26,6 +26,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.security_headers.SecurityHeadersMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -82,8 +83,22 @@ if BEHIND_HTTPS_PROXY:
     SECURE_SSL_REDIRECT = True
     # Hosting checks call the app directly, without the proxy's header.
     SECURE_REDIRECT_EXEMPT = [r"^health/$"]
-    SECURE_HSTS_SECONDS = 3600
+    SECURE_HSTS_SECONDS = _configuration["HSTS_SECONDS"]
 SESSION_COOKIE_SAMESITE = "Lax"
+ADMIN_SIGN_IN_CODES = _configuration["ADMIN_SIGN_IN_CODES"]
+# Django only prints errors in debug mode. The hosting service keeps what is printed here.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"line": {"format": "{asctime} {levelname} {name} {message}", "style": "{"}},
+    "filters": {"live": {"()": "django.utils.log.RequireDebugFalse"}},
+    "handlers": {
+        "live": {"class": "logging.StreamHandler", "formatter": "line", "filters": ["live"]}
+    },
+    "root": {"handlers": ["live"], "level": "WARNING"},
+    # Missing pages are ordinary on the internet and would hide real errors.
+    "loggers": {"django.request": {"level": "ERROR"}},
+}
 ROOT_URLCONF = "config.urls"
 AUTHENTICATION_BACKENDS = ["access.backends.RoleBackend"]
 LOGIN_REDIRECT_URL = reverse_lazy("admin:index")

@@ -289,7 +289,7 @@ class CustomerEmailAuthenticationTests(TestCase):
         profile = self.verified_profile()
         for _ in range(8):
             self.sign_in(password="Incorrect")
-        self.assertContains(self.sign_in(), "Unable to sign in")
+        self.assertContains(self.sign_in(), "Too many sign-in attempts")
         CustomerAuthThrottle.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(self.sign_in().status_code, 302)
         profile.user.is_active = False
@@ -434,7 +434,7 @@ class CustomerEmailConcurrencyTests(TransactionTestCase):
             close_old_connections()
             try:
                 start.wait(timeout=5)
-                return verify_email_code("concurrent@example.test", code)
+                return bool(verify_email_code("concurrent@example.test", code))
             finally:
                 connection.close()
 

@@ -8,3 +8,4 @@ class AccessConfig(AppConfig):
 
     def ready(self):
         from access import signals  # noqa: F401
+        from config import checks  # noqa: F401

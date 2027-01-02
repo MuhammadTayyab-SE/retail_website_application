@@ -26,7 +26,6 @@ from access.audit import record
 from access.customer_auth import (
     EMAIL_CODE_MINUTES,
     allowed_attempt,
-    can_reset_password,
     clear_sign_in_attempts,
     customers,
     email_ready,
@@ -55,6 +54,7 @@ from config.dashboard import STORE_TIMEZONE
 EMAIL_NOTICE = "If the address is eligible, we will send an email with the next step."
 DELIVERY_UNAVAILABLE = "Email is temporarily unavailable. Please try again later."
 VERIFICATION_EMAIL = "customer_verification_email"
+SIGNUP_DETAILS = "customer_signup_details"
 
 CUSTOMER_LIST_PAGE_SIZE = 10
 
@@ -111,7 +111,9 @@ def sign_in(request):
     form = CustomerSignInForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"]
-        if sign_in_allowed(request, "login", email):
+        if not sign_in_allowed(request, "login", email):
+            form.add_error(None, "Too many sign-in attempts. Try again in 15 minutes.")
+        else:
             profile = customers().filter(email=email).first()
             user = authenticate(
                 request,
@@ -122,7 +124,7 @@ def sign_in(request):
                 clear_sign_in_attempts(request, "login", email)
                 login(request, user)
                 return redirect(next_url or "customer:home")
-        form.add_error(None, "Unable to sign in. Check your details or try again later.")
+            form.add_error(None, "Unable to sign in. Check your details or try again later.")
     return account_form(
         request,
         "Sign in",
@@ -143,9 +145,16 @@ def signup(request):
     form = CustomerSignupForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        if allowed_attempt(request, "signup", data["email"], subject_limit=4, ip_limit=30):
+        if allowed_attempt(request, "signup", data["email"], subject_limit=4, ip_limit=10):
             code_wait_over(request, data["email"])
-            register_customer(data["name"], data["email"], data["password"])
+            # Automated sign-ups fill every box, including the one people never see.
+            if not data["leave_blank"]:
+                password = register_customer(data["name"], data["email"], data["password"])
+                request.session[SIGNUP_DETAILS] = {
+                    "email": data["email"],
+                    "name": data["name"],
+                    "password": password,
+                }
         request.session[VERIFICATION_EMAIL] = data["email"]
         return redirect("customer:check-email")
     return account_form(
@@ -167,11 +176,20 @@ def check_email(request):
     if request.method == "POST" and form.is_valid():
         if not allowed_attempt(request, "verify", email, subject_limit=30, ip_limit=60):
             form.add_error(None, "Too many attempts. Please try again later.")
-        elif verify_email_code(email, form.cleaned_data["code"]):
-            del request.session[VERIFICATION_EMAIL]
-            messages.success(request, "Your email is verified. You can sign in.")
-            return redirect("customer:login")
         else:
+            signup = request.session.get(SIGNUP_DETAILS) or {}
+            signup = signup if signup.get("email") == email else {}
+            profile = verify_email_code(email, form.cleaned_data["code"], signup)
+            if profile:
+                del request.session[VERIFICATION_EMAIL]
+                request.session.pop(SIGNUP_DETAILS, None)
+                if signup:
+                    messages.success(request, "Your email is verified. You can sign in.")
+                    return redirect("customer:login")
+                # This browser did not choose the password, so its owner chooses one now.
+                messages.success(request, "Your email is verified. Choose your password.")
+                token = default_token_generator.make_token(profile.user)
+                return redirect("customer:reset-confirm", pk=profile.pk, token=token)
             form.add_error("code", "This code is incorrect or expired. Try again or resend it.")
     notice = (
         "If the address is eligible, we’ll send a 6-digit code. "
@@ -228,7 +246,7 @@ def reset_request(request):
         email = form.cleaned_data["email"]
         if allowed_attempt(request, "reset", email, subject_limit=4, ip_limit=30):
             profile = customers().filter(email=email, email_verified_at__isnull=False).first()
-            if profile and can_reset_password(profile):
+            if profile:
                 queue_account_email(profile, verify=False)
         messages.info(request, EMAIL_NOTICE)
         return redirect("customer:login")
@@ -237,11 +255,7 @@ def reset_request(request):
 
 def reset_form(request, query, token):
     profile = query.first()
-    if (
-        not profile
-        or not can_reset_password(profile)
-        or not default_token_generator.check_token(profile.user, token)
-    ):
+    if not profile or not default_token_generator.check_token(profile.user, token):
         return None
     return SetPasswordForm(profile.user, request.POST if request.method == "POST" else None)
 

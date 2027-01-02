@@ -1,5 +1,6 @@
 import json
 import uuid
+from contextlib import contextmanager
 from decimal import Decimal
 
 from django.core import signing
@@ -12,7 +13,12 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from access.customer_auth import allowed_attempt, customers
+from access.customer_auth import (
+    allowed_attempt,
+    count_visitor_attempt,
+    customers,
+    too_many_attempts,
+)
 from access.models import CustomerProfile
 from access.phone_fields import PhoneNumberField
 from catalog.inventory import quantity_text
@@ -25,6 +31,7 @@ from checkout.services import (
     CheckoutError,
     CouponError,
     QuoteChangedError,
+    UnknownCouponError,
     cart_payload_and_fingerprint,
     normalized_cart_items,
     order_quote,
@@ -244,6 +251,18 @@ def checkout_draft(request):
     return JsonResponse({"saved": True})
 
 
+@contextmanager
+def limited_coupon_guesses(request, code):
+    """Let one visitor try 20 unknown coupon codes in 15 minutes."""
+    if code and too_many_attempts(request, "coupon-guess", 20):
+        raise CouponError("Too many coupon codes tried. Wait 15 minutes, then try again.")
+    try:
+        yield
+    except UnknownCouponError:
+        count_visitor_attempt(request, "coupon-guess", 20)
+        raise
+
+
 def quoted_phone(data):
     """The phone number as orders store it, or blank while the shopper is still typing it."""
     try:
@@ -255,6 +274,8 @@ def quoted_phone(data):
 @never_cache
 @require_POST
 def checkout_quote(request):
+    if not count_visitor_attempt(request, "checkout-quote", 600):
+        return JsonResponse({"error": "Too many requests. Try again in 15 minutes."}, status=429)
     try:
         data = request_json(request)
         lines = priced_items(data.get("items"))
@@ -262,13 +283,14 @@ def checkout_quote(request):
         method = str(data.get("delivery_method", "delivery"))
         coupon, coupon_error = None, ""
         try:
-            coupon = redeemable_coupon(
-                data.get("coupon_code"),
-                lines,
-                user=request.user,
-                email=str(data.get("email") or "").strip(),
-                phone=quoted_phone(data),
-            )
+            with limited_coupon_guesses(request, data.get("coupon_code")):
+                coupon = redeemable_coupon(
+                    data.get("coupon_code"),
+                    lines,
+                    user=request.user,
+                    email=str(data.get("email") or "").strip(),
+                    phone=quoted_phone(data),
+                )
         except CouponError as error:
             # The rest of the order is still valid, so quote it without the coupon.
             coupon_error = str(error)
@@ -349,9 +371,10 @@ def prepare_review(request):
             ) from None
         items = data.get("items")
         try:
-            _, lines, totals = order_quote(
-                items, form.cleaned_data, accepted_quote, user=request.user
-            )
+            with limited_coupon_guesses(request, form.cleaned_data["coupon_code"]):
+                _, lines, totals = order_quote(
+                    items, form.cleaned_data, accepted_quote, user=request.user
+                )
         except CheckoutError:
             # Preserve idempotent replay when the original order already exists.
             _, _, fingerprint = cart_payload_and_fingerprint(

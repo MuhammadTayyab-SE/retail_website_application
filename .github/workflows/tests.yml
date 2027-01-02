@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: synthetic-test-password
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: synthetic-key-for-automatic-tests-only-0123456789abcdef
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: localhost
+      DB_NAME: retail_ci
+      DB_TEST_NAME: test_retail_ci
+      DB_USER: postgres
+      DB_PASSWORD: synthetic-test-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen --python 3.13
+      - run: uv run --frozen ruff check --exclude tests/test_admin_visual.py .
+      - run: uv run --frozen python manage.py makemigrations --check --dry-run
+      - run: uv run --frozen python manage.py test --noinput
+      - run: node --test tests/*.cjs
+      - name: Look for packages with known security problems
+        run: |
+          uv export --frozen --no-hashes --no-emit-project -o requirements.txt
+          uvx pip-audit -r requirements.txt --no-deps --disable-pip

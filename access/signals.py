@@ -5,6 +5,8 @@ from django.dispatch import receiver
 from access.audit import current_request, record
 from access.models import AttributedModel, Role
 
+# Staff sign in again each day. Customers keep Django's two weeks.
+STAFF_SESSION_SECONDS = 12 * 60 * 60
 AUDITED_FIELDS = {
     "name",
     "parent",
@@ -202,6 +204,8 @@ def role_permissions_changed(sender, instance, action, reverse, **kwargs):
 def login_success(sender, request, user, **kwargs):
     if request:
         request._audit_login_recorded = True
+        if user.is_staff:
+            request.session.set_expiry(STAFF_SESSION_SECONDS)
     record("login", "authentication", user.pk, request=request)
 
 

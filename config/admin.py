@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.admin import AdminSite
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.core.exceptions import ValidationError
@@ -9,6 +10,7 @@ from django.views.decorators.http import require_GET
 from access.customer_auth import clear_sign_in_attempts, sign_in_allowed
 from access.models import WorkerProfile
 from config.admin_menu import settings_panels
+from config.admin_sign_in import AdminPasswordView, admin_sign_in_code
 from config.dashboard import attention_count, dashboard_payload
 
 
@@ -47,6 +49,22 @@ class RetailAdminSite(AdminSite):
     index_title = "Store overview"
     site_header = "Shera Store administration"
     site_title = "Shera Store"
+
+    def login(self, request, extra_context=None):
+        if not settings.ADMIN_SIGN_IN_CODES or request.method != "POST":
+            return super().login(request, extra_context)
+        request.current_app = self.name
+        context = {
+            **self.each_context(request),
+            "title": "Log in",
+            "app_path": request.get_full_path(),
+            **(extra_context or {}),
+        }
+        return AdminPasswordView.as_view(
+            extra_context=context,
+            authentication_form=self.login_form,
+            template_name=self.login_template,
+        )(request)
 
     def get_app_list(self, request, app_label=None):
         apps = super().get_app_list(request, app_label)
@@ -256,6 +274,7 @@ class RetailAdminSite(AdminSite):
         from checkout import admin_views
 
         return [
+            path("login/code/", admin_sign_in_code, {"site": self}, name="login-code"),
             path("dashboard/data/", self.admin_view(dashboard_data), name="dashboard-data"),
             path(
                 "stock/", self.admin_view(stock_admin.stock_overview), name="catalog_stock_overview"
