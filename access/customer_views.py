@@ -27,11 +27,13 @@ from access.customer_auth import (
     EMAIL_CODE_MINUTES,
     allowed_attempt,
     can_reset_password,
+    clear_sign_in_attempts,
     customers,
     email_ready,
     google_available,
     queue_account_email,
     register_customer,
+    sign_in_allowed,
     verify_email_code,
 )
 from access.customer_forms import (
@@ -109,7 +111,7 @@ def sign_in(request):
     form = CustomerSignInForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"]
-        if allowed_attempt(request, "login", email, subject_limit=8, ip_limit=100):
+        if sign_in_allowed(request, "login", email):
             profile = customers().filter(email=email).first()
             user = authenticate(
                 request,
@@ -117,6 +119,7 @@ def sign_in(request):
                 password=form.cleaned_data["password"],
             )
             if user and profile and user.pk == profile.user_id and profile.email_verified_at:
+                clear_sign_in_attempts(request, "login", email)
                 login(request, user)
                 return redirect(next_url or "customer:home")
         form.add_error(None, "Unable to sign in. Check your details or try again later.")

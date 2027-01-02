@@ -5,11 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shera Store</title>
+  {% include 'catalog/storefront/page_meta.html' with description='Shop groceries online at Shera Store. Browse by category or brand and order for delivery or pickup.' %}
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=119">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=120">
   {% include 'catalog/home02/snapshot/vendor.html' %}
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=75"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=76"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 {% include 'catalog/home02/snapshot/content.html' %}

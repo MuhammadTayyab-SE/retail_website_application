@@ -390,7 +390,7 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
 #rtsb-container-1727078840 .homepage-category-photo,
 #rtsb-container-1727078840 .homepage-category-initial { border: 0; outline: 0; box-shadow: none; }
 #rtsb-container-1727078840 .category-title { font-size: 14px; line-height: 20px; font-weight: 500; margin: 0; white-space: normal; overflow-wrap: anywhere; }
-#rtsb-container-1727078840 .product-count { flex-shrink: 0; padding: 0; border-radius: 0; background: transparent; color: #a7abb4; font-size: 12px; line-height: 20px; }
+#rtsb-container-1727078840 .product-count { flex-shrink: 0; padding: 0; border-radius: 0; background: transparent; color: #656872; font-size: 12px; line-height: 20px; }
 #rtsb-container-1727078840 .homepage-category-count-mobile { display: none; }
 #rtsb-container-1727078840 .homepage-category-arrow { display: none; }
 .homepage-category-mobile-heading { display: none; }
@@ -413,7 +413,8 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
 .homepage-hero-slider .homepage-hero-arrow:hover { background: #edf7f1; }
 .homepage-hero-slider .homepage-hero-arrow:focus-visible { outline: 2px solid #19815b; outline-offset: 3px; }
 .homepage-hero-arrow svg { display: block; }
-.homepage-hero-pagination .swiper-pagination-bullet { background: #fff; opacity: .65; }
+/* The dot stays 8px; the space around it makes it easy to tap. */
+.homepage-hero-pagination .swiper-pagination-bullet { box-sizing: border-box; width: 24px; height: 24px; margin: 0 !important; padding: 8px; border-radius: 50%; background: #fff; background-clip: content-box !important; opacity: .65; }
 .homepage-hero-pagination .swiper-pagination-bullet-active { background: #19815b; opacity: 1; }
 @media (max-width: 1024px) {
   .homepage-hero-slider { height: clamp(280px, 56vw, 440px); }

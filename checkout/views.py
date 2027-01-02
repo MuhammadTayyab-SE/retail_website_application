@@ -12,7 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from access.customer_auth import customers
+from access.customer_auth import allowed_attempt, customers
 from access.models import CustomerProfile
 from access.phone_fields import PhoneNumberField
 from catalog.inventory import quantity_text
@@ -516,6 +516,12 @@ def checkout_place(request):
                 status=400,
             )
         values = form.cleaned_data
+        if not allowed_attempt(
+            request, "place-order", values["phone"], subject_limit=10, ip_limit=60
+        ):
+            return JsonResponse(
+                {"error": "Too many orders in a short time. Try again in 15 minutes."}, status=429
+            )
         with transaction.atomic():
             order = place_order(
                 draft["items"],

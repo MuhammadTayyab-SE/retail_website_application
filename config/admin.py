@@ -1,10 +1,12 @@
 from django.contrib.admin import AdminSite
 from django.contrib.admin.forms import AdminAuthenticationForm
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import path
 from django.views.decorators.http import require_GET
 
+from access.customer_auth import clear_sign_in_attempts, sign_in_allowed
 from access.models import WorkerProfile
 from config.admin_menu import settings_panels
 from config.dashboard import attention_count, dashboard_payload
@@ -21,6 +23,15 @@ def dashboard_data(request):
 
 
 class RetailAdminAuthenticationForm(AdminAuthenticationForm):
+    def clean(self):
+        username = self.cleaned_data.get("username")
+        if username and not sign_in_allowed(self.request, "admin-login", username):
+            raise ValidationError("Too many sign-in attempts. Try again in 15 minutes.")
+        cleaned = super().clean()
+        if username:
+            clear_sign_in_attempts(self.request, "admin-login", username)
+        return cleaned
+
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if not user.is_superuser and not (

@@ -71,15 +71,28 @@ def can_reset_password(profile):
     return profile.user.has_usable_password() or hasattr(profile, "google_identity")
 
 
+def visitor_address(request):
+    if settings.BEHIND_HTTPS_PROXY:
+        # Only the last entry comes from our proxy. Visitors can invent the earlier ones.
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").rsplit(",", 1)[-1].strip()
+        if forwarded:
+            return forwarded
+    return request.META.get("REMOTE_ADDR", "")
+
+
+def throttle_key(action, scope, identity):
+    return salted_hmac(
+        "customer-auth-throttle", f"{action}:{scope}:{identity}", algorithm="sha256"
+    ).hexdigest()
+
+
 def allowed_attempt(request, action, subject, *, subject_limit, ip_limit, minutes=15):
     now = timezone.now()
     for scope, identity, ceiling in (
-        ("ip", request.META.get("REMOTE_ADDR", ""), ip_limit),
+        ("ip", visitor_address(request), ip_limit),
         ("subject", subject, subject_limit),
     ):
-        key = salted_hmac(
-            "customer-auth-throttle", f"{action}:{scope}:{identity}", algorithm="sha256"
-        ).hexdigest()
+        key = throttle_key(action, scope, identity)
         with transaction.atomic():
             bucket, _ = CustomerAuthThrottle.objects.select_for_update().get_or_create(
                 key=key, defaults={"expires_at": now + timedelta(minutes=minutes)}
@@ -92,6 +105,27 @@ def allowed_attempt(request, action, subject, *, subject_limit, ip_limit, minute
             bucket.attempts += 1
             bucket.save(update_fields=("attempts", "expires_at"))
     return True
+
+
+def sign_in_allowed(request, action, account):
+    """Stop one visitor guessing, without letting a stranger easily lock the owner out."""
+    return allowed_attempt(
+        request,
+        action,
+        f"{visitor_address(request)}:{account}",
+        subject_limit=8,
+        ip_limit=100,
+    ) and allowed_attempt(request, f"{action}-account", account, subject_limit=100, ip_limit=100)
+
+
+def clear_sign_in_attempts(request, action, account):
+    """Forget wrong guesses after a correct password, so ordinary sign-ins never add up."""
+    CustomerAuthThrottle.objects.filter(
+        key__in=(
+            throttle_key(action, "subject", f"{visitor_address(request)}:{account}"),
+            throttle_key(f"{action}-account", "subject", account),
+        )
+    ).delete()
 
 
 def register_customer(name, email, password):

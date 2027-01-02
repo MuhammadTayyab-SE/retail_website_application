@@ -5,15 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Checkout — Shera Store</title>
+  {% include 'catalog/storefront/page_meta.html' %}
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=119">
-  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=15">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=120">
+  <link rel="stylesheet" href="{% static 'catalog/checkout/checkout.css' %}?v=16">
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=75"></script>
-  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=17"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=76"></script>
+  <script defer src="{% static 'catalog/checkout/checkout.js' %}?v=18"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
-<main class="checkout-page">
+<main class="checkout-page" id="content">
   <div class="container">
     <div class="checkout-heading">
       <div>

@@ -62,7 +62,7 @@ def stock_overview(request, section="overview"):
         raise PermissionDenied
     titles = {"overview": "Stock Overview", "adjustments": "Adjustments", "history": "History"}
     filters = STOCK_FILTERS[:-1] if section == "adjustments" else STOCK_FILTERS
-    query = request.GET.get("q", "").strip()[:100]
+    query = request.GET.get("q", "").replace("\x00", "").strip()[:100]
     status = request.GET.get("status", "")
     if status not in dict(filters):
         status = ""

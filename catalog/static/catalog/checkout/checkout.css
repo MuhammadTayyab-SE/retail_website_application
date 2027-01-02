@@ -56,7 +56,7 @@
 .checkout-payment-option>span{min-width:0}
 .checkout-payment-option strong,.checkout-payment-option small{display:block}
 .checkout-payment-option strong{color:#111827}
-.checkout-payment-option small{margin-top:4px;color:#6b7280;font-size:12px;line-height:18px;font-weight:400}
+.checkout-payment-option small{margin-top:4px;color:#5b6472;font-size:12px;line-height:18px;font-weight:400}
 .checkout-payment-option>i{margin-left:auto;color:#1c6f42;font-size:22px}
 .checkout-payment-option:has(input:checked){border-color:#1c6f42;background:#eef7f2}
 .checkout-bank-details{margin-left:28px;padding:18px;border:1px solid #d7e8de;border-radius:14px;background:#f7fbf9}

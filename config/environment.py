@@ -90,6 +90,9 @@ def configuration(env: Mapping[str, str]) -> dict:
             raise ImproperlyConfigured(
                 "CUSTOMER_ACCOUNT_ORIGIN must use an allowed storefront host."
             )
+    behind_proxy = env.get("DJANGO_BEHIND_HTTPS_PROXY", "false").strip().lower()
+    if behind_proxy not in {"true", "false"}:
+        raise ImproperlyConfigured("DJANGO_BEHIND_HTTPS_PROXY must be true or false.")
     email_host = env.get("CUSTOMER_SMTP_HOST", "").strip()
     email_port = env.get("CUSTOMER_SMTP_PORT", "587").strip()
     if not re.fullmatch(r"[0-9]{1,5}", email_port) or not 1 <= int(email_port) <= 65535:
@@ -134,6 +137,7 @@ def configuration(env: Mapping[str, str]) -> dict:
         "SECRET_KEY": secret,
         "DEBUG": debug == "true",
         "ALLOWED_HOSTS": hosts,
+        "BEHIND_HTTPS_PROXY": behind_proxy == "true",
         # Quick Tunnel terminates HTTPS before forwarding to the local HTTP server.
         "CSRF_TRUSTED_ORIGINS": [
             f"https://{host}"

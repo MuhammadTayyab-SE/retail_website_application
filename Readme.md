@@ -290,3 +290,7 @@ lists anything that differs from the original order: skipped items, changed pric
 items that were already in the cart. If nothing can be added, the order page explains why.
 The storefront uses current prices and stock, and checkout verifies them again
 before placing the order.
+
+## Behind an HTTPS proxy
+
+Set `DJANGO_BEHIND_HTTPS_PROXY=true` only when one trusted proxy handles HTTPS. It must overwrite `X-Forwarded-Proto` on every request and add the visitor address as the last entry of `X-Forwarded-For`. Django then redirects to HTTPS, sends a one-hour HSTS header and limits sign-ins by the real visitor address. Raise `SECURE_HSTS_SECONDS` once HTTPS is proven.

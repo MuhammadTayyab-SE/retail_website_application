@@ -55,7 +55,7 @@ class StorefrontTests(TestCase):
         image = public_brand_logo(RequestFactory().get(logo), brand.pk)
         self.addCleanup(image.file_to_stream.close)
         self.assertEqual(image.status_code, 200)
-        self.assertEqual(image["Content-Type"], "image/png")
+        self.assertEqual(image["Content-Type"], "image/webp")
         self.assertEqual(image["X-Content-Type-Options"], "nosniff")
         self.assertEqual(
             self.client.get(reverse("public-brand-logo", args=[inactive.pk])).status_code, 404
@@ -162,11 +162,14 @@ class StorefrontTests(TestCase):
         self.category.save()
         response = public_category_photo(RequestFactory().get(url), self.category.pk)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual(response["Content-Type"], "image/webp")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
-        self.assertEqual(response["Cache-Control"], "private, no-store")
-        self.assertEqual(response.file_to_stream.read(), photo_file().read())
+        self.assertEqual(response["Cache-Control"], "private, no-cache")
+        self.assertTrue(response.file_to_stream.read().startswith(b"RIFF"))
         response.file_to_stream.close()
+        # A browser that already has the picture is not sent it again.
+        again = self.client.get(url, headers={"if-none-match": response["ETag"]})
+        self.assertEqual((again.status_code, again.content), (304, b""))
         self.category.photo.storage.delete(self.category.photo.name)
         self.assertEqual(self.client.get(url).status_code, 404)
         Category.objects.filter(pk=self.category.pk).update(photo="categories/unsafe.svg")

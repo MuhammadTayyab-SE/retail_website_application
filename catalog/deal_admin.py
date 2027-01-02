@@ -332,7 +332,7 @@ class DealAdmin(admin.ModelAdmin):
     def photo_view(self, request, pk):
         if not self.has_view_permission(request):
             raise PermissionDenied
-        return deal_image_response(get_object_or_404(DealPhoto, pk=pk).image)
+        return deal_image_response(request, get_object_or_404(DealPhoto, pk=pk).image)
 
     @method_decorator(require_POST)
     def pricing_preview(self, request):
@@ -439,7 +439,7 @@ def deal_settings_banner(request):
     ):
         raise PermissionDenied
     settings = get_object_or_404(DealSettings.objects.exclude(vertical_banner=""), pk=1)
-    return deal_image_response(settings.vertical_banner)
+    return deal_image_response(request, settings.vertical_banner)
 
 
 def deal_settings(request):

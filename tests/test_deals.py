@@ -470,8 +470,8 @@ class DealTests(TestCase):
             for text in ("Local packs", "More packs", reverse("deal-banner")):
                 self.assertContains(home, text)
             banner = self.client.get(reverse("deal-banner"))
-            self.assertEqual(banner["Content-Type"], "image/png")
-            self.assertTrue(b"".join(banner.streaming_content).startswith(b"\x89PNG"))
+            self.assertEqual(banner["Content-Type"], "image/webp")
+            self.assertTrue(b"".join(banner.streaming_content).startswith(b"RIFF"))
 
     def test_admin_shows_deal_pictures_to_staff_even_when_the_deal_is_off(self):
         from tests.test_products import photo_file
@@ -490,8 +490,8 @@ class DealTests(TestCase):
         ):
             self.assertContains(self.client.get(page), f'src="{url}"')
         image = self.client.get(url)
-        self.assertEqual(image["Content-Type"], "image/png")
-        self.assertTrue(b"".join(image.streaming_content).startswith(b"\x89PNG"))
+        self.assertEqual(image["Content-Type"], "image/webp")
+        self.assertTrue(b"".join(image.streaming_content).startswith(b"RIFF"))
 
     def test_banner_never_links_to_a_deal_that_is_switched_off(self):
         hidden = Deal.objects.create(

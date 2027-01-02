@@ -5,11 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ deal_settings.section_heading }}</title>
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=119">
+  {% include 'catalog/storefront/page_meta.html' with description='Bundle deals at Shera Store. Buy groceries together and pay less than buying them one by one.' %}
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=120">
   <link rel="stylesheet" href="{% static 'catalog/deals.css' %}?v=1">
   {% include 'catalog/home02/snapshot/vendor.html' %}
   <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=75"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=76"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="deals-page" id="content">

@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "django.contrib.sitemaps",
     "django.contrib.staticfiles",
     "catalog",
     "checkout",
@@ -75,6 +76,13 @@ SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG and CUSTOMER_ACCOUNT_ORIG
     "https://"
 )
 SESSION_COOKIE_HTTPONLY = True
+BEHIND_HTTPS_PROXY = _configuration["BEHIND_HTTPS_PROXY"]
+if BEHIND_HTTPS_PROXY:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    # Hosting checks call the app directly, without the proxy's header.
+    SECURE_REDIRECT_EXEMPT = [r"^health/$"]
+    SECURE_HSTS_SECONDS = 3600
 SESSION_COOKIE_SAMESITE = "Lax"
 ROOT_URLCONF = "config.urls"
 AUTHENTICATION_BACKENDS = ["access.backends.RoleBackend"]
@@ -89,3 +97,7 @@ MEDIA_ROOT = os.environ.get(
     "MEDIA_ROOT", os.path.join(os.path.dirname(os.path.dirname(__file__)), "media")
 )
 MEDIA_URL = "/media/"
+STORAGES = {
+    "default": {"BACKEND": "catalog.image_files.PhotoStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}

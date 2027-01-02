@@ -231,8 +231,8 @@ class BannerAdminTests(TestCase):
         self.assertTrue(Banner.objects.filter(pk=banner.pk).exists())
         preview_url = reverse("admin:catalog_banner_preview", args=[banner.pk, "desktop"])
         preview = self.client.get(preview_url)
-        self.assertEqual(preview.headers["Content-Type"], "image/png")
-        self.assertTrue(b"".join(preview.streaming_content).startswith(b"\x89PNG"))
+        self.assertEqual(preview.headers["Content-Type"], "image/webp")
+        self.assertTrue(b"".join(preview.streaming_content).startswith(b"RIFF"))
         self.assertEqual(
             self.client.get(reverse("admin:catalog_banner_changelist")).status_code, 200
         )
@@ -330,7 +330,7 @@ class BannerAdminTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
-        self.assertTrue(b"".join(response.streaming_content).startswith(b"\x89PNG"))
+        self.assertTrue(b"".join(response.streaming_content).startswith(b"RIFF"))
         self.assertEqual(
             self.client.get(
                 reverse("banner-artwork", args=[banner.pk, "desktop", "old-version"])

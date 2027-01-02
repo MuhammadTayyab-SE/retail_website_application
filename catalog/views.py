@@ -17,13 +17,14 @@ from django.db.models import (
     prefetch_related_objects,
 )
 from django.db.models.functions import Lower, RowNumber
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve, reverse
 from django.views.decorators.http import require_safe
 
 from catalog.banner_placements import CATEGORY_RAIL
 from catalog.banners import resolve_banners
+from catalog.image_files import image_response
 from catalog.inventory import VARIANTS_WITH_STOCK
 from catalog.models import (
     Brand,
@@ -267,7 +268,7 @@ def public_deal_photo(request, pk):
     photo = get_object_or_404(DealPhoto, pk=pk)
     if not DealSettings.is_enabled() or not photo.deal.is_active:
         raise Http404
-    return deal_image_response(photo.image)
+    return deal_image_response(request, photo.image)
 
 
 @require_safe
@@ -275,23 +276,11 @@ def deal_banner(request):
     settings = get_object_or_404(DealSettings, pk=1, enabled=True)
     if not settings.vertical_banner:
         raise Http404
-    return deal_image_response(settings.vertical_banner)
+    return deal_image_response(request, settings.vertical_banner)
 
 
-def deal_image_response(image):
-    try:
-        extension = image.name.rsplit(".", 1)[-1].lower()
-        content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(
-            extension
-        )
-        if not content_type:
-            raise Http404
-        response = FileResponse(image.open("rb"), content_type=content_type)
-    except FileNotFoundError as exc:
-        raise Http404 from exc
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
+def deal_image_response(request, image):
+    return image_response(request, image, 800)
 
 
 @require_safe
@@ -411,13 +400,13 @@ def public_category_photo(request, pk):
     )
     if category is None:
         raise Http404
-    return serve_catalog_photo(category.photo)
+    return image_response(request, category.photo, 400)
 
 
 @require_safe
 def public_brand_logo(request, pk):
     brand = get_object_or_404(Brand, pk=pk, is_active=True)
-    return serve_catalog_photo(brand.logo)
+    return image_response(request, brand.logo, 400)
 
 
 @require_safe
@@ -442,27 +431,11 @@ def category_photo(request, pk):
     category = get_object_or_404(Category, pk=pk)
     if not site._registry[Category].has_view_permission(request, category):
         raise PermissionDenied
-    return serve_catalog_photo(category.photo)
+    return image_response(request, category.photo, 400)
 
 
-def serve_catalog_photo(photo):
-    if not photo:
-        raise Http404
-    extension = photo.name.rsplit(".", 1)[-1].lower()
-    content_type = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(extension)
-    if not content_type:
-        raise Http404
-    try:
-        response = FileResponse(photo.open("rb"), content_type=content_type)
-    except FileNotFoundError as exc:
-        raise Http404 from exc
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
-
-
-def serve_product_photo(photo):
-    return serve_catalog_photo(photo.image)
+def serve_product_photo(request, photo):
+    return image_response(request, photo.image, 800)
 
 
 @require_safe
@@ -473,7 +446,7 @@ def product_photo(request, pk):
         or request.user.has_perm("catalog.change_product")
     ):
         raise PermissionDenied
-    return serve_product_photo(get_object_or_404(ProductPhoto, pk=pk))
+    return serve_product_photo(request, get_object_or_404(ProductPhoto, pk=pk))
 
 
 @require_safe
@@ -567,4 +540,4 @@ def public_product_photo(request, pk):
     photo = get_object_or_404(
         ProductPhoto, pk=pk, variant__is_active=True, variant__product__in=Product.objects.visible()
     )
-    return serve_product_photo(photo)
+    return serve_product_photo(request, photo)

@@ -247,7 +247,7 @@ class BannerAdmin(admin.ModelAdmin):
         )
         change_list = reverse("admin:catalog_banner_changelist")
         add = reverse("admin:catalog_banner_add") if self.has_add_permission(request) else None
-        term = request.GET.get("q", "").strip()[:100]
+        term = request.GET.get("q", "").replace("\x00", "").strip()[:100]
         counts = {
             (row["placement"], row["placement_category_id"]): row["total"]
             for row in Banner.objects.order_by()
@@ -297,7 +297,7 @@ class BannerAdmin(admin.ModelAdmin):
             and can_lookup_banner_targets(request.user, field)
         ):
             raise PermissionDenied
-        term = request.GET.get("q", "").strip()[:100]
+        term = request.GET.get("q", "").replace("\x00", "").strip()[:100]
         page = request.GET.get("page", "1")
         page = int(page) if page.isascii() and page.isdecimal() and len(page) <= 4 else 1
         offset = (max(1, page) - 1) * 20
@@ -339,7 +339,7 @@ class BannerAdmin(admin.ModelAdmin):
         banner = get_object_or_404(Banner, pk=pk)
         if not self.has_view_permission(request, banner):
             raise PermissionDenied
-        return banner_image_response(banner, device)
+        return banner_image_response(request, banner, device)
 
     @admin.display(description="Banner", ordering="name")
     def banner_identity(self, obj):
