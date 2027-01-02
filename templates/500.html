@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service temporarily unavailable</title>
+  <style>
+    body { margin: 0; font: 1rem/1.6 system-ui, sans-serif; color: #163328; }
+    header, main { padding: 1rem max(1rem, calc((100% - 64rem) / 2)); }
+    header { background: #14684a; }
+    header a { color: white; }
+    main a { color: #14684a; }
+  </style>
+</head>
+<body>
+  <header><a href="{% url 'home' %}">Store home</a></header>
+  <main><h1>Service temporarily unavailable</h1>
+    <p>We couldn't load this page. Please try again in a moment.</p>
+    <a href="{% url 'shop' %}">Return to the shop</a>
+  </main>
+</body>
+</html>

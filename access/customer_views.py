@@ -142,7 +142,7 @@ def signup(request):
         data = form.cleaned_data
         if allowed_attempt(request, "signup", data["email"], subject_limit=4, ip_limit=30):
             code_wait_over(request, data["email"])
-            register_customer(data["name"], data["email"], data["password"], data["phone"])
+            register_customer(data["name"], data["email"], data["password"])
         request.session[VERIFICATION_EMAIL] = data["email"]
         return redirect("customer:check-email")
     return account_form(
@@ -150,7 +150,6 @@ def signup(request):
         "Create account",
         "Create account",
         form,
-        notice="Verify your email address before signing in.",
         show_google=request.user.is_anonymous and google_available(),
     )
 

@@ -143,7 +143,7 @@ def _customer_tracking(request, profile):
         orders = base.exclude(status__in=ACTIVE_ORDER_STATUSES)
     else:
         orders = base
-    query = request.GET.get("q", "").strip()
+    query = request.GET.get("q", "").replace("\x00", "").strip()
     if query:
         reference = query.upper().removeprefix("#").removeprefix("SHR-").replace("-", "")
         if reference:

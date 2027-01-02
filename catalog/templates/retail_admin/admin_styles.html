@@ -759,8 +759,8 @@ body.retail-admin #container a:not(.dashboard-text-link) { text-decoration:none;
 .catalog-product-card:has(.catalog-card-link):hover { transform:translateY(-2px); border-color:#a7d8c7; box-shadow:0 12px 26px rgb(23 38 56 / 10%); }
 .catalog-card-link { display:block; height:100%; color:inherit; text-decoration:none; }
 .catalog-card-link:focus-visible { outline:3px solid #34d399; outline-offset:-3px; }
-.catalog-product-image { position:relative; display:grid; place-items:center; height:180px; overflow:hidden; background:#f0f4ef; }
-.catalog-product-image img { width:100%; height:100%; object-fit:contain; }
+.catalog-product-image { position:relative; display:grid; place-items:center; height:180px; overflow:hidden; }
+.catalog-product-image img { position:absolute; inset:0; display:block; width:100%; height:100%; padding:8px; object-fit:contain; }
 .catalog-product-placeholder { display:grid; place-items:center; width:76px; height:76px; border-radius:22px; background:#d1fae5; color:#047857; font-size:34px; font-weight:750; }
 .catalog-sale-tag { position:absolute; top:14px; left:14px; padding:6px 9px; border-radius:6px; background:#dc2626; color:white; font-size:10px; font-weight:750; letter-spacing:.35px; box-shadow:0 3px 8px rgb(185 28 28 / 22%); }
 .catalog-product-body { padding:18px; }
@@ -775,7 +775,14 @@ body.retail-admin #container a:not(.dashboard-text-link) { text-decoration:none;
 .catalog-empty strong { color:var(--text); font-size:15px; }
 .catalog-empty p { margin:6px 0 0; }
 @media(max-width:800px) { .catalog-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .catalog-product-image { height:150px; } }
-@media(max-width:480px) { .catalog-product-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:480px) {
+ .catalog-product-grid { gap:10px; }
+ .catalog-product-image { height:clamp(112px, 36vw, 150px); }
+ .catalog-sale-tag { top:6px; left:6px; padding:4px 6px; }
+ .catalog-product-body { padding:10px; overflow-wrap:anywhere; }
+ .catalog-product-price { gap:4px 8px; }
+ .catalog-product-foot { flex-wrap:wrap; gap:6px; margin-top:10px; padding-top:8px; }
+}
 
 {% endif %}
 {% if is_product_editor %}

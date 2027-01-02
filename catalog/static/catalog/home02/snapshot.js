@@ -269,6 +269,11 @@
     });
     cartDrawer.querySelector('.homepage-cart-clear').disabled = empty;
     cartDrawer.querySelector('.homepage-cart-checkout')?.setAttribute('aria-disabled', String(empty));
+    cartDrawer.querySelectorAll('[data-cart-minimum]').forEach(note => {
+      const remaining = Math.round(Number(note.dataset.cartMinimum) * 100) - total;
+      note.hidden = empty || !pricesKnown || remaining <= 0;
+      note.textContent = note.hidden ? '' : `Add ${formatCartPrice(remaining)} more for ${note.dataset.method}.`;
+    });
     const totalLabel = pricesKnown ? formatCartPrice(total) : 'Not calculated';
     cartDrawer.querySelectorAll('[data-cart-subtotal], [data-cart-total]').forEach(amount => {
       amount.textContent = totalLabel;

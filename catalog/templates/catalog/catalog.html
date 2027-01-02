@@ -5,11 +5,11 @@
 {% block title %}Catalog | Retail workspace{% endblock %}
 {% block bodyclass %}{{ block.super }} retail-catalog-page{% endblock %}
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Workspace</a><span aria-hidden="true">/</span> Catalog</div>{% endblock %}
-{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Catalog <span class="list-count">{{ products|length }}</span></h1><p>Browse your products. Select an item to view and edit its details.</p></div><div class="list-actions">{% if can_add_product %}{% url 'admin:catalog_product_add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add product" icon="add" only %}{% endif %}</div></div>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Catalog <span class="list-count">{{ products.paginator.count }}</span></h1><p>Browse your products. Select an item to view and edit its details.</p></div><div class="list-actions">{% if can_add_product %}{% url 'admin:catalog_product_add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add product" icon="add" only %}{% endif %}</div></div>{% endblock %}
 {% block content %}
 <section class="retail-card list-card" aria-label="Find products">
 <form class="list-toolbar" method="get" role="search">
-  {% list_search "Search products" "Name or SKU" query list_filters title="All products" count=products|length %}
+  {% list_search "Search products" "Name or SKU" query list_filters title="All products" count=products.paginator.count %}
   {% list_filters list_filters query %}
 </form>
 </section>
@@ -30,4 +30,5 @@
   </article>
 {% empty %}<div class="catalog-empty"><strong>No matching products</strong><p>Try another search or category.</p></div>{% endfor %}
 </section>
+{% include "retail_admin/stock_pagination.html" with page=products label="Catalog pages" %}
 {% endblock %}

@@ -1,3 +1,11 @@
+#page.site:has(> footer) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+#page.site > footer { margin-top: auto; }
+
 .storefront-utility {
   background: #164a35;
   color: #fff;

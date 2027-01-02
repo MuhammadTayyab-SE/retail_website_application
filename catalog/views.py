@@ -57,7 +57,10 @@ def deal_navigation(request):
         settings = DealSettings.objects.filter(pk=1).first() or DealSettings()
         return settings.navigation_label if settings.enabled else ""
 
-    return {"deal_navigation_label": SimpleLazyObject(label)}
+    return {
+        "deal_navigation_label": SimpleLazyObject(label),
+        "delivery_policy": SimpleLazyObject(lambda: DeliveryPolicy.objects.filter(pk=1).first()),
+    }
 
 
 def deal_banner_link(request, destination):
@@ -135,7 +138,7 @@ def home02(request):
     top_category_cards = [
         entry for entry in product_categories if entry["category"].pk in chosen_ids
     ]
-    query = request.GET.get("q", "").strip()[:200]
+    query = request.GET.get("q", "").replace("\x00", "").strip()[:200]
     selected = request.GET.get("category", "").strip()
     selected_id = (
         int(selected) if selected.isascii() and selected.isdigit() and len(selected) < 19 else None
@@ -222,7 +225,6 @@ def home02(request):
         "homepage_sale_products": sale_products,
         "best_selling_products": best_selling_products,
         "banners": banners,
-        "delivery_policy": DeliveryPolicy.objects.filter(pk=1).first(),
         "homepage_news": HomepageNews.objects.filter(
             ~Exists(HomepageNewsSettings.objects.filter(pk=1, enabled=False)), is_active=True
         ).values_list("text", flat=True),
@@ -479,9 +481,8 @@ def product_list(request):
     products = (
         Product.objects.visible().select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
     )
-    return render(
-        request, "catalog/products.html", {"products": products, "page_title": "Products"}
-    )
+    page = Paginator(products, DIRECTORY_PAGE_SIZE).get_page(request.GET.get("page"))
+    return render(request, "catalog/products.html", {"products": page, "page_title": "Products"})
 
 
 @require_safe
@@ -520,7 +521,7 @@ def catalog_view(request):
         raise PermissionDenied
     visible_products = Product.objects.visible()
     products = visible_products.select_related("category").prefetch_related(VARIANTS_WITH_STOCK)
-    query = request.GET.get("q", "").strip()
+    query = request.GET.get("q", "").replace("\x00", "").strip()
     selected_category = request.GET.get("category", "").strip()
     catalog_filter_error = ""
     if query:
@@ -535,7 +536,7 @@ def catalog_view(request):
         **site.each_context(request),
         "title": "Catalog",
         "opts": Product._meta,
-        "products": products,
+        "products": Paginator(products, DIRECTORY_PAGE_SIZE).get_page(request.GET.get("page")),
         "list_filters": [
             list_filter(
                 request,

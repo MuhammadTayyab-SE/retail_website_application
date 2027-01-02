@@ -31,6 +31,11 @@
   <footer class="homepage-cart-footer">
     <a class="homepage-cart-coupon" href="{% url 'checkout' %}#coupon" data-live-shop><i class="fas fa-ticket-alt" aria-hidden="true"></i><strong>Apply a coupon at checkout</strong></a>
     <dl class="homepage-cart-totals"><div><dt>Subtotal</dt><dd data-cart-subtotal>PKR 0.00</dd></div><div><dt>Total</dt><dd data-cart-total>PKR 0.00</dd></div></dl>
+    {% if delivery_policy.enabled %}
+      {% load l10n %}
+      {% if delivery_policy.delivery_enabled and delivery_policy.minimum_order %}<p data-cart-minimum="{{ delivery_policy.minimum_order|unlocalize }}" data-method="delivery" hidden></p>{% endif %}
+      {% if delivery_policy.pickup_enabled and delivery_policy.pickup_minimum_order %}<p data-cart-minimum="{{ delivery_policy.pickup_minimum_order|unlocalize }}" data-method="pickup" hidden></p>{% endif %}
+    {% endif %}
     <div class="homepage-cart-footer-actions"><a class="homepage-cart-checkout" href="{% url 'checkout' %}" data-live-shop aria-disabled="true">Proceed to checkout</a></div>
     <p class="homepage-cart-note">Prices and stock are confirmed at checkout.</p>
   </footer>

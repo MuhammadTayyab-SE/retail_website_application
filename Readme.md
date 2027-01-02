@@ -263,7 +263,7 @@ Run `uv sync --frozen` and apply migrations before serving the updated forms.
 The locked `phonenumberslite` package supplies international numbering metadata.
 Set **Default phone country** in **Settings Overview ? Customer authentication**.
 It starts at Pakistan. Existing international numbers keep their numbering country.
-Registration phone entry is optional. Checkout requires a valid contact number.
+Registration verifies the customer's email with a six-digit code. Checkout requires a valid contact number.
 The application stores valid submitted numbers in E.164 format. Editing a number
 does not modify historical order contacts. Existing verification history is retained.
 

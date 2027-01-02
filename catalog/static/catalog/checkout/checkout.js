@@ -251,9 +251,9 @@
     document.querySelector('#checkout-tax-row').hidden = data.tax == null || Number(data.tax) === 0;
     document.querySelector('#checkout-total').textContent = money(data.total);
     const note = document.querySelector('#checkout-total-note');
-    note.textContent = data.preview ? 'Checking current prices and availability...'
+    note.textContent = data.error || (data.preview ? 'Checking current prices and availability...'
       : data.free_delivery_remaining == null ? '' : Number(data.free_delivery_remaining) > 0
-        ? `Add ${money(data.free_delivery_remaining)} more to unlock free delivery.` : 'Free delivery unlocked.';
+        ? `Add ${money(data.free_delivery_remaining)} more to unlock free delivery.` : 'Free delivery unlocked.');
     const progress = document.querySelector('#checkout-delivery-progress');
     progress.hidden = data.free_delivery_threshold == null;
     const label = document.querySelector('#checkout-delivery-progress-label');

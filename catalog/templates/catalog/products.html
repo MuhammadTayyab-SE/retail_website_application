@@ -5,4 +5,5 @@
       {% include 'catalog/shop/product.html' with show_sku=True %}
     {% empty %}<li>No products available.</li>{% endfor %}
   </ul>
+  {% include "catalog/storefront/account_list_pagination.html" with page=products label="Product pages" %}
 {% endblock %}

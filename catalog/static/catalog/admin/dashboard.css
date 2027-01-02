@@ -2,7 +2,7 @@
   min-width: 0;
   color: var(--text);
   font-family: var(--font-family-primary);
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.55;
 }
 .retail-admin.retail-dashboard .dashboard-heading {
@@ -14,18 +14,18 @@
 }
 .retail-admin.retail-dashboard .dashboard-heading h1 {
   margin: 3px 0 3px;
-  font-size: 30px;
+  font-size: 2rem;
   line-height: 1.2;
   letter-spacing: -.7px;
 }
 .retail-admin.retail-dashboard .dashboard-heading p {
   margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 1rem;
 }
 .retail-admin.retail-dashboard .dashboard-eyebrow {
   color: var(--accent);
-  font-size: 12px;
+  font-size: .8125rem;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -58,7 +58,7 @@
   border-radius: 8px;
   background: var(--card-bg);
   color: var(--text);
-  font-size: 13px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-period-form .retail-button {
   flex-shrink: 0;
@@ -87,7 +87,7 @@
   justify-content: space-between;
   gap: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-kpi-icon {
   display: grid;
@@ -107,7 +107,7 @@
 .retail-admin.retail-dashboard .dashboard-kpi-value {
   display: block;
   margin: 9px 0 5px;
-  font-size: 26px;
+  font-size: 1.75rem;
   line-height: 1.25;
   letter-spacing: -.6px;
   font-variant-numeric: tabular-nums;
@@ -119,10 +119,7 @@
   flex-wrap: wrap;
   gap: 6px;
   color: var(--muted);
-  font-size: 12px;
-}
-.retail-admin.retail-dashboard .dashboard-kpi-foot a {
-  font-size: 12px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-up,
 .retail-admin.retail-dashboard .dashboard-down {
@@ -151,21 +148,20 @@
   padding: 0;
   background: transparent;
   color: var(--text);
-  font-size: 16px;
+  font-size: 1.125rem;
   line-height: 1.35;
 }
 .retail-admin.retail-dashboard .dashboard-card-heading p {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-text-link {
   border: 0;
   background: none;
   color: var(--accent);
-  font-size: 12px;
+  font-size: .875rem;
   font-weight: 800;
-  white-space: nowrap;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -181,7 +177,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-chip.active {
   background: #e7f7ef;
@@ -193,7 +189,7 @@
 }
 .retail-admin.retail-dashboard .dashboard-chart-summary {
   min-height: 32px;
-  font-size: 21px;
+  font-size: 1.375rem;
   line-height: 1.3;
 }
 .retail-admin.retail-dashboard .dashboard-chart-wrap {
@@ -212,8 +208,8 @@
   stroke-width: 1;
 }
 .retail-admin.retail-dashboard .dashboard-axis-label {
-  fill: #8a98a5;
-  font-size: 10px;
+  fill: var(--muted);
+  font-size: .75rem;
 }
 .retail-admin.retail-dashboard .dashboard-chart-line {
   fill: none;
@@ -239,7 +235,7 @@
   border-radius: 6px;
   background: #173b31;
   color: white;
-  font-size: 11px;
+  font-size: .8125rem;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -261,12 +257,12 @@
   display: block;
 }
 .retail-admin.retail-dashboard .dashboard-order-stats strong {
-  font-size: 21px;
+  font-size: 1.375rem;
   font-variant-numeric: tabular-nums;
 }
 .retail-admin.retail-dashboard .dashboard-order-stats span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-pipeline {
   padding: 0 19px 18px;
@@ -280,7 +276,7 @@
 .retail-admin.retail-dashboard .dashboard-pipe-row > span {
   width: 82px;
   color: #506273;
-  font-size: 12px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-pipe-row > div {
   height: 8px;
@@ -301,7 +297,7 @@
 .retail-admin.retail-dashboard .dashboard-pipe-row strong {
   width: 32px;
   text-align: right;
-  font-size: 12px;
+  font-size: .875rem;
   font-variant-numeric: tabular-nums;
 }
 .retail-admin.retail-dashboard .dashboard-lower-grid {
@@ -326,11 +322,11 @@
   display: block;
 }
 .retail-admin.retail-dashboard .dashboard-inventory-summary strong {
-  font-size: 21px;
+  font-size: 1.375rem;
 }
 .retail-admin.retail-dashboard .dashboard-inventory-summary span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-inventory-summary .alert strong {
   color: #b65c31;
@@ -351,7 +347,7 @@
 .retail-admin.retail-dashboard .dashboard-stock-item {
   padding: 10px 0;
   border-bottom: 1px solid #f0f2f4;
-  font-size: 13px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-stock-item:last-child {
   border-bottom: 0;
@@ -363,14 +359,14 @@
 .retail-admin.retail-dashboard .dashboard-stock-item span {
   margin-top: 1px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: .8125rem;
 }
 .retail-admin.retail-dashboard .dashboard-stock-item em,
 .retail-admin.retail-dashboard .dashboard-alert-count {
   flex: 0 0 auto;
   padding: 5px 8px;
   border-radius: 20px;
-  font-size: 11px;
+  font-size: .8125rem;
   font-style: normal;
   font-weight: 800;
   white-space: nowrap;
@@ -390,15 +386,15 @@
 .retail-admin.retail-dashboard .dashboard-product-table th {
   padding: 9px 7px;
   border-bottom: 1px solid #edf1f3;
-  color: #8a98a5;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: .8125rem;
   text-align: left;
   text-transform: uppercase;
 }
 .retail-admin.retail-dashboard .dashboard-product-table td {
   padding: 11px 7px;
   border-bottom: 1px solid #f0f2f4;
-  font-size: 12px;
+  font-size: .875rem;
   vertical-align: middle;
 }
 .retail-admin.retail-dashboard .dashboard-product-table tr:last-child td {
@@ -410,7 +406,7 @@
 }
 .retail-admin.retail-dashboard .dashboard-product-table td span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: .8125rem;
 }
 .retail-admin.retail-dashboard .dashboard-alert-list {
   padding: 0 18px 12px;
@@ -449,14 +445,14 @@
   display: block;
 }
 .retail-admin.retail-dashboard .dashboard-alert strong {
-  font-size: 12px;
+  font-size: .875rem;
 }
 .retail-admin.retail-dashboard .dashboard-alert div span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: .8125rem;
 }
 .retail-admin.retail-dashboard .dashboard-alert > b {
-  font-size: 13px;
+  font-size: .875rem;
   font-variant-numeric: tabular-nums;
 }
 .retail-admin.retail-dashboard .dashboard-activity-card {
@@ -486,19 +482,19 @@
   display: block;
 }
 .retail-admin.retail-dashboard .dashboard-activity strong {
-  font-size: 12px;
+  font-size: .875rem;
   overflow-wrap: anywhere;
 }
 .retail-admin.retail-dashboard .dashboard-activity small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: .8125rem;
   margin-top: 3px;
 }
 .retail-admin.retail-dashboard .dashboard-empty-row {
   padding: 18px 5px;
   color: var(--muted);
   text-align: center;
-  font-size: 12px;
+  font-size: .875rem;
 }
 
 @media (max-width: 1150px) {

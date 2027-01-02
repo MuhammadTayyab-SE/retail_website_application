@@ -19,9 +19,10 @@
   }
 
   function drawChart(points) {
-    if (!chart) return;
-    const width = 680;
-    const height = 190;
+    const width = chart?.clientWidth;
+    const height = chart?.clientHeight;
+    if (!width || !height) return;
+    chart.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const left = 38;
     const right = 8;
     const top = 12;
@@ -58,12 +59,14 @@
       labels += `<text class="dashboard-axis-label" x="0" y="${y + 3}">${label}</text>`;
     }
 
-    const labelStep = points.length > 30 ? 30 : points.length > 14 ? 6 : 2;
-    points.forEach((point, index) => {
-      if (index % labelStep === 0 || index === points.length - 1) {
-        labels += `<text class="dashboard-axis-label" text-anchor="middle" x="${coordinates[index].x}" y="${height - 5}">${point.label}</text>`;
-      }
-    });
+    const lastIndex = coordinates.length - 1;
+    const intervals = Math.min(lastIndex, Math.max(1, Math.floor(innerWidth / 72)));
+    for (let tick = 0; tick <= intervals; tick += 1) {
+      const index = intervals ? Math.round(tick * lastIndex / intervals) : 0;
+      const { x, label } = coordinates[index];
+      const anchor = !intervals ? 'middle' : tick === 0 ? 'start' : tick === intervals ? 'end' : 'middle';
+      labels += `<text class="dashboard-axis-label" text-anchor="${anchor}" x="${x}" y="${height - 5}">${label}</text>`;
+    }
 
     chart.querySelector('[data-dashboard-grid]').innerHTML = grid;
     chart.querySelector('[data-dashboard-labels]').innerHTML = labels;
@@ -106,4 +109,10 @@
   });
 
   drawChart(data.chart);
+  if (chart) {
+    new ResizeObserver(() => {
+      tooltip.style.display = 'none';
+      drawChart(data.chart);
+    }).observe(chart);
+  }
 })();

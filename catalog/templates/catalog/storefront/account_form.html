@@ -7,10 +7,9 @@
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'catalog/storefront/account.css' %}?v=12">
   {% if account_navigation %}<script defer src="{% static 'catalog/storefront/account-menu.js' %}?v=1"></script>{% endif %}
-  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
-    .auth-page { background: #F3F7F4; color: #163328; font-family: Figtree, sans-serif; line-height: normal; padding: 40px 20px; }
-    .auth-page *, .auth-page *::before, .auth-page *::after { font-family: Figtree, sans-serif; }
+    .auth-page { background: #F3F7F4; color: #163328; font-family: Inter, sans-serif; line-height: normal; padding: 40px 20px; }
+    .auth-page *, .auth-page *::before, .auth-page *::after { font-family: Inter, sans-serif; }
     .auth-page a { color: #14684A; }
     .auth-page a:hover { color: #0B3D2B; }
     .auth-page input:focus, .auth-page button:focus-visible, .auth-page a:focus-visible { outline: 3px solid #F9C514; outline-offset: 2px; }
@@ -19,7 +18,7 @@
     .auth-main { display: flex; align-items: center; justify-content: center; }
     .auth-card { display: flex; flex-wrap: wrap; width: 100%; max-width: 1040px; background: #fff; border-radius: 28px; overflow: hidden; border: 1px solid #D5E2DB; }
     .auth-aside { flex: 1 1 360px; box-sizing: border-box; padding: 40px; background: #0F4D36; color: #fff; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; }
-    .auth-aside h2 { margin: 0; font-size: 40px; line-height: 1.12; font-weight: 800; color: #fff; font-family: Figtree, sans-serif; }
+    .auth-aside h2 { margin: 0; font-size: 40px; line-height: 1.12; font-weight: 800; color: #fff; font-family: Inter, sans-serif; }
     .auth-aside svg { width: 100%; max-width: 380px; align-self: center; }
     .auth-form-panel { flex: 1 1 360px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
     .auth-switch { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: #E8F0EC; }
@@ -40,6 +39,11 @@
     .auth-note { margin: 0; text-align: center; font-size: 15px; }
     .auth-link { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #14684A; font: inherit; text-decoration: underline; cursor: pointer; }
     .auth-link:hover { color: #0B3D2B; }
+    @media (max-width: 767px) {
+      .auth-aside { display: none; }
+      .auth-page { padding: 16px 12px; }
+      .auth-form-panel { padding: 24px 16px; min-width: 0; }
+    }
   </style>
 {% endblock %}
 
@@ -97,10 +101,6 @@
                 <input type="text" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="20" required autofocus {% if form.code.errors %}aria-invalid="true"{% endif %}>
                 {% for error in form.code.errors %}<span role="alert" class="auth-error">{{ error }}</span>{% endfor %}
               </label>
-              {% endif %}
-
-              {% if form.phone %}
-              <div class="auth-field">{{ form.phone.as_field_group }}</div>
               {% endif %}
 
               {% if form.password %}

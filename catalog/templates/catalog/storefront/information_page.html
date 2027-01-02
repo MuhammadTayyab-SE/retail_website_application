@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page_title }} — Shera Store</title>
+  <title>{% block page_title %}{{ page_title }}{% endblock %} — Shera Store</title>
   {% include 'catalog/home02/snapshot/styles.html' %}
   <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=119">
   {% include 'catalog/home02/snapshot/vendor.html' %}

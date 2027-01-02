@@ -151,15 +151,16 @@ class CustomerEmailAuthenticationTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertFalse(AuditEvent.objects.filter(details__icontains=profile.email).exists())
 
-    def test_registration_stores_a_valid_phone_without_verifying_ownership(self):
-        invalid = self.signup(phone="letters", phone_region="PK")
-        self.assertContains(invalid, "Enter a valid Pakistani mobile number")
-        self.assertFalse(CustomerProfile.objects.exists())
+    def test_signup_omits_phone_and_ignores_it_if_submitted(self):
+        page = self.client.get(reverse("customer:signup"), secure=True)
+        self.assertContains(page, 'name="email"')
+        self.assertNotContains(page, 'name="phone"')
+        self.assertNotContains(page, "Verify your email address before signing in.")
 
         response = self.signup(phone="0323-1234567", phone_region="PK")
         self.assertEqual(response.url, reverse("customer:check-email"))
         profile = CustomerProfile.objects.get()
-        self.assertEqual(profile.phone, "+923231234567")
+        self.assertEqual(profile.phone, "")
         self.assertIsNone(profile.phone_verified_at)
         self.assertIsNone(profile.email_verified_at)
 
