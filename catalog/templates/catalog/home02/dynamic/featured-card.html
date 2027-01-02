@@ -1,6 +1,6 @@
 {% if bundle %}
   {% url 'deal-detail' bundle.slug as bundle_url %}
-  <article class="storefront-product-card homepage-deal-card{% if not bundle.available_bundle_quantity %} outofstock{% endif %}" data-deal-id="{{ bundle.pk }}">
+  <article class="storefront-product-card homepage-deal-card{% if not bundle.available_bundle_quantity %} outofstock{% endif %}" data-offer data-deal-id="{{ bundle.pk }}">
     <div class="storefront-product-card__media">
       <a class="storefront-product-card__photo" href="{{ bundle_url }}" data-live-catalogue aria-label="View {{ bundle.name }}">
         {% with photo=bundle.primary_photo %}
@@ -10,6 +10,7 @@
       </a>
       {% if not bundle.available_bundle_quantity %}<span class="storefront-product-card__stock">Out of stock</span>
       {% elif bundle.discount_percentage %}{% include 'catalog/home02/dynamic/discount-ticket.html' with discount=bundle.discount_percentage corner_badge=True %}{% endif %}
+      {% include 'notifications/countdown.html' with ends_at=bundle.ends_at only %}
     </div>
     <div class="storefront-product-card__body">
       <span class="storefront-product-card__category">Bundle deal</span>

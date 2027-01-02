@@ -1,0 +1,43 @@
+{% extends "admin/change_list.html" %}
+{% load static admin_urls admin_list list_toolbar %}
+{% block bodyclass %}{{ block.super }} retail-management-list{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=10"><link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=7">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Coupons <span class="list-count">{{ cl.result_count }}</span></h1><p>Create codes that take a percentage off a shopper's order.</p></div><div class="list-actions">
+  {% if can_view_orders %}{% url 'admin:checkout_coupon_performance' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="View performance" icon="chart" secondary=True only %}{% endif %}
+  {% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add coupon" icon="add" only %}{% endif %}
+</div></div>{% endblock %}
+{% block content %}
+{% include "retail_admin/list_stats.html" with label="Coupon overview" stats=list_stats only %}
+{{ block.super }}
+{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block filters %}{% endblock %}
+{% block search %}
+<form method="get" class="list-toolbar" role="search">
+  {% list_search "Search coupons" "Code or title" cl.query list_filters title="All coupons" count=cl.result_count %}
+  {% list_filters list_filters cl.query cl.result_count cl.full_result_count %}
+</form>
+{% endblock %}
+{% block result_list %}
+<div class="list-cards"><table id="result_list" class="management-table">
+  <colgroup><col style="width:34%"><col style="width:14%"><col style="width:18%"><col style="width:13%"><col style="width:21%"></colgroup>
+  <thead><tr><th scope="col">Coupon</th><th scope="col">Discount</th><th scope="col">Uses</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+    {% for coupon in cl.result_list %}
+    <tr>
+      <th scope="row" data-card="title"><span class="list-identity"><span class="list-initial" aria-hidden="true">{{ coupon.code|first }}</span><span><strong>{{ coupon.code }}</strong><small>{{ coupon.title }}</small></span></span></th>
+      <td data-label="Discount"><strong>{{ coupon.percent_label }} off</strong></td>
+      <td class="coupon-uses" data-label="Uses">{{ coupon.uses }}{% if coupon.usage_limit %} of {{ coupon.usage_limit }}{% endif %}{% if coupon.usage_limit and coupon.uses >= coupon.usage_limit %}<small class="is-full">Limit reached</small>{% endif %}{% if coupon.customer_limit %}<small>{{ coupon.customer_limit }} per customer</small>{% endif %}</td>
+      <td data-label="Status"><span class="management-badge{% if not coupon.is_live %} neutral{% endif %}">{{ coupon.schedule_state }}</span>{% include "notifications/window.html" with item=coupon only %}</td>
+      <td data-card="actions"><div class="category-row-actions">
+        <a class="management-row-button" data-icon="{{ has_change_permission|yesno:'edit,view' }}" title="{{ has_change_permission|yesno:'Edit,View' }}" href="{% url opts|admin_urlname:'change' coupon.pk %}" aria-label="{% if has_change_permission %}Edit{% else %}View{% endif %} {{ coupon.code }}">{% if has_change_permission %}Edit{% else %}View{% endif %}</a>
+        {% if has_delete_permission %}<a class="management-row-button product-delete-button" data-icon="delete" title="Delete" href="{% url opts|admin_urlname:'delete' coupon.pk %}" aria-label="Delete {{ coupon.code }}">Delete</a>{% endif %}
+      </div></td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="management-empty">{% if cl.full_result_count %}No coupons match these filters.{% else %}No coupons yet. Add one to give shoppers a discount code.{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
+{% block pagination %}{% pagination cl %}{% endblock %}

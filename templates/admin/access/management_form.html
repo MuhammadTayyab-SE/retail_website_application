@@ -1,5 +1,19 @@
 {% extends "admin/change_form.html" %}
-{% load admin_urls %}
-{% block bodyclass %}{{ block.super }} retail-management-form{% endblock %}
-{% block content_title %}<div class="retail-page-heading"><div><span class="retail-eyebrow">YOUR RETAIL WORKSPACE</span><h1>{% if opts.model_name == 'auditevent' %}Activity details{% else %}{{ title }}{% endif %}</h1><p>{% if opts.model_name == 'user' %}Manage account details, assigned role and sign-in access.{% elif opts.model_name == 'role' %}Choose which modules and actions your team can use.{% elif opts.model_name == 'product' %}Manage product details, selling unit, photos and store visibility.{% else %}A permanent record of activity in your store.{% endif %}</p></div><a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">Back to {% if opts.model_name == 'user' %}workers{% elif opts.model_name == 'role' %}roles{% elif opts.model_name == 'product' %}products{% else %}activity log{% endif %}</a></div>{% endblock %}
-{% block field_sets %}<div class="management-form-grid{% if opts.model_name == 'auditevent' %} management-form-single{% endif %}">{% for fieldset in adminform %}<section class="management-form-card">{% include "admin/includes/fieldset.html" %}</section>{% endfor %}</div>{% endblock %}
+{% load admin_urls static %}
+{% block responsive %}{{ block.super }}{% if opts.model_name != 'auditevent' %}<link rel="stylesheet" href="{% static 'catalog/admin/team.css' %}?v=1">{% endif %}{% endblock %}
+{% block extrahead %}{{ block.super }}{% if opts.model_name == 'role' %}<script defer src="{% static 'catalog/admin/role-permissions.js' %}?v=1"></script>{% endif %}{% endblock %}
+{% block bodyclass %}{{ block.super }} retail-management-form{% if opts.model_name != 'auditevent' %} team-form{% endif %}{% endblock %}
+{% block content_title %}<div class="retail-page-heading"><div>
+  {% if opts.model_name == 'auditevent' %}<h1>Activity details</h1><p>A permanent record of activity in your store.</p>
+  {% elif opts.model_name == 'user' and original %}<h1>{% firstof original.get_full_name original.username %}</h1><p>@{{ original.username }} · {% if original.is_superuser %}Super Admin{% else %}{{ original.workerprofile.role|default:"No role" }}{% endif %}</p>
+  {% elif opts.model_name == 'user' %}<h1>{{ title }}</h1><p>Create an account for a team member and choose what they can use.</p>
+  {% else %}<h1>{{ title }}</h1><p>Choose which pages and actions this role can use.</p>{% endif %}
+</div><div class="team-heading-actions">{% if original and opts.model_name != 'auditevent' %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'history' original.pk|admin_urlquote %}">History</a>{% endif %}<a class="retail-button secondary" href="{% url opts|admin_urlname:'changelist' %}">Back to {% if opts.model_name == 'user' %}workers{% elif opts.model_name == 'role' %}roles{% else %}activity log{% endif %}</a></div></div>{% endblock %}
+{% block content_subtitle %}{% if opts.model_name == 'auditevent' %}{{ block.super }}{% endif %}{% endblock %}
+{% block object-tools %}{% if opts.model_name == 'auditevent' %}{{ block.super }}{% endif %}{% endblock %}
+{% block field_sets %}
+{% if opts.model_name == 'user' %}<div class="management-form-grid">{% include "admin/access/worker_fields.html" with form=adminform.form %}</div>
+{% elif opts.model_name == 'role' %}<div class="management-form-grid">{% include "admin/access/role_fields.html" with form=adminform.form %}</div>
+{% else %}<div class="management-form-grid management-form-single">{% for fieldset in adminform %}<section class="management-form-card">{% include "admin/includes/fieldset.html" %}</section>{% endfor %}</div>{% endif %}
+{% endblock %}
+{% block submit_buttons_bottom %}{% with show_save_and_continue=False show_save_and_add_another=add %}{{ block.super }}{% endwith %}{% endblock %}

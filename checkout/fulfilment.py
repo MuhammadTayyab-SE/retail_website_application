@@ -34,6 +34,8 @@ PRE_DISPATCH_CANCELLATION_STATUSES = frozenset(
 
 
 COMPLETED_ORDER_STATUSES = frozenset({"delivered", "collected", "complete"})
+# Orders that ended without a sale, so their totals never count as order value.
+NOT_SOLD_STATUSES = frozenset({"cancelled", "rejected", "returned"})
 FAILED_ORDER_STATUSES = frozenset({"failed", "pickup_failed"})
 ACTIVE_ORDER_STATUSES = PRE_DISPATCH_CANCELLATION_STATUSES | FAILED_ORDER_STATUSES | {"shipped"}
 

@@ -45,6 +45,7 @@
             <div><dt>Items</dt><dd>{{ order.item_count }} line{{ order.item_count|pluralize }}</dd></div>
             <div><dt>Total</dt><dd>PKR {{ order.total|floatformat:2 }}</dd></div>
             <div><dt>Payment</dt><dd>{{ order.payment_status|capfirst }}</dd></div>
+            {% if order.coupon_snapshot %}<div class="customer-account-order-coupon"><dt>Coupon {{ order.coupon_label }}</dt><dd>-PKR {{ order.coupon_discount|floatformat:2 }}</dd></div>{% endif %}
           </dl>
           <div class="customer-account-actions">
             {% if repeat %}
@@ -66,7 +67,7 @@
       {% endfor %}
     </div>
     {% if orders.has_other_pages %}
-      <nav class="customer-account-actions customer-orders-pagination" aria-label="Order pages">
+      <nav class="storefront-directory-pages" aria-label="Order pages">
         {% if orders.has_previous %}<a data-live-shop href="?{% if query %}{{ query }}&amp;{% endif %}page={{ orders.previous_page_number }}">Previous</a>{% endif %}
         <span>Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>
         {% if orders.has_next %}<a data-live-shop href="?{% if query %}{{ query }}&amp;{% endif %}page={{ orders.next_page_number }}">Next</a>{% endif %}

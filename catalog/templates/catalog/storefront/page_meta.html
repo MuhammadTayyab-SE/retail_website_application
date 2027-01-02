@@ -1,0 +1,8 @@
+{% load static notification_tags %}
+<link rel="icon" type="image/png" href="{% static 'catalog/favicon.png' %}">
+<link rel="manifest" href="{% url 'web-manifest' %}">
+<link rel="apple-touch-icon" href="{% static 'notifications/icon-192.png' %}">
+<link rel="stylesheet" href="{% static 'notifications/storefront.css' %}?v=1">
+<script defer src="{% static 'notifications/storefront.js' %}?v=1"{% if not request.resolver_match.url_name|slice:":8" == "checkout" %} data-popup="{% url 'campaign-popup' %}" data-visitor="{% if user.is_authenticated %}customer{% else %}guest{% endif %}"{% endif %}></script>
+{% push_script %}
+{% if description %}<meta name="description" content="{{ description }}">{% endif %}

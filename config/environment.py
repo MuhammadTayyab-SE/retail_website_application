@@ -9,6 +9,8 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import validate_email
 from django.http.request import validate_host
 
+from notifications.push_keys import valid_private_key
+
 
 def required(env: Mapping[str, str], name: str, *, preserve: bool = False) -> str:
     value = env.get(name, "")
@@ -56,6 +58,9 @@ def configuration(env: Mapping[str, str]) -> dict:
             )
     if test_name == name or not test_name.startswith("test_"):
         raise ImproperlyConfigured("DB_TEST_NAME must start with test_ and differ from DB_NAME.")
+    ssl_mode = env.get("DB_SSLMODE", "").strip() or "prefer"
+    if ssl_mode not in {"disable", "prefer", "require", "verify-ca", "verify-full"}:
+        raise ImproperlyConfigured("DB_SSLMODE must be a PostgreSQL SSL mode.")
     database = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": name,
@@ -64,7 +69,10 @@ def configuration(env: Mapping[str, str]) -> dict:
         "HOST": required(env, "DB_HOST"),
         "PORT": int(port),
         "TEST": {"NAME": test_name},
-        "OPTIONS": {"connect_timeout": 5},
+        "OPTIONS": {"connect_timeout": 5, "sslmode": ssl_mode},
+        # Reuse connections on the live site, where opening one for every page is slow.
+        "CONN_MAX_AGE": 0 if debug == "true" else 60,
+        "CONN_HEALTH_CHECKS": True,
     }
     origin = env.get("CUSTOMER_ACCOUNT_ORIGIN", "").strip().rstrip("/")
     hostname = None
@@ -90,6 +98,20 @@ def configuration(env: Mapping[str, str]) -> dict:
             raise ImproperlyConfigured(
                 "CUSTOMER_ACCOUNT_ORIGIN must use an allowed storefront host."
             )
+    behind_proxy = env.get("DJANGO_BEHIND_HTTPS_PROXY", "false").strip().lower()
+    if behind_proxy not in {"true", "false"}:
+        raise ImproperlyConfigured("DJANGO_BEHIND_HTTPS_PROXY must be true or false.")
+    hsts = env.get("DJANGO_HSTS_SECONDS", "").strip() or "3600"
+    if not re.fullmatch(r"[0-9]{1,8}", hsts):
+        raise ImproperlyConfigured("DJANGO_HSTS_SECONDS must be a number of seconds.")
+    sign_in_codes = env.get("ADMIN_SIGN_IN_CODES", "false").strip().lower()
+    if sign_in_codes not in {"true", "false"}:
+        raise ImproperlyConfigured("ADMIN_SIGN_IN_CODES must be true or false.")
+    push_key = env.get("PUSH_PRIVATE_KEY", "").strip()
+    if push_key and not valid_private_key(push_key):
+        raise ImproperlyConfigured(
+            "PUSH_PRIVATE_KEY must be a key made by manage.py create_push_key."
+        )
     email_host = env.get("CUSTOMER_SMTP_HOST", "").strip()
     email_port = env.get("CUSTOMER_SMTP_PORT", "587").strip()
     if not re.fullmatch(r"[0-9]{1,5}", email_port) or not 1 <= int(email_port) <= 65535:
@@ -134,6 +156,10 @@ def configuration(env: Mapping[str, str]) -> dict:
         "SECRET_KEY": secret,
         "DEBUG": debug == "true",
         "ALLOWED_HOSTS": hosts,
+        "BEHIND_HTTPS_PROXY": behind_proxy == "true",
+        "HSTS_SECONDS": int(hsts),
+        "ADMIN_SIGN_IN_CODES": sign_in_codes == "true",
+        "PUSH_PRIVATE_KEY": push_key,
         # Quick Tunnel terminates HTTPS before forwarding to the local HTTP server.
         "CSRF_TRUSTED_ORIGINS": [
             f"https://{host}"

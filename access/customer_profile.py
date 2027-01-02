@@ -23,8 +23,14 @@ from access.customer_forms import (
     CustomerPhoneForm,
     CustomerSignInForm,
 )
-from access.customer_views import account_form, account_page, customer_required
+from access.customer_views import (
+    CUSTOMER_LIST_PAGE_SIZE,
+    account_form,
+    account_page,
+    customer_required,
+)
 from access.models import CustomerProfile
+from catalog.models import StorefrontSettings
 
 
 def workspace(request, title, **context):
@@ -67,6 +73,15 @@ def security(request, profile):
         security_profile=profile,
         google_linked=hasattr(profile, "google_identity"),
         google_available=google_available(),
+    )
+
+
+@account_page
+@require_GET
+@customer_required
+def refund_help(request, profile):
+    return workspace(
+        request, "Refund", refund_help=True, storefront=StorefrontSettings.get_settings()
     )
 
 
@@ -183,7 +198,9 @@ def email_change_confirm(request, profile, token):
 @require_GET
 @customer_required
 def addresses(request, profile):
-    page = Paginator(profile.addresses.all(), 12).get_page(request.GET.get("page"))
+    page = Paginator(profile.addresses.all(), CUSTOMER_LIST_PAGE_SIZE).get_page(
+        request.GET.get("page")
+    )
     return workspace(request, "My addresses", addresses=page, address_list=True)
 
 

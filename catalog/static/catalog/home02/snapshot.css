@@ -130,6 +130,11 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
   color: #42544b;
   line-height: 1.75;
 }
+.storefront-policy-page__content h2 { margin: 30px 0 10px; color: #253a30; font-size: 21px; line-height: 1.35; }
+.storefront-policy-page__content h3 { margin: 22px 0 8px; color: #253a30; font-size: 17px; }
+.storefront-policy-page__content > :first-child { margin-top: 0; }
+.storefront-policy-page__content ul { margin: 0 0 16px; padding-inline-start: 22px; }
+.storefront-policy-page__content li { margin: 4px 0; list-style: disc; }
 .storefront-policy-page__unpublished {
   color: #66736d;
 }
@@ -334,12 +339,6 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
   border: 0;
   font-size: 28px;
 }
-.snapshot-preview-note {
-  border-top: 1px solid #e1e1e1;
-  padding-top: 16px;
-  font-size: 13px;
-  color: #757985;
-}
 #snapshot-status {
   position: fixed;
   bottom: 20px;
@@ -391,7 +390,7 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
 #rtsb-container-1727078840 .homepage-category-photo,
 #rtsb-container-1727078840 .homepage-category-initial { border: 0; outline: 0; box-shadow: none; }
 #rtsb-container-1727078840 .category-title { font-size: 14px; line-height: 20px; font-weight: 500; margin: 0; white-space: normal; overflow-wrap: anywhere; }
-#rtsb-container-1727078840 .product-count { flex-shrink: 0; padding: 0; border-radius: 0; background: transparent; color: #a7abb4; font-size: 12px; line-height: 20px; }
+#rtsb-container-1727078840 .product-count { flex-shrink: 0; padding: 0; border-radius: 0; background: transparent; color: #656872; font-size: 12px; line-height: 20px; }
 #rtsb-container-1727078840 .homepage-category-count-mobile { display: none; }
 #rtsb-container-1727078840 .homepage-category-arrow { display: none; }
 .homepage-category-mobile-heading { display: none; }
@@ -414,7 +413,8 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
 .homepage-hero-slider .homepage-hero-arrow:hover { background: #edf7f1; }
 .homepage-hero-slider .homepage-hero-arrow:focus-visible { outline: 2px solid #19815b; outline-offset: 3px; }
 .homepage-hero-arrow svg { display: block; }
-.homepage-hero-pagination .swiper-pagination-bullet { background: #fff; opacity: .65; }
+/* The dot stays 8px; the space around it makes it easy to tap. */
+.homepage-hero-pagination .swiper-pagination-bullet { box-sizing: border-box; width: 24px; height: 24px; margin: 0 !important; padding: 8px; border-radius: 50%; background: #fff; background-clip: content-box !important; opacity: .65; }
 .homepage-hero-pagination .swiper-pagination-bullet-active { background: #19815b; opacity: 1; }
 @media (max-width: 1024px) {
   .homepage-hero-slider { height: clamp(280px, 56vw, 440px); }
@@ -1153,15 +1153,15 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
     flex: 1;
     min-block-size: 0;
     grid-template-rows: minmax(15rem, 1fr);
-    overflow-y: auto;
   }
   .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid {
     grid-template-columns: none;
     grid-template-rows: minmax(15rem, 1fr);
     grid-auto-flow: column;
     grid-auto-columns: calc((100% - 2 * 16px) / 3);
-    overflow: auto;
   }
+  /* Deals past the last whole column stay off the page; See More lists them all. */
+  .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid > :nth-child(n + 4) { display: none; }
   .homepage-deals-collection .homepage-spotlight-product:only-child { grid-column: 1 / -1; }
   .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid:has(> :only-child) {
     grid-auto-columns: 100%;
@@ -1169,14 +1169,11 @@ html,body{margin:0!important;padding-top:0!important}#page.site{margin:0!importa
   .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid:has(> :nth-child(2):last-child) {
     grid-auto-columns: calc((100% - 16px) / 2);
   }
-  .homepage-deals-collection .homepage-spotlight-grid:focus-visible {
-    outline: 2px solid #19815b;
-    outline-offset: -2px;
-  }
   @container weekly-deals (min-height: 36rem) {
     .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid:has(> :nth-child(4)) {
       grid-template-rows: repeat(2, minmax(15rem, 1fr));
     }
+    .homepage-deals-banner + .homepage-deals-collection .homepage-spotlight-grid > :nth-child(-n + 6) { display: flex; }
   }
   .homepage-deals-banner + .homepage-deals-collection .storefront-product-card__media {
     flex: 1 1 0;
@@ -1229,9 +1226,19 @@ body.woocommerce .elementor-178 .storefront-product-card .product-price .price d
     block-size: clamp(104px, 11vw, 128px);
     flex-grow: 0;
   }
+  /* Two full rows of deals, without swiping: six on tablets, four on phones. */
+  .homepage-deals-collection .homepage-spotlight-layout {
+    grid-template-columns: repeat(var(--spotlight-columns), minmax(0, 1fr));
+    grid-auto-flow: row;
+    overflow: visible;
+    scroll-snap-type: none;
+    padding-bottom: 0;
+  }
+  .homepage-deals-collection .homepage-spotlight-grid > :nth-child(n + 6) { display: none; }
 }
 @media (max-width: 767px) {
   .homepage-spotlight-layout { --spotlight-columns: 2; }
+  .homepage-deals-collection .homepage-spotlight-grid > :nth-child(n + 4) { display: none; }
   .homepage-deals-section { margin-block: 24px; }
   .homepage-deals-banner { display: none; }
 }

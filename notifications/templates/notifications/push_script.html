@@ -1,0 +1,1 @@
+{% load static %}{% if key %}<script defer src="{% static 'notifications/push.js' %}?v=1" data-key="{{ key }}" data-person="{{ person }}" data-linked="{{ linked|yesno:'yes,no' }}" data-worker="{% url 'service-worker' %}" data-on="{% url 'push-subscribe' %}" data-off="{% url 'push-unsubscribe' %}" data-test="{% url 'push-test' %}" data-csrf="{{ csrf_token }}"></script>{% endif %}

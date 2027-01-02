@@ -1,0 +1,32 @@
+{% load admin_urls %}
+<section class="management-form-card" aria-labelledby="worker-account-title">
+  <header class="team-card-heading"><h2 id="worker-account-title">Account</h2><p>Who this person is and how they sign in.</p></header>
+  <div class="team-fields">
+    {% include "admin/access/form_field.html" with field=form.first_name only %}
+    {% include "admin/access/form_field.html" with field=form.last_name only %}
+    {% include "admin/access/form_field.html" with field=form.username only %}
+    {% include "admin/access/form_field.html" with field=form.email only %}
+  </div>
+</section>
+<section class="management-form-card" aria-labelledby="worker-access-title">
+  <header class="team-card-heading"><h2 id="worker-access-title">Access</h2><p>The role decides which pages this person can use.</p></header>
+  <div class="team-fields">{% include "admin/access/form_field.html" with field=form.role wide=True only %}</div>
+  <div class="team-row">
+    <div><label for="{{ form.is_active.id_for_label }}">Active</label><p id="{{ form.is_active.id_for_label }}_helptext">{{ form.is_active.help_text }}</p>{{ form.is_active.errors }}</div>
+    <input type="checkbox" role="switch" class="team-switch" name="{{ form.is_active.html_name }}" id="{{ form.is_active.id_for_label }}" aria-describedby="{{ form.is_active.id_for_label }}_helptext"{% if form.is_active.value %} checked{% endif %}>
+  </div>
+</section>
+<section class="management-form-card" aria-labelledby="worker-password-title">
+  {% if original %}
+  <div class="team-row">
+    <div><h2 id="worker-password-title">Password</h2><p>Give this person a new password if they can't sign in.</p></div>
+    <a class="retail-button secondary" href="{% url 'admin:auth_user_password_change' original.pk %}">Set a new password</a>
+  </div>
+  {% else %}
+  <header class="team-card-heading"><h2 id="worker-password-title">Password</h2><p>Share it with this person privately. They can change it after signing in.</p></header>
+  <div class="team-fields">
+    {% include "admin/access/form_field.html" with field=form.password1 only %}
+    {% include "admin/access/form_field.html" with field=form.password2 label="Confirm password" only %}
+  </div>
+  {% endif %}
+</section>

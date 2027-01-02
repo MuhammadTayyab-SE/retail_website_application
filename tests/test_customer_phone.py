@@ -32,8 +32,16 @@ class CustomerContactPhoneTests(TestCase):
         return {"items": items, "details": details(), "quote_token": quote.json()["quote_token"]}
 
     def submit(self, payload, client=None):
-        return (client or self.client).post(
-            reverse("checkout-place"), json.dumps(payload), content_type="application/json"
+        client = client or self.client
+        prepared = client.post(
+            reverse("checkout-review"), json.dumps(payload), content_type="application/json"
+        )
+        if prepared.status_code != 200:
+            return prepared
+        return client.post(
+            reverse("checkout-place"),
+            {"accept_terms": True, "accept_returns": True},
+            content_type="application/json",
         )
 
     def test_guest_can_place_order_without_phone_proof_but_needs_a_valid_contact_number(self):
@@ -94,19 +102,17 @@ class CustomerContactPhoneTests(TestCase):
         self.assertContains(self.client.get(reverse("checkout")), 'data-code="+44"')
         self.assertEqual(normalize_phone("0121 794 9876"), "+441217949876")
 
-    def test_registration_phone_is_optional_and_validated(self):
+    def test_registration_does_not_collect_phone(self):
         data = {
             "name": "Customer",
             "email": "customer@example.test",
             "password": "Long-Example-Passphrase!830",
             "password_confirmation": "Long-Example-Passphrase!830",
         }
-        for number, expected in (("", ""), ("0323-1234567", "+923231234567")):
-            form = CustomerSignupForm({**data, "phone": number, "phone_region": "PK"})
-            self.assertTrue(form.is_valid(), form.errors)
-            self.assertEqual(form.cleaned_data["phone"], expected)
-        form = CustomerSignupForm({**data, "phone": "invalid", "phone_region": "PK"})
-        self.assertIn("phone", form.errors)
+        form = CustomerSignupForm({**data, "phone": "0323-1234567", "phone_region": "PK"})
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertNotIn("phone", form.fields)
+        self.assertNotIn("phone", form.cleaned_data)
 
     def test_checkout_draft_retains_phone_country_over_saved_profile(self):
         user = get_user_model().objects.create_user("shopper", email="shopper@example.test")

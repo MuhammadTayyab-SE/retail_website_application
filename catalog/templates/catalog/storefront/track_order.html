@@ -23,13 +23,16 @@
           <input type="hidden" name="filter" value="all">
           <div class="ot-mobile-head"><h2>Select order</h2><span class="ot-count">{{ tracking_active_count }} active</span></div>
           <label class="ot-sr" for="tracking-order-select">Select order</label>
-          <select id="tracking-order-select" name="order" onchange="window.location.search='filter=all&order='+this.value">
+          <select id="tracking-order-select" name="order">
             {% for order in tracking_all_orders %}
               <option value="{{ order.public_id }}" {% if order.public_id == selected_order.public_id %}selected{% endif %}>#{{ order.number }} &middot; {{ order.customer_status }}</option>
             {% endfor %}
           </select>
           <noscript><button type="submit">View order</button></noscript>
         </form>
+        <script nonce="{{ request.csp_nonce }}">
+          document.querySelector('#tracking-order-select').addEventListener('change', event => event.target.form.submit());
+        </script>
         <div class="ot-tabs" role="group" aria-label="Order filter">
           <a data-live-shop href="?filter=active{% if tracking_query %}&q={{ tracking_query|urlencode }}{% endif %}"{% if tracking_tab == 'active' %} aria-current="true"{% endif %}>Active</a>
           <a data-live-shop href="?filter=past{% if tracking_query %}&q={{ tracking_query|urlencode }}{% endif %}"{% if tracking_tab == 'past' %} aria-current="true"{% endif %}>Past</a>
@@ -63,6 +66,7 @@
             <div><dt>Payment method</dt><dd>{{ tracked_order.payment_method }}</dd></div>
             <div><dt>Payment status</dt><dd>{{ tracked_order.payment_status|capfirst }}</dd></div>
             <div><dt>Order total</dt><dd>PKR {{ tracked_order.total|floatformat:2 }}</dd></div>
+            {% if tracked_order.coupon_snapshot %}<div><dt>Coupon {{ tracked_order.coupon_label }}</dt><dd>-PKR {{ tracked_order.coupon_discount|floatformat:2 }}</dd></div>{% endif %}
           </dl>
           <div class="customer-account-actions ot-actions">
             <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:order-detail' tracked_order.public_id %}">View order details</a>
@@ -100,7 +104,7 @@
           <div><dt>Current status</dt><dd>{% include 'catalog/storefront/order_status_badge.html' with order=tracked_order label=order_status only %}</dd></div>
           <div><dt>Last updated</dt><dd>{{ last_updated|date:'j M Y, H:i' }}</dd></div>
         </dl>
-        <p class="ot-note">Guest lookup shows status only. Sign in or use the secure link in your order confirmation email for full order details.</p>
+        <p class="ot-note">Guest lookup shows status only. Sign in for full order details.</p>
         <p class="customer-account-actions">
           <a data-live-shop href="{% url 'storefront-contact' %}">Help Center</a>
           <a data-live-shop href="{% url 'customer:login' %}">Sign in</a>
@@ -110,7 +114,7 @@
   {% else %}
     <section class="customer-account-card ot-guest-card">
       <h2>Find your order</h2>
-      <p>Use the details from your order confirmation email.</p>
+      <p>Use your order number and the email address you ordered with.</p>
       <form method="post" class="customer-form ot-guest-form" data-live-form>
         {% csrf_token %}
         {% if tracking_error %}<p class="errorlist" role="alert">{{ tracking_error }}</p>{% endif %}
@@ -118,7 +122,7 @@
           <label for="{{ form.reference.id_for_label }}">Order number *</label>
           {{ form.reference }}
           {% if form.reference.errors %}{{ form.reference.errors }}{% endif %}
-          <span class="helptext">You can find your order number (for example SHR-XXXXXXXXXXXX) in your confirmation email or receipt.</span>
+          <span class="helptext">You can find your order number (for example SHR-XXXXXXXXXXXX) on your receipt.</span>
         </div>
         <div>
           <label for="{{ form.email.id_for_label }}">Email address *</label>

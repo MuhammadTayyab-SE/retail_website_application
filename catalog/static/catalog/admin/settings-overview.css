@@ -1,0 +1,51 @@
+/* Settings page: grouped panels and a settings search. */
+.settings-overview { max-width: 1200px; margin-inline: auto; }
+.settings-overview svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+.settings-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 20px; margin-bottom: 28px; }
+.retail-admin #content .settings-heading h1 { margin: 0; }
+.settings-heading p { margin: 6px 0 0; color: var(--muted); font-size: .9375rem; }
+
+.settings-search { display: flex; width: 310px; max-width: 100%; height: 44px; overflow: hidden; border: 1px solid #d4dee6; border-radius: 9px; background: var(--card-bg); }
+.settings-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.retail-admin #content .settings-search input { flex: 1; min-width: 0; width: auto; height: 100%; min-height: 0; margin: 0; padding: 0 4px 0 14px; border: 0; outline: 0; box-shadow: none; background: transparent; color: var(--text); font-size: .9375rem; }
+.settings-search button { display: grid; flex: 0 0 46px; place-items: center; padding: 0; border: 0; background: var(--accent); color: white; }
+.settings-search button:is(:hover, :focus-visible) { outline: 0; background: var(--accent-hover); }
+.settings-search svg { width: 19px; height: 19px; }
+
+.settings-matches { margin: 0 0 20px; overflow-wrap: anywhere; }
+.settings-matches a { display: inline-block; padding: 6px; font-weight: 600; }
+
+.settings-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 22px; }
+.settings-panel { overflow: hidden; border: 1px solid #dde4eb; border-radius: 14px; background: var(--card-bg); }
+.retail-admin #content .settings-panel h2 { margin: 0; padding: 19px 22px 17px; border-bottom: 1px solid #e8edf2; background: none; color: var(--text); font-size: 1.125rem; font-weight: 650; }
+
+.retail-admin .settings-row { position: relative; display: flex; align-items: center; gap: 15px; min-height: 90px; padding: 16px 22px; color: var(--text); text-decoration: none; }
+.settings-row + .settings-row::before { content: ""; position: absolute; top: 0; right: 22px; left: 22px; height: 1px; background: #e9edf2; }
+.retail-admin a.settings-row:hover { background: #f6faf9; }
+.retail-admin a.settings-row:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.settings-row-icon { display: grid; flex: 0 0 44px; place-items: center; height: 44px; border-radius: 11px; background: #e3f6ef; color: #078366; }
+.settings-row-icon svg { width: 22px; height: 22px; }
+.is-blue .settings-row-icon { background: #e9f2ff; color: #316ed0; }
+.is-amber .settings-row-icon { background: #fff2df; color: #bf700a; }
+.is-purple .settings-row-icon { background: #f1ecff; color: #7750c6; }
+.settings-row-copy { flex: 1; min-width: 0; }
+.settings-row-copy strong { display: block; font-size: 1rem; font-weight: 600; line-height: 1.3; }
+.settings-row-copy > span { display: block; margin-top: 4px; color: #5f6f82; font-size: .875rem; line-height: 1.45; }
+.settings-row-arrow { flex: none; width: 17px; height: 17px; color: #8999aa; }
+a.settings-row:hover :is(strong, .settings-row-arrow) { color: var(--accent); }
+
+@media (max-width: 1160px) {
+  .settings-panels { gap: 16px; }
+  .retail-admin .settings-row { gap: 12px; padding: 15px; }
+  .settings-row + .settings-row::before { right: 15px; left: 15px; }
+  .retail-admin #content .settings-panel h2 { padding: 17px 15px; }
+}
+@media (max-width: 767px) {
+  .settings-heading { margin-bottom: 20px; }
+  .settings-search { width: 100%; height: 46px; }
+  /* 16px keeps iPhones from zooming in on the field. */
+  .retail-admin #content .settings-search input { font-size: 16px; }
+  .settings-panels { grid-template-columns: minmax(0, 1fr); }
+  .retail-admin .settings-row { min-height: 84px; }
+}

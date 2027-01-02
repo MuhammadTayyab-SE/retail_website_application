@@ -5,16 +5,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ deal.name }}</title>
+  {% include 'catalog/storefront/page_meta.html' with description=deal.name|add:' bundle deal at Shera Store. See what is included and what you save.' %}
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=120">
   <link rel="stylesheet" href="{% static 'catalog/deals.css' %}?v=2">
   {% include 'catalog/home02/snapshot/vendor.html' %}
-  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
+  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=76"></script>
 </head>
 {% include 'catalog/home02/snapshot/header.html' %}
 <main class="deal-detail-page" id="content">
-  <article class="deal-detail-card">
+  <article class="deal-detail-card" data-offer>
     <div class="deal-detail-gallery">
       {% if deal.primary_photo %}
         <img class="deal-main-photo" src="{% url 'deal-photo' deal.primary_photo.pk %}" alt="{{ deal.primary_photo.alt_text|default:deal.name }}">
@@ -36,6 +37,7 @@
       <h1>{{ deal.name }}</h1>
       {% if deal.description %}<p>{{ deal.description }}</p>{% endif %}
       <div class="homepage-deal-prices"><del>PKR {{ deal.original_total|floatformat:2 }}</del><strong>PKR {{ deal.selling_price|floatformat:2 }}</strong></div>
+      {% include 'notifications/countdown.html' with ends_at=deal.ends_at only %}
       <h2>Included items</h2>
       <ul>
       {% for item in deal.items.all %}

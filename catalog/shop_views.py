@@ -122,6 +122,10 @@ def shop(request):
     parameters.pop("page", None)
     parameters.pop("per_page", None)
     applied_filters = []
+    if values.get("q"):
+        remaining = parameters.copy()
+        remaining.pop("q")
+        applied_filters.append((f"Search: {values['q']}", remaining.urlencode()))
     if deals_only:
         remaining = parameters.copy()
         remaining.pop("deals")
@@ -196,12 +200,6 @@ def shop(request):
             None,
         ),
         "filters_query": parameters.urlencode(),
-        "search_parameters": [
-            (name, value)
-            for name, entries in parameters.lists()
-            if name != "q"
-            for value in entries
-        ],
         "list_view": values.get("view") == "list",
     }
     return render(request, "catalog/shop/page.html", context)

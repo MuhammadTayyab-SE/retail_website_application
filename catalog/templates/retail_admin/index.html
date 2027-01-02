@@ -3,12 +3,12 @@
 
 {% block extrahead %}
   {{ block.super }}
-  <script defer src="{% static 'catalog/admin/dashboard.js' %}?v=3"></script>
+  <script defer src="{% static 'catalog/admin/dashboard.js' %}?v=4"></script>
 {% endblock %}
 
 {% block responsive %}
   {{ block.super }}
-  <link rel="stylesheet" href="{% static 'catalog/admin/dashboard.css' %}?v=3">
+  <link rel="stylesheet" href="{% static 'catalog/admin/dashboard.css' %}?v=5">
 {% endblock %}
 
 {% block bodyclass %}{{ block.super }} retail-dashboard{% endblock %}
@@ -169,6 +169,7 @@
         <div class="dashboard-pipe-row"><span>Delivered</span><div><i class="green" style="width:{% widthratio overview.delivered dashboard_pipeline_max 100 %}%"></i></div><strong>{{ overview.delivered }}</strong></div>
         {% endwith %}
       </div>
+      {% if can_view_coupons %}<p class="dashboard-coupon-line"><span>Orders with a coupon: <strong>{{ dashboard.order_overview.with_coupon }}</strong></span><a class="dashboard-text-link" href="{% url 'admin:checkout_coupon_performance' %}">Coupon performance →</a></p>{% endif %}
     </article>
   </section>
   {% endif %}

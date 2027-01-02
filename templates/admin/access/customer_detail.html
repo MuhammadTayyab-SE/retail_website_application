@@ -1,0 +1,58 @@
+{% extends "admin/change_form.html" %}
+{% load admin_urls static %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=7"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1"><link rel="stylesheet" href="{% static 'catalog/admin/customers.css' %}?v=1">{% endblock %}
+{% block bodyclass %}{{ block.super }} customer-page{% endblock %}
+{% block nav-breadcrumbs %}{% url 'admin:access_customerprofile_changelist' as list_url %}<div class="retail-overview-header"><span>Workspace</span><span aria-hidden="true">/</span><a href="{% add_preserved_filters list_url %}">Customers</a><span aria-hidden="true">/</span><strong>{{ customer }}</strong></div>{% endblock %}
+{% block content_title %}{% url 'admin:access_customerprofile_changelist' as list_url %}
+<div class="retail-page-heading customer-heading">
+  <div class="customer-identity">
+    <span class="customer-initial" aria-hidden="true">{{ customer|stringformat:"s"|first|upper }}</span>
+    <div>
+      <h1>{{ customer }}</h1>
+      <p>Customer since {{ customer.user.date_joined|date:"j M Y" }}</p>
+    </div>
+  </div>
+  <div class="customer-actions">
+    {% if user.is_superuser %}<a class="retail-button secondary" href="{% url 'admin:access_auditevent_history' 'access.customerprofile' customer.pk %}">History</a>{% endif %}
+    <a class="retail-button secondary" href="{% add_preserved_filters list_url %}">Back to customers</a>
+  </div>
+</div>
+{% endblock %}
+{% block content_subtitle %}{% endblock %}
+{% block content %}
+{% if show_orders %}
+<section class="list-stats customer-stats" aria-label="Order summary">
+  <div class="list-stat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 7h12l2 14H4L6 7Zm3 1V6a3 3 0 0 1 6 0v2"/></svg><span>Orders<strong>{{ order_summary.count }}</strong></span></div>
+  <div class="list-stat"><svg class="active" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3V5Zm0 5h18M7 15h4"/></svg><span>Order value<strong>PKR {{ order_summary.value|floatformat:"0g" }}</strong></span></div>
+  <div class="list-stat"><svg class="inactive" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5m0 3.5h.01"/></svg><span>Not paid yet<strong>PKR {{ order_summary.unpaid|floatformat:"0g" }}</strong></span></div>
+  <div class="list-stat"><svg class="group" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span>Last order<strong>{{ order_summary.latest|date:"j M Y"|default:"None yet" }}</strong></span></div>
+</section>
+{% endif %}
+<section class="retail-card customer-card" aria-labelledby="customer-details">
+  <div class="retail-card-heading"><h2 id="customer-details">Customer details</h2></div>
+  <dl class="customer-facts">
+    <div><dt>Email</dt><dd><a href="mailto:{{ customer.email }}">{{ customer.email }}</a>{% if customer.email_verified_at %}<span class="management-badge">Verified</span>{% else %}<span class="management-badge warning">Not verified</span>{% endif %}</dd></div>
+    {% if user.is_superuser %}<div><dt>Contact phone</dt><dd>{% if customer.phone %}<a href="tel:{{ customer.phone }}">{{ contact_phone }}</a>{% if customer.phone_verified_at %}<span class="management-badge">Verified</span>{% else %}<span class="management-badge warning">Not verified</span>{% endif %}{% else %}<span class="customer-none">Not added</span>{% endif %}<a class="customer-edit" href="{% url 'admin:access_customerprofile_contact_phone' customer.pk %}">{% if customer.phone %}Change phone{% else %}Add phone{% endif %}</a></dd></div>{% endif %}
+    <div><dt>Account status</dt><dd>{% if customer.user.is_active %}<span class="management-badge">Active</span>{% else %}<span class="management-badge neutral">Inactive</span>{% endif %}</dd></div>
+    <div><dt>Joined</dt><dd>{{ customer.user.date_joined|date:"j M Y, g:i A" }}</dd></div>
+  </dl>
+</section>
+{% if show_orders %}
+<section class="list-card customer-orders" aria-labelledby="customer-orders">
+  <div class="retail-card-heading"><div><h2 id="customer-orders">Orders</h2><p>Newest first. Cancelled, rejected and returned orders are not counted in the order value.</p></div></div>
+  {% if orders %}
+  <div class="list-cards"><table>
+    <thead><tr><th scope="col">Order</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col">Total</th></tr></thead>
+    <tbody>{% for order in orders %}<tr>
+      <th scope="row" data-card="title"><a href="{% url 'admin:order-detail' order.public_id %}">{{ order.number }}</a><small>{% if order.delivery_method == "pickup" %}Store pickup{% else %}Delivery{% endif %}</small></th>
+      <td data-label="Date">{{ order.created_at|date:"j M Y" }}</td>
+      <td data-label="Status">{% include "catalog/storefront/order_status_badge.html" with order=order label=order.status_label only %}</td>
+      <td data-label="Payment"><span class="management-badge{% if order.payment_status != 'paid' %} warning{% endif %}">{{ order.payment_status|title }}</span></td>
+      <td data-label="Total"><strong>PKR {{ order.total|floatformat:"2g" }}</strong></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "retail_admin/stock_pagination.html" with page=orders label="Order pages" %}
+  {% else %}<p class="customer-empty">This customer has not placed an order while signed in.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,38 @@
+{% if cl.paginator.num_pages > 1 %}
+<nav class="brand-pagination" aria-label="Pagination">
+  <span class="brand-pagination-status">Page {{ cl.page_num }} of {{ cl.paginator.num_pages }}</span>
+  <div class="brand-pages">
+    {% if cl.page_num > 1 %}
+      <a class="brand-page-btn" href="{% querystring p=cl.page_num|add:'-1' %}" aria-label="Previous page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+    {% else %}
+      <span class="brand-page-btn is-disabled" aria-disabled="true" aria-label="Previous page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </span>
+    {% endif %}
+
+    {% for p in cl.paginator.page_range %}
+      {% if p == cl.page_num %}
+        <span class="brand-page-btn current" aria-current="page">{{ p }}</span>
+      {% elif p >= cl.page_num|add:'-1' and p <= cl.page_num|add:'1' %}
+        <a class="brand-page-btn" href="{% querystring p=p %}">{{ p }}</a>
+      {% elif cl.page_num == 1 and p <= 3 %}
+        <a class="brand-page-btn" href="{% querystring p=p %}">{{ p }}</a>
+      {% elif cl.page_num == cl.paginator.num_pages and p >= cl.paginator.num_pages|add:'-2' %}
+        <a class="brand-page-btn" href="{% querystring p=p %}">{{ p }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if cl.page_num < cl.paginator.num_pages %}
+      <a class="brand-page-btn" href="{% querystring p=cl.page_num|add:'1' %}" aria-label="Next page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    {% else %}
+      <span class="brand-page-btn is-disabled" aria-disabled="true" aria-label="Next page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

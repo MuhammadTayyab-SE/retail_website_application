@@ -2,11 +2,7 @@
   <form id="shop-filters" class="rtsb-archive-filters-wrapper vertical-layout no-collapse count-align-right shop-filter-form" method="get" action="{% url 'shop' %}" data-shop-filters>
     <input type="hidden" name="view" value="{% if list_view %}list{% else %}grid{% endif %}">
     {% for name,value in retained_filters %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-    <section class="rtsb-product-filters">
-      <div class="filter-title-wrapper"><h3 class="widget-title">Search Products</h3></div>
-      <label class="screen-reader-text" for="shop-query">Product name or SKU</label>
-      <input id="shop-query" type="search" name="q" value="{{ query }}" placeholder="Search products..." maxlength="200">
-    </section>
+    {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
     <section class="rtsb-product-filters">
       <div class="filter-title-wrapper"><h3 class="widget-title">Filter by Price</h3></div>
       <p class="shop-filter-help">Current price in PKR, including discounts</p>

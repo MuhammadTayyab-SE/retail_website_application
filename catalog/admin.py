@@ -22,6 +22,14 @@ from catalog.models import (
     WeightDiscountTier,
 )
 from config.admin import site
+from config.admin_lists import (
+    drop_blank_filters,
+    list_filter,
+    stat_card,
+    status_counts,
+    status_filter,
+    status_stats,
+)
 
 
 @admin.register(WeightDiscountTier, site=site)
@@ -71,10 +79,12 @@ class HomepageNewsAdmin(admin.ModelAdmin):
         ] + super().get_urls()
 
     def changelist_view(self, request, extra_context=None):
+        drop_blank_filters(request)
         return super().changelist_view(
             request,
             extra_context={
                 **(extra_context or {}),
+                "list_filters": [status_filter(request)],
                 "news_enabled": HomepageNewsSettings.is_enabled(),
                 "can_change_news": self.has_change_permission(request),
                 "can_delete_news": self.has_delete_permission(request),
@@ -356,7 +366,9 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
     @admin.display(description="Photo")
     def photo_thumbnail(self, obj):
         if not obj.photo:
-            return format_html('<span class="category-photo-placeholder">{}</span>', "No photo")
+            return format_html(
+                '<span class="list-initial" aria-hidden="true">{}</span>', obj.name[:1].upper()
+            )
         return format_html(
             '<span class="category-thumb"><img src="{}" alt="" '
             'style="object-position:{}% {}%;transform:scale({})"></span>',
@@ -375,11 +387,11 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
             reverse("admin:catalog_category_delete", args=[obj.pk]),
         )
 
-    @admin.display(description="Is active", ordering="is_active")
+    @admin.display(description="Status", ordering="is_active")
     def active_status(self, obj):
         return format_html(
-            '<input type="checkbox" class="category-status-checkbox" disabled {} aria-label="{}">',
-            "checked" if obj.is_active else "",
+            '<span class="management-badge{}">{}</span>',
+            "" if obj.is_active else " neutral",
             "Active" if obj.is_active else "Inactive",
         )
 
@@ -397,28 +409,39 @@ class CategoryAdmin(PlainRelatedChoicesMixin, admin.ModelAdmin):
         context["is_parent_list"] = request.resolver_match.url_name == "catalog_parent_categories"
         if context["is_parent_list"]:
             context["title"] = "Parent Categories"
+        list_filters = [status_filter(request)]
+        if not context["is_parent_list"] and (
+            request.user.has_perm("catalog.view_parentcategory")
+            or request.user.has_perm("catalog.change_parentcategory")
+        ):
+            list_filters.append(
+                list_filter(
+                    request,
+                    "parent__id__exact",
+                    "Parent category",
+                    "All parents",
+                    [
+                        (str(pk), name)
+                        for pk, name in Category.objects.parents()
+                        .order_by("name")
+                        .values_list("pk", "name")
+                    ],
+                )
+            )
+        categories = self.get_queryset(request)
+        if context["is_parent_list"]:
+            label, ungrouped = "Without categories", categories.filter(has_children=False)
+        else:
+            label, ungrouped = "Independent", categories.filter(parent__isnull=True)
         context.update(
             {
-                "category_parents": Category.objects.parents().order_by("name")
-                if (
-                    request.user.has_perm("catalog.view_parentcategory")
-                    or request.user.has_perm("catalog.change_parentcategory")
-                )
-                else Category.objects.none(),
-                "selected_parent": request.GET.get("parent__id__exact", ""),
-                "selected_status": request.GET.get("is_active__exact", ""),
-                "category_metrics": self.get_queryset(request).aggregate(
-                    total=Count("pk"),
-                    active=Count("pk", filter=Q(is_active=True)),
-                    inactive=Count("pk", filter=Q(is_active=False)),
-                    independent=Count("pk", filter=Q(parent__isnull=True)),
-                ),
+                "list_filters": list_filters,
+                "list_stats": [
+                    *status_stats(request, status_counts(categories)),
+                    stat_card(request, label, ungrouped.count(), "group"),
+                ],
             }
         )
-        if context["is_parent_list"]:
-            context["category_metrics"]["independent"] = (
-                self.get_queryset(request).filter(has_children=False).count()
-            )
         return super().changelist_view(request, context)
 
     def response_post_save_add(self, request, obj):

@@ -28,7 +28,13 @@ class AuditMiddleware:
         token = current_request.set(request)
         try:
             response = self.get_response(request)
-            if request.path.startswith("/admin/") or (
+            if (
+                request.path.startswith("/admin/")
+                and (
+                    request.user.is_authenticated
+                    or request.method not in {"GET", "HEAD", "OPTIONS"}
+                )
+            ) or (
                 request.user.is_authenticated
                 and request.path.startswith(("/categories/", "/products/"))
             ):
@@ -81,6 +87,8 @@ class AuditMiddleware:
                         "order-receipt",
                     }:
                         module = "checkout.order"
+                    elif match.url_name.startswith("checkout_coupon_"):
+                        module = "checkout.coupon"
                     elif match.url_name == "order-settings":
                         module = "checkout.deliverypolicy"
                 outcome = (

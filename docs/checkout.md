@@ -8,8 +8,9 @@ palette, cart images and product prices are reused; no Tailwind CDN or mock orde
 data from the reference is imported.
 
 The user authorized real order placement, backend/schema changes, guest checkout
-and existing signed-in accounts. Online payment integration is deferred until a
-provider is selected. The working payment method is cash on delivery.
+and existing signed-in accounts. Online gateway integration is deferred until a
+provider is selected. Cash on delivery and retailer-configured manual Bank
+Transfer are available; Bank Transfer is not a payment gateway integration.
 
 Approved initial local rules:
 - Lahore only, case-insensitive city matching.
@@ -17,7 +18,7 @@ Approved initial local rules:
 - Delivery fee: PKR 200; free delivery at subtotal >= PKR 5,000.
 - Added tax: 0 percent.
 - Store Pickup is enabled, free, with no minimum or delivery-address requirement.
-- Instant is visible but unavailable until its fee/timing are approved.
+- Instant delivery is not offered in the checkout UI.
 - Delivery limit: 10 km driving distance from the user-provided store coordinates.
 - Routing provider deferred. User explicitly approved accepting Lahore orders
   for manual distance verification. These orders have status `delivery_review`,
@@ -26,14 +27,16 @@ Approved initial local rules:
 
 All values live in the retailer-local DeliveryPolicy record, not templates or
 JavaScript. Coordinates and the initial rules file remain in ignored local
-configuration. Admin controls and routing/payment integrations are backlog items
-in `docs/tickets/CHECKOUT-FOLLOWUPS.md`. No admin screens were changed.
+configuration. Admin controls manage checkout rules and Bank Transfer details
+under Order settings; routing/payment gateway integrations remain backlog items
+in `docs/tickets/CHECKOUT-FOLLOWUPS.md`.
 
 ## Behavior and integrity
 
-The floating drawer links to `/checkout/`. The two-column layout becomes a single
-column on tablet/mobile. Contact and address fields, delivery, cash-on-delivery
-choice, server-quoted order summary, free-delivery progress and confirmation are
+The floating drawer links to `/checkout/`. The checkout keeps the storefront
+header without the footer. The two-column layout becomes a single column on
+tablet/mobile. Contact and address fields, delivery/pickup, payment method,
+server-quoted order summary, free-delivery progress and confirmation are
 implemented. Below-minimum and out-of-area quotes retain the server-priced summary
 with an eligibility message while blocking submission. A browser cart preview is
 rendered before the quote so a network failure cannot leave a blank summary;
@@ -45,19 +48,33 @@ stepper, trash-icon deletion and Clear All. These controls edit the shared cart
 and trigger a new authoritative quote. Stock limits account for other variants of
 the same product. Extra measuring-unit labels are omitted; catalog product names
 and pack sizes are preserved. Eligible delivery and pickup shipping display Free,
-and zero tax is hidden. Coupon fields are a disabled visual section until coupon
-rules are implemented. View cart opens the shared drawer; Place order submits the
+and zero tax is hidden. Coupons are described under
+[Coupons](#coupons). View cart opens the shared drawer; Place order submits the
 existing checkout form. No security/encryption claims are copied from the reference.
 
-Credit/debit card and JazzCash/Easypaisa/Raast panels expand to show the reference
-fields. Fields are disabled and have no submitted names: no card numbers, CVVs or
-wallet identifiers are collected. Only cash can place an order.
+Cash on Delivery (COD) is offered according to `cash_on_delivery`. Bank Transfer
+is offered only when enabled and the bank name, account title and account number
+are nonblank. Selecting it shows the admin-managed bank details and the "Enter
+transaction ID" button; the transaction-ID dialog opens only when that button is
+clicked (or if submission without an ID is attempted), not when Bank Transfer is
+selected or restored on page load. Until a nonblank transaction ID is saved, the
+summary blocks placement; cancelling leaves Bank Transfer selected without
+allowing the order to proceed. Card and mobile-wallet previews, along with
+Instant delivery, were removed.
 
 The browser sends catalog IDs and quantities; client names, prices, discounts and
 totals cannot set order amounts. The server validates product/variant visibility,
 aggregates stock across variants, applies existing catalog sale prices, and
 calculates policy charges using Decimal. A signed 15-minute quote is checked again
 against current values at placement. Changed charges require customer review.
+
+For Bank Transfer, the server re-checks policy availability and requires a
+nonblank truncated transaction ID; it stores the trimmed value on the order and
+includes it in the request fingerprint. Non-bank methods clear any submitted
+transaction ID before persistence/fingerprinting. Cash-on-delivery and Bank
+Transfer orders both start unpaid; staff cash collection remains limited to COD
+orders. Receipts, PDFs and admin order detail display the Bank Transfer
+transaction ID; Bank Transfer payments are shown as pending verification.
 
 Order creation, immutable item/address/price/policy snapshots, and stock allocation
 commit atomically. Product rows are locked in deterministic order. A unique
@@ -138,6 +155,9 @@ pickup fields and order fulfillment method. It has been applied locally.
 
 ## Validation
 
+The Validation section below records the original 2026-11-01 checkout delivery.
+Current regression evidence is recorded in the latest dated section at the end.
+
 Tests use synthetic data in disposable PostgreSQL database
 `test_checkout_20261101`; the test runner creates and destroys it. No test orders
 were placed in the development catalog.
@@ -185,3 +205,120 @@ checks, migration drift, local font references and whitespace checks pass.
 No browser performance measurements, visual comparisons, production load tests,
 merge or deployment were performed. This is a scoped regression run, not a full
 application regression signoff.
+
+## Checkout refresh and Bank Transfer, 26 December 2026
+
+Scope: keep the current Shera Store visual style, retain the storefront header
+without the checkout footer, remove the Instant delivery and card/wallet payment
+previews, add admin-configurable Bank Transfer details, and require a transaction
+ID through a checkout dialog before a Bank Transfer order can be placed.
+
+Implementation:
+- `DeliveryPolicy` stores `bank_transfer_enabled`, `bank_name`,
+  `bank_account_title`, `bank_account_number`, `bank_iban` and
+  `bank_instructions`; Bank Transfer is available only when enabled and the bank
+  name, account title and account number are nonblank.
+- `Order.payment_transaction_id` stores the trimmed transaction ID for Bank
+  Transfer orders. Migration: `checkout.0008_deliverypolicy_bank_account_number_and_more`.
+- Admin Order settings exposes the bank fields with conditional validation and
+  audit records. Admin order detail and customer receipts/PDFs display the saved
+  transaction ID where relevant; the admin order list labels Bank Transfer orders
+  as Bank Transfer.
+- Checkout offers COD according to policy and Bank Transfer when configured.
+  Bank Transfer shows the bank details and an "Enter transaction ID" button that
+  opens the transaction-ID dialog; selecting Bank Transfer or loading checkout
+  with it already selected does not auto-open the dialog. Submission is blocked
+  until a nonblank ID is saved, with server-side form and service checks as the
+  authority. The redundant "Home / Shop / Checkout" breadcrumb strip below the
+  storefront header was removed so checkout has one top navigation bar. Refreshed
+  `checkout.css` keeps the storefront green palette and uses a two-column layout
+  at desktop and one column at tablet/mobile.
+
+Reference limitation: the Zilly checkout reference HTML was not available in the
+workspace or the previously supplied local path, so the page follows the recorded
+layout structure and the current Shera Store header/palette rather than a fresh
+pixel comparison against the reference file.
+
+Validation evidence for this refresh:
+- `uv run --frozen python manage.py test --verbosity 1 --noinput`: 418 Django
+  tests passed on the disposable PostgreSQL test database.
+- `node --test tests/test_checkout_ui.cjs`: 9 checkout UI checks passed.
+- `manage.py check`, `makemigrations --check --dry-run`, `git diff --check`, and
+  Ruff check/format on the changed Python files passed. The repository-wide Ruff
+  check still reports pre-existing line-length findings in unrelated test files.
+- Headless Chromium (Playwright) checks against a local server at 1440px, 768px
+  and 390px wide: no horizontal overflow; two columns at 1440px and stacked at
+  768/390px; header present and footer absent; removed options absent; Bank
+  Transfer details shown; dialog open/cancel/empty-save/Enter-save behavior;
+  Place order blocked until the ID was saved. At 1440px the order POST was
+  intercepted to verify `payment_method=bank_transfer` and the transaction ID in
+  the payload, so no development order was created. Temporary Bank Transfer test
+  settings in the local development policy were restored afterwards.
+
+## Review step before order placement, 26 December 2026
+
+Scope: add a Review page after Checkout and before the final confirmation, while
+keeping the existing storefront header and the confirmation footer.
+
+Implementation:
+- Checkout no longer places the order directly. The checkout form posts validated
+  details, the current cart, and the signed quote to `/checkout/review/`, which
+  stores a server-side review draft in the session after authoritative validation.
+- `/checkout/review/` renders contact information, delivery address, delivery or
+  pickup method, payment method, Bank Transfer transaction ID when present, ordered
+  items, item discounts when present, delivery fee, and grand total.
+- The customer must agree to Terms & Conditions and Return Policy before placing
+  the order. The Place order action posts only agreement flags; the server places
+  the order from the validated session draft and revalidates payment rules, stock,
+  pricing, delivery charges, and the accepted quote before reserving stock.
+- Checkout, Review, and confirmation use a four-step progress bar:
+  Cart -> Checkout -> Review -> Complete. Completed steps are green, the current
+  step is highlighted, and the final confirmation marks Complete as green.
+- Review keeps the storefront header and omits the footer. Confirmation remains
+  step four and retains its existing footer and receipt content.
+- Successful placement clears the purchased cart quantities from browser storage on
+  the Review page and redirects to the existing confirmation URL.
+
+Validation evidence:
+- `uv run --frozen python manage.py check`
+- `uv run --frozen python manage.py makemigrations --check --dry-run`
+- `uv run --frozen python manage.py test tests.test_checkout tests.test_deals tests.test_storefront tests.test_receipts --verbosity 1 --noinput`
+- `uv run --frozen python manage.py test --verbosity 1 --noinput`
+- `node --test tests/test_checkout_ui.cjs`
+- `uv run --frozen ruff check` / `ruff format --check` on changed Python files
+- `git diff --check`
+- Headless browser verification at 1440px, 768px, and 390px for checkout ->
+  review -> confirmation, including agreement gating and the four-step progress bar.
+
+## Coupons
+
+Admins manage coupons under Catalog > Coupons (`checkout.Coupon`): code, title,
+description, percentage off and an active switch. Codes are stored in capitals and
+matched without regard to case. Role permissions for coupons are assignable to workers.
+The list and form share the Brands page styles, and the list has a switch that turns a
+coupon on or off without opening it.
+
+- One coupon can be used per order. The percentage comes off the item subtotal, not
+  the delivery or pickup fee. Tax is charged on the discounted amount.
+- Minimum order and free delivery are checked against the subtotal before the coupon.
+- Bundle deals are discounted only when the deal has "Allow additional discounts" on.
+- The quote endpoint takes `coupon_code` and returns `coupon`, `coupon_discount` and
+  `coupon_error`. An unusable coupon never blocks the quote; it is reported and left out.
+- The coupon is part of the signed quote and is checked again at review and placement.
+  If it was changed, switched off or deleted in the meantime, the order is refused and
+  the shopper sees the refreshed total first.
+- Orders keep `coupon_discount` and a `coupon_snapshot`, so editing or deleting a coupon
+  never changes a past order. `subtotal` stays the amount before the coupon.
+- Reports > Coupon performance shows active coupons, how often each was applied, the
+  discount given and the orders behind it. It needs both coupon and order view access.
+  Cancelled and rejected orders are listed but not counted in the uses or money figures. Orders are
+  matched by the saved code, so deleted coupons keep their history, and a new coupon
+  that reuses a code is counted together with the old one.
+- Order lists, order pages, labels, receipts, the CSV export, customer order history
+  and signed-in tracking show the coupon. Guest tracking still shows status only.
+- A coupon can have a total limit and a limit per customer; blank means no limit. Cancelled
+  and rejected orders give their use back. Placing an order locks the coupon row, so orders
+  at the same moment cannot pass a limit. The same account, email (any case) or phone number
+  is the same customer. A guest's limit is checked once they have entered contact details.
+- Uses are counted by the code saved on orders, so changing a coupon's code starts a new count.
+- Expiry dates are not implemented.

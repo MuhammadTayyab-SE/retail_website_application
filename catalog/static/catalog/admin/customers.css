@@ -1,0 +1,94 @@
+/* Customer list: additions to list-pages.css */
+.customer-name { display:flex; align-items:center; gap:12px; min-width:0; }
+.retail-admin #content .list-cards .field-customer_name a { color:var(--text); font-weight:650; }
+.retail-admin #content .list-cards .field-customer_name a:hover { color:var(--accent); }
+.retail-admin.model-customerprofile #changelist #result_list .column-customer_name { width:25%; }
+.retail-admin.model-customerprofile #changelist #result_list .column-masked_email { width:23%; }
+.retail-admin.model-customerprofile #changelist #result_list .column-row_actions { width:90px; }
+@container (max-width:860px) {
+  .list-cards tbody td:is(.field-order_count)::before { content:"Orders"; display:block; margin-bottom:5px; color:#586b7c; font-size:12px; }
+  .list-cards tbody .field-email_verified::before { content:"Email status"; }
+  .list-cards tbody .field-account_active::before { content:"Status"; }
+  .list-cards tbody .field-row_actions { grid-column:3/5; grid-row:1; align-self:center; }
+}
+@container (min-width:641px) and (max-width:860px) {
+  /* Status and View share the line of the name. */
+  .list-cards tbody .field-account_active { grid-column:3; grid-row:1; align-self:center; }
+  .list-cards tbody .field-account_active::before { content:none!important; }
+  .list-cards tbody .field-row_actions { grid-column:4; }
+}
+@container (max-width:640px) {
+  /* Status and View share the line of the name. */
+  .retail-admin #content #changelist .list-cards #result_list tbody .field-customer_name { margin-right:132px; }
+  .retail-admin #content #changelist .list-cards #result_list tbody .field-account_active { position:absolute; top:20px; right:58px; }
+  .retail-admin #content #changelist .list-cards #result_list tbody .field-row_actions { display:flex; grid-area:auto; position:absolute; top:13px; right:10px; }
+  .list-cards tbody .field-account_active::before { content:none!important; }
+}
+
+/* Customer details */
+.retail-admin.customer-page #header .retail-overview-header a { color:var(--muted); }
+.retail-admin.customer-page #header .retail-overview-header a:hover { color:var(--accent); }
+.retail-admin .customer-heading { align-items:center; margin-bottom:22px; }
+.customer-heading > div { min-width:0; }
+.customer-identity { display:flex; align-items:center; gap:16px; }
+.customer-identity > div { min-width:0; }
+.retail-admin #content .customer-heading h1 { overflow-wrap:anywhere; }
+.customer-initial { display:grid; flex:none; place-items:center; width:56px; height:56px; border-radius:50%; background:var(--selected); color:var(--accent); font-size:22px; font-weight:700; }
+.customer-actions { display:flex; flex:none; gap:10px; }
+.retail-admin #content .customer-stats strong { font-size:20px; white-space:nowrap; }
+.customer-card { margin-bottom:22px; }
+.retail-admin.customer-page #content .retail-card-heading { padding:18px 22px; }
+.retail-admin.customer-page #content .retail-card-heading h2 { margin:0; padding:0; border:0; background:none; color:var(--text); font-size:17px; line-height:1.3; font-weight:700; letter-spacing:0; text-transform:none; }
+.customer-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:20px 28px; margin:0; padding:20px 22px; }
+.customer-facts > div { min-width:0; }
+.retail-admin .customer-facts dt { margin:0 0 5px; color:#5c6c7d; font-size:13px; font-weight:400; }
+.retail-admin .customer-facts dd { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0; color:var(--text); font-size:14px; line-height:1.45; font-weight:600; overflow-wrap:anywhere; }
+.customer-facts dd > a { min-width:0; }
+.customer-facts .customer-edit { font-size:13px; }
+.customer-none { color:#5c6c7d; font-weight:400; }
+.customer-facts .management-badge { border-radius:6px; font-size:12px; font-weight:650; }
+.customer-orders table tbody td:last-child { white-space:nowrap; }
+.retail-admin #content .customer-orders table tbody th a { font-weight:650; }
+.customer-orders .stock-paginator { display:flex; align-items:center; justify-content:flex-end; gap:12px; }
+.retail-admin #content .customer-orders .stock-page-link { display:inline-flex; align-items:center; min-height:38px; box-sizing:border-box; padding:0 14px; border:1px solid #cad5df; border-radius:8px; background:#fff; color:var(--accent); font-size:13px; font-weight:600; }
+.retail-admin #content .customer-orders a.stock-page-link:hover { border-color:var(--accent); background:#eef5f2; }
+.retail-admin #content .customer-orders .stock-page-link.is-disabled { color:#7b8a99; background:#f5f7f9; }
+.retail-admin .customer-empty { margin:0; padding:40px 22px; color:#5c6c7d; font-size:14px; text-align:center; }
+
+@container (min-width:641px) and (max-width:860px) {
+  /* Five short values fit on one line, so the order stays one row. */
+  .retail-admin #content .customer-orders .list-cards :is(table,#changelist #result_list) tbody tr { grid-template-columns:1.5fr 1fr 1.3fr .9fr 1.1fr; }
+  .customer-orders .list-cards tbody [data-card=title] { grid-column:1; }
+}
+
+/* Contact phone */
+.retail-admin.customer-phone-page :is(.customer-heading,.customer-phone-form) { box-sizing:border-box; width:100%; max-width:720px; margin-inline:auto; }
+.retail-admin .customer-phone-form { overflow:visible; }
+.customer-phone-field { padding:22px; }
+.retail-admin .customer-phone-field > label { display:block; margin:0 0 7px; color:var(--text); font-size:13px; font-weight:600; }
+.customer-phone-field .international-phone { max-width:420px; }
+.retail-admin .customer-phone-field input[type=tel] { height:46px; margin:0; font-size:16px; }
+.customer-phone-field .international-phone__country summary { min-height:46px; box-sizing:border-box; }
+.retail-admin .customer-phone-field p { margin:8px 0 0; color:#5c6c7d; font-size:13px; }
+.customer-phone-actions { display:flex; justify-content:flex-end; padding:16px 22px; border-top:1px solid var(--border); }
+
+@media(max-width:1000px) { .customer-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:767px) {
+  .customer-actions { width:100%; }
+  .retail-admin .customer-actions a.retail-button { flex:1; min-height:44px; box-sizing:border-box; }
+  .customer-initial { width:48px; height:48px; font-size:19px; }
+  .retail-admin #content .customer-stats strong { font-size:17px; white-space:normal; }
+  .retail-admin.customer-page #content .retail-card-heading { padding:16px; }
+  .retail-admin .customer-heading { align-items:stretch; }
+  .customer-facts { grid-template-columns:minmax(0,1fr); gap:0; padding:2px 16px; }
+  .customer-facts > div { padding:14px 0; }
+  .customer-facts > div + div { border-top:1px solid #e8edf1; }
+  .customer-facts .customer-edit { display:inline-flex; align-items:center; min-height:32px; margin-left:auto; }
+  .customer-phone-field { padding:16px; }
+  .customer-phone-actions { padding:14px 16px; }
+  .retail-admin .customer-phone-actions button { width:100%; min-height:46px; }
+}
+@media(min-width:768px) and (max-width:860px) {
+  /* Leaves room for the Filters button beside the search. */
+  .model-customerprofile .list-search { flex-basis:330px; }
+}

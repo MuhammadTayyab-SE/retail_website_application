@@ -59,3 +59,12 @@ def normalize_phone(value, region=None):
     return phonenumbers.format_number(
         parse_phone(value, region), phonenumbers.PhoneNumberFormat.E164
     )
+
+
+def international(value):
+    """Return a saved number with spaces, which is easier to read than +923001234567."""
+    try:
+        number = phonenumbers.parse(value)
+    except phonenumbers.NumberParseException:
+        return value
+    return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.INTERNATIONAL)

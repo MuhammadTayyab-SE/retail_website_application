@@ -18,6 +18,7 @@ from django.utils import timezone
 from access.models import AttributedModel
 from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
 from catalog.pricing import rounded_money, weight_line_amount
+from catalog.schedule import ScheduledModel, live_window, window_constraint
 from catalog.shop_targeting import MAX_TARGET_IDS, TARGET_ID_FIELDS
 from catalog.skus import generated_sku, sku_write, validate_sku
 from catalog.weights import MAX_WEIGHT_GRAMS, WeightUnit, validate_purchase_weight, weight_in_grams
@@ -303,7 +304,7 @@ class StorefrontSettings(models.Model):
         return f"+{digits}" if self.store_phone.strip().startswith("+") else digits
 
 
-class Deal(AttributedModel):
+class Deal(ScheduledModel, AttributedModel):
     class DiscountType(models.TextChoices):
         FIXED = "fixed", "Fixed bundle price"
         PERCENT = "percent", "Percentage discount"
@@ -346,6 +347,7 @@ class Deal(AttributedModel):
         constraints = [
             models.CheckConstraint(condition=~models.Q(name=""), name="deal_name_not_empty"),
             models.CheckConstraint(condition=~models.Q(slug=""), name="deal_slug_not_empty"),
+            window_constraint("deal_valid_window"),
         ]
 
     def __str__(self):
@@ -450,8 +452,12 @@ class Deal(AttributedModel):
             raise ValidationError({"fixed_discount_amount": "Enter a fixed discount amount."})
 
     @classmethod
+    def live(cls):
+        return cls.objects.filter(live_window())
+
+    @classmethod
     def storefront(cls):
-        return cls.objects.filter(is_active=True).prefetch_related(
+        return cls.live().prefetch_related(
             "items__variant__product",
             "items__variant__inventory_balance",
             "items__variant__weight_purchase_rule",

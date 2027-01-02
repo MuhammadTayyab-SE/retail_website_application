@@ -1,0 +1,52 @@
+/* Countdown on deals */
+.offer-countdown { display:inline-block; margin:0 0 10px; padding:5px 11px; border-radius:20px; background:#fff3e0; color:#8a3b00; font-size:13px; line-height:1.5; font-weight:700; font-variant-numeric:tabular-nums; }
+.storefront-product-card__media .offer-countdown { position:absolute; left:8px; bottom:8px; z-index:2; max-width:calc(100% - 16px); margin:0; padding:3px 9px; font-size:12px; }
+.offer-ended .offer-countdown { background:#eceff1; color:#4a5a67; }
+.deal-detail-copy .offer-countdown { margin-top:14px; font-size:15px; }
+
+/* Campaign pop-up. The theme turns hovered buttons black, so each one sets its own colours. */
+.campaign-popup { box-sizing:border-box; width:min(440px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); margin:auto; padding:0; overflow:auto; border:0; border-radius:16px; background:#fff; color:#1d2b36; box-shadow:0 24px 70px rgb(15 35 30 / 30%); }
+.campaign-popup::backdrop { background:rgb(15 30 26 / 55%); }
+.campaign-popup-image { display:block; width:100%; height:200px; object-fit:contain; background:#f4f8f6; }
+.campaign-popup-body { padding:30px 28px 28px; text-align:center; }
+.campaign-popup h2 { margin:0 34px 10px; outline:0; font-size:25px; line-height:1.25; overflow-wrap:anywhere; }
+.campaign-popup p { margin:0 0 18px; font-size:16px; line-height:1.55; overflow-wrap:anywhere; }
+.campaign-popup button.campaign-popup-close { position:absolute; top:8px; right:8px; z-index:1; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:rgb(255 255 255 / 90%); color:#33444f; font-size:26px; line-height:1; }
+.campaign-popup button.campaign-popup-close:hover { background:#e8efec; color:#1d2b36; }
+.campaign-popup-coupon { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 18px; padding:12px 14px; border:2px dashed #1b8057; border-radius:12px; background:#f1f9f5; text-align:left; }
+.campaign-popup-coupon strong { display:block; font-size:19px; letter-spacing:.04em; overflow-wrap:anywhere; }
+.campaign-popup-coupon small { display:block; margin-top:2px; color:#42545f; font-size:13px; line-height:1.45; }
+.campaign-popup button.campaign-popup-copy { flex:none; min-height:44px; padding:0 14px; border:1px solid #1b8057; border-radius:8px; background:#fff; color:#14633f; font-size:14px; font-weight:700; }
+.campaign-popup button.campaign-popup-copy:hover { background:#dff2e9; color:#14633f; }
+.campaign-popup a.campaign-popup-link { display:flex; align-items:center; justify-content:center; min-height:50px; padding:0 18px; border-radius:10px; background:#1b8057; color:#fff; font-size:16px; font-weight:700; text-decoration:none; }
+.campaign-popup a.campaign-popup-link:hover { background:#14633f; color:#fff; }
+.campaign-popup :is(a,button):focus-visible { outline:3px solid #0b57d0; outline-offset:2px; }
+
+/* Account page */
+.notification-count { display:inline-block; min-width:20px; margin-left:6px; padding:0 6px; border-radius:20px; background:#1b8057; color:#fff; font-size:12px; line-height:20px; text-align:center; }
+.notification-row { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:14px 0; }
+.notification-row + .notification-row { border-top:1px solid #e5e9e7; }
+.notification-row > div { min-width:0; }
+.notification-row label { display:block; margin:0; font-weight:700; }
+.notification-row p { margin:3px 0 0; color:#52636e; font-size:14px; line-height:1.5; }
+.notification-row p.is-problem { color:#a12b1c; }
+input.notification-switch[type=checkbox] { appearance:none; box-sizing:border-box; flex:0 0 46px; width:46px; height:28px; margin:0; padding:3px; border:0; border-radius:20px; background:#71808b; cursor:pointer; }
+input.notification-switch[type=checkbox]::before { content:""; display:block; width:22px; height:22px; margin:0; border:0; border-radius:50%; background:#fff; transform:none; transition:transform .15s; }
+input.notification-switch[type=checkbox]:checked { background:#1b8057; }
+input.notification-switch[type=checkbox]:checked::before { transform:translateX(18px); }
+input.notification-switch[type=checkbox]:focus-visible { outline:3px solid #0b57d0; outline-offset:2px; }
+input.notification-switch[type=checkbox]:disabled { opacity:.5; cursor:default; }
+.notification-list { margin:0; padding:0; list-style:none; }
+.notification-list li { margin:0; }
+.notification-list li + li { border-top:1px solid #e5e9e7; }
+.notification-list a { display:block; padding:14px 0; color:#1d2b36; text-decoration:none; }
+.notification-list a:hover strong { text-decoration:underline; }
+.notification-list strong { display:block; }
+.notification-list .is-unread strong::before { content:""; display:inline-block; width:9px; height:9px; margin-right:8px; border-radius:50%; background:#1b8057; }
+.notification-list :is(span,time) { display:block; margin-top:2px; color:#52636e; font-size:14px; }
+@media(max-width:480px) {
+  .campaign-popup-body { padding:26px 18px 18px; }
+  .campaign-popup h2 { font-size:22px; }
+  .campaign-popup-image { height:160px; }
+}
+@media(prefers-reduced-motion:reduce) { input.notification-switch[type=checkbox]::before { transition:none; } }

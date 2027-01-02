@@ -77,6 +77,9 @@ def locked_balance(variant):
 
 @transaction.atomic
 def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor=None):
+    # Orders are built on this module, and notifications on orders.
+    from notifications.services import stock_changed
+
     if kind not in StockMovement.Kind.values:
         raise ValidationError("Choose a valid stock movement type.")
     if kind in (StockMovement.Kind.ADJUSTMENT, StockMovement.Kind.SET) and (
@@ -140,8 +143,10 @@ def record_stock_movement(variant, *, kind, amount, operation_key, reason, actor
     )
     if not created:
         return require_matching_movement(movement), False
+    available_before = balance.available
     balance.on_hand = after
     balance.save()
+    stock_changed(variant, available_before, balance)
     return movement, True
 
 

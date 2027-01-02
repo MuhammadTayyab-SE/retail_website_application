@@ -1,0 +1,42 @@
+{% extends "admin/change_list.html" %}
+{% load static admin_urls admin_list list_toolbar %}
+{% block bodyclass %}{{ block.super }} retail-management-list{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=10"><link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=7">{% endblock %}
+{% block extrahead %}{{ block.super }}<script defer src="{% static 'catalog/admin/list-toolbar.js' %}?v=2"></script>{% endblock %}
+{% block content_title %}<div class="retail-page-heading list-heading"><div><h1>Campaigns <span class="list-count">{{ cl.result_count }}</span></h1><p>Tell customers about offers with a pop-up, a notification or an email.</p></div><div class="list-actions">
+  {% if has_add_permission %}{% url opts|admin_urlname:'add' as list_action_url %}{% include "retail_admin/list_action.html" with url=list_action_url label="Add campaign" icon="add" only %}{% endif %}
+</div></div>{% endblock %}
+{% block content %}
+{% include "retail_admin/list_stats.html" with label="Campaign overview" stats=list_stats only %}
+{{ block.super }}
+{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block filters %}{% endblock %}
+{% block search %}
+<form method="get" class="list-toolbar" role="search">
+  {% list_search "Search campaigns" "Title, coupon or deal" cl.query list_filters title="All campaigns" count=cl.result_count %}
+  {% list_filters list_filters cl.query cl.result_count cl.full_result_count %}
+</form>
+{% endblock %}
+{% block result_list %}
+<div class="list-cards"><table id="result_list" class="management-table">
+  <colgroup><col style="width:30%"><col style="width:16%"><col style="width:22%"><col style="width:17%"><col style="width:15%"></colgroup>
+  <thead><tr><th scope="col">Campaign</th><th scope="col">Offer</th><th scope="col">Results</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+    {% for campaign in cl.result_list %}
+    <tr>
+      <th scope="row" data-card="title"><span class="list-identity"><span class="list-initial" aria-hidden="true">{{ campaign.title|first }}</span><span><strong>{{ campaign.title }}</strong><small>{{ campaign.message|truncatechars:80 }}</small></span></span></th>
+      <td data-label="Offer">{% if campaign.coupon %}<strong>{{ campaign.coupon.code }}</strong>{% endif %}{% if campaign.deal %}<small>{{ campaign.deal.name }}</small>{% endif %}{% if not campaign.coupon and not campaign.deal %}News only{% endif %}</td>
+      <td class="coupon-uses" data-label="Results">{% if campaign.show_popup %}<small>Pop-up: {{ campaign.popup_views }} shown, {{ campaign.popup_clicks }} clicked</small>{% endif %}{% if campaign.send_push %}<small>Notifications: {% if campaign.sent_at %}{{ campaign.pushes_sent }} sent{% else %}waiting{% endif %}</small>{% endif %}{% if campaign.send_email %}<small>Emails: {% if campaign.sent_at %}{{ campaign.emails_sent }} sent{% else %}waiting{% endif %}</small>{% endif %}</td>
+      <td data-label="Status">{% with state=campaign.state %}<span class="management-badge{% if state != 'Active' %} neutral{% endif %}">{{ state }}</span>{% endwith %}{% include "notifications/window.html" with item=campaign only %}</td>
+      <td data-card="actions"><div class="category-row-actions">
+        <a class="management-row-button" data-icon="{{ has_change_permission|yesno:'edit,view' }}" title="{{ has_change_permission|yesno:'Edit,View' }}" href="{% url opts|admin_urlname:'change' campaign.pk %}" aria-label="{% if has_change_permission %}Edit{% else %}View{% endif %} {{ campaign.title }}">{% if has_change_permission %}Edit{% else %}View{% endif %}</a>
+        {% if has_delete_permission %}<a class="management-row-button product-delete-button" data-icon="delete" title="Delete" href="{% url opts|admin_urlname:'delete' campaign.pk %}" aria-label="Delete {{ campaign.title }}">Delete</a>{% endif %}
+      </div></td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="management-empty">{% if cl.full_result_count %}No campaigns match these filters.{% else %}No campaigns yet. Add one to tell customers about an offer.{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
+{% block pagination %}{% pagination cl %}{% endblock %}

@@ -1,0 +1,43 @@
+<section class="customer-account-card" aria-labelledby="device-heading">
+  <div class="customer-account-card-head"><h2 id="device-heading">This device</h2></div>
+  <div class="notification-row"{% if push_ready %} data-push-panel{% endif %}>
+    <div><label for="push-switch">Order notifications</label>
+      <p>Get a message here when your order is confirmed, on its way or delivered.</p>
+      <p data-push-status role="status">{% if not push_ready %}The store has not set up notifications yet.{% endif %}</p></div>
+    <input class="notification-switch" type="checkbox" role="switch" id="push-switch" data-push-toggle disabled>
+  </div>
+</section>
+<section class="customer-account-card" aria-labelledby="offers-heading">
+  <div class="customer-account-card-head"><h2 id="offers-heading">Deals and offers</h2></div>
+  <form method="post" data-live-form>
+    {% csrf_token %}
+    <div class="notification-row">
+      <div><label for="marketing-email">Offers by email</label><p>Sent to {{ request.user.customer_profile.email }}. You can stop them at any time.</p></div>
+      <input class="notification-switch" type="checkbox" role="switch" id="marketing-email" name="marketing_email"{% if preference.marketing_email %} checked{% endif %}>
+    </div>
+    <div class="notification-row">
+      <div><label for="marketing-push">Offers as notifications</label><p>Shown on the devices where you turned notifications on.</p></div>
+      <input class="notification-switch" type="checkbox" role="switch" id="marketing-push" name="marketing_push"{% if preference.marketing_push %} checked{% endif %}>
+    </div>
+    <div class="customer-account-actions"><button class="customer-account-button" type="submit" data-live-shop>Save choices</button></div>
+  </form>
+</section>
+<section class="customer-account-card" aria-labelledby="recent-heading">
+  <div class="customer-account-card-head"><h2 id="recent-heading">Recent updates</h2>
+    {% if notification_page %}<form method="post" data-live-form>{% csrf_token %}<input type="hidden" name="action" value="read"><button class="customer-account-button customer-account-button--outline" type="submit" data-live-shop>Mark all as read</button></form>{% endif %}
+  </div>
+  {% if notification_page %}
+  <ul class="notification-list">
+    {% for item in notification_page %}
+    <li{% if not item.read_at %} class="is-unread"{% endif %}><a data-live-shop href="{% url 'read-notification' item.pk %}"><strong>{{ item.title }}{% if not item.read_at %}<span class="visually-hidden"> (new)</span>{% endif %}</strong><span>{{ item.body }}</span><time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"j M Y, g:i A" }}</time></a></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>Updates about your orders will appear here.</p>{% endif %}
+</section>
+{% if notification_page.has_other_pages %}
+<nav class="storefront-directory-pages" aria-label="Notification pages">
+  {% if notification_page.has_previous %}<a data-live-shop href="?page={{ notification_page.previous_page_number }}">Previous</a>{% endif %}
+  <span>Page {{ notification_page.number }} of {{ notification_page.paginator.num_pages }}</span>
+  {% if notification_page.has_next %}<a data-live-shop href="?page={{ notification_page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}

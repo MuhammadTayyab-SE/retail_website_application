@@ -6,6 +6,7 @@ from django.db.models.functions import Coalesce, TruncDate, TruncMonth
 from django.utils import timezone
 
 from catalog.models import Product, ProductVariant
+from checkout.fulfilment import NOT_SOLD_STATUSES
 from checkout.models import Order, OrderItem
 
 STORE_TIMEZONE = ZoneInfo("Asia/Karachi")
@@ -24,7 +25,7 @@ def _sales_summary(start, end, monthly):
     start_at = datetime.combine(start, time.min, STORE_TIMEZONE)
     end_at = datetime.combine(end, time.min, STORE_TIMEZONE)
     previous_start = start_at - timedelta(days=(end - start).days)
-    orders = Order.objects.exclude(status="cancelled")
+    orders = Order.objects.exclude(status__in=NOT_SOLD_STATUSES)
     current = orders.filter(created_at__gte=start_at, created_at__lt=end_at)
     previous = orders.filter(created_at__gte=previous_start, created_at__lt=start_at).aggregate(
         orders=Count("pk"),
@@ -33,7 +34,7 @@ def _sales_summary(start, end, monthly):
     )
     items = OrderItem.objects.filter(
         order__created_at__gte=start_at, order__created_at__lt=end_at
-    ).exclude(order__status="cancelled")
+    ).exclude(order__status__in=NOT_SOLD_STATUSES)
     if monthly:
         order_date = TruncMonth("created_at", tzinfo=STORE_TIMEZONE, output_field=DateField())
         buckets = [
@@ -97,20 +98,6 @@ def _inventory_summary():
     )
 
 
-def attention_count(user):
-    can_view_orders = any(
-        user.has_perm(f"checkout.{action}_order") for action in ("view", "change")
-    )
-    can_view_products = any(
-        user.has_perm(f"catalog.{action}_product") for action in ("view", "change")
-    )
-    count = Order.objects.filter(status="placed").count() if can_view_orders else 0
-    if can_view_products:
-        inventory = _inventory_summary()
-        count += inventory["out_of_stock"] + inventory["low_stock"]
-    return count
-
-
 def dashboard_payload(user, period=None):
     days = {"1": 1, "3": 3, "7": 7, "30": 30, "90": 90, "365": 365}.get(str(period), 1)
     today = timezone.localdate(timezone=STORE_TIMEZONE)
@@ -151,6 +138,7 @@ def dashboard_payload(user, period=None):
             shipped=Count("pk", filter=Q(status="shipped")),
             delivered=Count("pk", filter=Q(status__in=["delivered", "collected", "complete"])),
             cancelled=Count("pk", filter=Q(status="cancelled")),
+            with_coupon=Count("pk", filter=~Q(coupon_snapshot={})),
         )
         payload.update(sales, order_overview=overview, pending=overview["pending"])
         if can_view_products:

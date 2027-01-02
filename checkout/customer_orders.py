@@ -8,7 +8,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
 from access.audit import record
-from access.customer_views import account_form, account_page, customer_required
+from access.customer_views import (
+    CUSTOMER_LIST_PAGE_SIZE,
+    account_form,
+    account_page,
+    customer_required,
+)
 from access.models import AuditEvent
 from checkout.fulfilment import (
     COMPLETED_ORDER_STATUSES,
@@ -20,6 +25,7 @@ from checkout.fulfilment import (
 from checkout.models import Order, OrderItem
 from checkout.receipts import receipt_details
 from checkout.services import CheckoutError, restore_cancelled_order_inventory
+from notifications.services import order_cancelled_by_customer
 
 CUSTOMER_ORDER_STATUS_FILTERS = {
     "in_progress": ("In progress", PRE_DISPATCH_CANCELLATION_STATUSES | FAILED_ORDER_STATUSES),
@@ -194,7 +200,7 @@ def order_history(request, profile, *, repeat=False):
     else:
         orders = orders.none()
     summary = orders.annotate(item_count=Count("items")).order_by("-created_at", "-pk")
-    page = Paginator(summary, 12).get_page(request.GET.get("page"))
+    page = Paginator(summary, CUSTOMER_LIST_PAGE_SIZE).get_page(request.GET.get("page"))
     for order in page:
         order.customer_status = order_status_label(order)
     for key in list(query):
@@ -269,6 +275,7 @@ def order_cancel(request, profile, public_id):
                         "inventory_restored": True,
                     },
                 )
+                order_cancelled_by_customer(order)
             messages.success(request, "Your order was cancelled.")
             return redirect("customer:order-detail", public_id=public_id)
         except CheckoutError as problem:

@@ -1,0 +1,34 @@
+/* Notifications page and campaign form. Shared parts come from brands.css and coupons.css. */
+.alerts-layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr); align-items:start; gap:22px; }
+.alert-side { display:grid; gap:22px; min-width:0; }
+.alert-side-body { display:grid; gap:12px; padding:18px 20px 20px; }
+.alert-side-body > button { justify-self:start; min-height:44px; }
+.alerts-layout .retail-card-heading p { margin:6px 0 0; color:var(--muted); font-size:13px; }
+.alerts-layout .coupon-active-row label { font-size:14px; }
+.alerts-layout .brand-field-hint { font-size:13px; }
+.alerts-layout .brand-field-hint:empty { display:none; }
+.brand-field-hint.is-problem { color:var(--error); }
+.alert-list { margin:0; padding:0; list-style:none; }
+.alert-list li { margin:0; border-top:1px solid var(--border); list-style:none; }
+.retail-admin .alert-list a { display:block; padding:14px 20px; color:var(--text); font-size:14px; line-height:1.5; text-decoration:none; overflow-wrap:anywhere; }
+.retail-admin .alert-list a:hover { background:#f8fbfa; }
+.alert-list :is(strong,span,time) { display:block; }
+.alert-list strong { font-weight:600; }
+.alert-list :is(span,time) { color:#52636e; font-size:13px; }
+.alert-list .is-unread { background:#f2faf6; }
+.alert-list .is-unread strong { font-weight:700; }
+.alert-list .is-unread strong::before { content:""; display:inline-block; width:8px; height:8px; margin-right:8px; border-radius:50%; background:var(--accent); }
+.alert-list strong .visually-hidden { display:inline; }
+.alert-empty { padding:36px 20px; text-align:center; }
+.campaign-switches { display:grid; gap:12px; }
+.campaign-results { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0; }
+.campaign-results > div { padding:14px 16px; border:1px solid var(--border); border-radius:9px; }
+.campaign-results dt { margin:0; color:var(--muted); font-size:13px; }
+.campaign-results dd { margin:4px 0 0; font-size:22px; font-weight:700; }
+.campaign-form .coupon-switch:disabled { opacity:.5; cursor:default; }
+@media(max-width:980px) { .alerts-layout { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:560px) {
+  .campaign-results { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .alerts-layout .retail-card-heading { flex-wrap:wrap; gap:12px; }
+  .alert-side-body > .brand-submit { justify-self:stretch; min-height:48px; }
+}

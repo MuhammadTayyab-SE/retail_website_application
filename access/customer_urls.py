@@ -5,6 +5,7 @@ from access import customer_profile as profile
 from access import customer_views as views
 from checkout import customer_cart, customer_lists, order_access
 from checkout import customer_orders as orders
+from notifications.views import customer_notifications
 
 app_name = "customer"
 
@@ -23,6 +24,7 @@ urlpatterns = [
     path("google/callback/", google.callback, name="google-callback"),
     path("profile/", profile.profile_details, name="profile"),
     path("security/", profile.security, name="security"),
+    path("notifications/", customer_notifications, name="notifications"),
     path("security/email/", profile.email_change, name="email-change"),
     path(
         "security/email/confirm/<str:token>/",
@@ -37,6 +39,7 @@ urlpatterns = [
     path("addresses/<int:pk>/remove/", profile.address_delete, name="address-delete"),
     path("orders/", orders.order_history, name="orders"),
     path("orders/buy-again/", orders.order_history, {"repeat": True}, name="buy-again-history"),
+    path("refund/", profile.refund_help, name="refund"),
     path("orders/claim/", order_access.claim_order, name="claim-order"),
     path("orders/<uuid:public_id>/", orders.order_detail, name="order-detail"),
     path("orders/<uuid:public_id>/cancel/", orders.order_cancel, name="order-cancel"),
@@ -60,6 +63,11 @@ urlpatterns = [
         "lists/<int:pk>/items/<int:item_id>/edit/",
         customer_lists.edit_list_item,
         name="list-item-edit",
+    ),
+    path(
+        "lists/<int:pk>/items/<int:item_id>/quantity/",
+        customer_lists.change_list_quantity,
+        name="list-item-quantity",
     ),
     path(
         "lists/<int:pk>/items/<int:item_id>/remove/",

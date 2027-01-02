@@ -1,0 +1,86 @@
+/* Worker and role forms: one centred column of cards with on/off switches. */
+.retail-admin.team-form :is(.retail-page-heading,#content-main) { box-sizing:border-box; width:100%; max-width:960px; margin-inline:auto; }
+.team-form #content-main { float:none; }
+.retail-admin.team-form .retail-page-heading h1 { overflow-wrap:anywhere; }
+.team-heading-actions { display:flex; flex:none; gap:10px; }
+.team-form .management-form-grid { grid-template-columns:minmax(0,1fr); gap:20px; }
+.team-form .management-form-card { box-shadow:0 2px 8px rgb(23 38 56 / 3%); }
+
+.retail-admin.team-form #content-main h2 { margin:0; padding:0; border:0; background:none; color:var(--text); font-size:16px; line-height:1.35; font-weight:650; letter-spacing:0; text-transform:none; }
+.retail-admin.team-form :is(.team-card-heading,.team-access-heading,.team-row) p { margin:3px 0 0; padding:0; color:var(--muted); font-size:13px; line-height:1.5; }
+.team-card-heading { padding:18px 24px; border-bottom:1px solid var(--border); }
+.team-access-heading { margin-top:8px; }
+
+.team-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 24px; padding:22px 24px; }
+.team-field { min-width:0; }
+.team-field-wide { grid-column:1/-1; }
+.retail-admin.team-form .team-field label { display:block; width:auto; margin:0 0 7px; padding:0; color:var(--text); font-size:13px; line-height:1.4; font-weight:600; }
+.team-field label span { margin-left:4px; color:var(--muted); font-weight:400; }
+.retail-admin.team-form .team-field :is(input,select) { box-sizing:border-box; width:100%; max-width:100%; height:44px; margin:0; border-color:#cad5df; border-radius:8px; }
+.retail-admin.team-form .team-field select { padding-block:0; }
+.retail-admin.team-form .team-field.has-error :is(input,select) { border-color:var(--error); }
+.retail-admin.team-form .team-help { margin:7px 0 0; padding:0; color:var(--muted); font-size:12px; line-height:1.5; }
+.retail-admin.team-form .team-help ul { margin:0; padding:0 0 0 16px; }
+.retail-admin.team-form .team-help li { font-size:12px; line-height:1.6; }
+
+.team-row { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:18px 24px; }
+.team-row > div { min-width:0; }
+.team-row > :last-child { flex:none; }
+.team-fields + .team-row { border-top:1px solid var(--border); }
+.retail-admin.team-form .team-row label { display:block; width:auto; padding:0; color:var(--text); font-size:14px; font-weight:600; }
+
+/* The on/off switch used on the deal and coupon pages. */
+.retail-admin.team-form input.team-switch.team-switch { appearance:none; box-sizing:border-box; display:block; flex:0 0 44px; width:44px; height:26px; min-height:0; margin:0; padding:3px; border:0; border-radius:16px; background:#8496a8; cursor:pointer; transition:background-color .15s; }
+.team-form input.team-switch::before { content:""; display:block; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .15s; }
+.retail-admin.team-form input.team-switch.team-switch:checked { background:var(--accent); }
+.team-form input.team-switch:checked::before { transform:translateX(18px); }
+.team-form :is(input.team-switch,.team-group-toggle):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+.team-group-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:14px; background:#f8fafb; }
+.team-group-toggle { flex:none; min-height:38px; padding:0 14px; border:1px solid #cad5df; border-radius:8px; background:#fff; color:var(--accent); font:600 13px/1 var(--font-family-primary); cursor:pointer; }
+.team-group-toggle:hover { border-color:var(--accent); background:#eef5f2; }
+.team-module { display:grid; grid-template-columns:minmax(0,1fr) repeat(4,104px); align-items:center; gap:4px 8px; padding:10px 24px; }
+.team-module + .team-module { border-top:1px solid #edf1f4; }
+.team-module > strong { grid-column:1; color:var(--text); font-size:14px; line-height:1.4; font-weight:600; }
+.retail-admin.team-form .team-permission { display:flex; align-items:center; gap:9px; width:auto; min-height:44px; margin:0; padding:0; color:#46586a; font-size:13px; line-height:1.35; font-weight:500; cursor:pointer; }
+/* Each action keeps its column, so a module without Delete does not shift the others. */
+.team-permission.is-view { grid-column:2; }
+.team-permission.is-add { grid-column:3; }
+.team-permission.is-change { grid-column:4; }
+.team-permission.is-delete { grid-column:5; }
+.team-permission.is-extra { grid-column:2/-1; }
+
+.retail-admin.team-form .submit-row { justify-content:flex-end; margin-top:20px; }
+.team-form.model-role .submit-row { position:sticky; bottom:0; z-index:5; box-shadow:0 -6px 18px rgb(23 38 56 / 8%); }
+.team-form .submit-row .deletelink { order:-1; }
+.team-form .submit-row .default { order:1; }
+
+@media(max-width:767px) {
+  .team-fields { grid-template-columns:minmax(0,1fr); gap:18px; padding:18px 16px; }
+  /* Below 16px, iPhones zoom the page when a field is tapped. */
+  .retail-admin.team-form .team-field :is(input,select) { font-size:16px; }
+  .team-card-heading,.team-row { padding:16px; }
+  .team-module { grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 12px; padding:14px 16px 8px; }
+  .team-module > strong,.team-permission.is-extra { grid-column:1/-1; }
+  .team-permission:is(.is-view,.is-add,.is-change,.is-delete) { grid-column:auto; }
+  .retail-admin.team-form .submit-row { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); padding:12px; }
+  .retail-admin.team-form .submit-row :is(input,a.deletelink) { box-sizing:border-box; width:100%; min-height:44px; padding-inline:8px; white-space:normal; }
+}
+@media(max-width:480px) {
+  .team-row:has(a) { align-items:stretch; flex-direction:column; gap:14px; }
+}
+
+/* Lists */
+.retail-admin #content .list-cards .management-table tbody a.team-name { color:var(--text); font-weight:650; }
+.retail-admin #content .list-cards .management-table tbody a.team-name:hover { color:var(--accent); }
+.retail-admin #content .role-access { display:grid; grid-template-columns:130px minmax(0,1fr); gap:4px 14px; margin:0; padding:0; font-size:13px; line-height:1.5; }
+.role-access div { display:contents; }
+.retail-admin #content .role-access dt { margin:0; padding:0; color:var(--text); font-weight:600; }
+.retail-admin #content .role-access dd { margin:0; padding:0; color:#5c6c7d; }
+/* On a phone the edit button shares the last line instead of taking a row of its own. */
+@container (max-width:640px) {
+  .retail-admin #content .list-cards table:is(.management-workers,.management-roles) tbody tr { grid-template-columns:minmax(0,1fr) auto; }
+  .retail-admin #content .list-cards .management-workers [data-label=Email] { grid-column:1/-1; }
+  .retail-admin #content .list-cards :is(.management-workers,.management-roles) [data-card=actions] { grid-column:2; align-self:end; border:0!important; padding:0!important; }
+  .retail-admin #content .role-access { grid-template-columns:96px minmax(0,1fr); }
+}

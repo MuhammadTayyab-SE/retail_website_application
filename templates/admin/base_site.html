@@ -2,15 +2,16 @@
 {% load i18n static %}
 {% block title %}{{ title }} | {{ site_title|default:_("Shera Store") }}{% endblock %}
 {% block dark-mode-vars %}{% endblock %}
-{% block responsive %}{{ block.super }}<style>{% include "retail_admin/admin_styles.html" %}</style>{% if is_settings_workspace %}<link rel="stylesheet" href="{% static 'catalog/admin/settings.css' %}">{% endif %}{% endblock %}
+{% block responsive %}{{ block.super }}<style>{% include "retail_admin/admin_styles.html" %}</style>{% if is_settings_workspace %}<link rel="stylesheet" href="{% static 'catalog/admin/settings.css' %}?v=2">{% endif %}{% endblock %}
 {% block usertools %}{% if has_permission %}<div class="retail-header-right">
-  <a class="retail-header-notification" href="{% if user.is_superuser %}{% url 'admin:index' %}#needs-attention{% elif can_view_orders %}{% url 'admin:order-workspace' section='attention' %}{% elif can_view_stock %}{% url 'admin:catalog_stock_overview' %}{% elif can_view_products %}{% url 'admin:catalog_product_changelist' %}{% else %}{% url 'admin:index' %}{% endif %}"{% if notification_count %} aria-label="{{ notification_count }} alerts requiring attention"{% else %} aria-label="{% translate 'Notifications' %}"{% endif %} title="{% translate 'Notifications' %}">
+  <a class="retail-header-notification" href="{% url 'admin:notifications' %}"{% if unread_notifications %} aria-label="Notifications, {{ unread_notifications }} unread"{% else %} aria-label="{% translate 'Notifications' %}"{% endif %} title="{% translate 'Notifications' %}">
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
-    {% if notification_count %}<span class="retail-header-notification-count" aria-hidden="true">{{ notification_count }}</span>{% endif %}
+    {% if unread_notifications %}<span class="retail-header-notification-count" aria-hidden="true">{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}</span>{% endif %}
   </a>
   <span class="retail-header-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
 </div>{% endif %}{% endblock %}
 {% block nav-breadcrumbs %}{% if has_permission %}<div class="retail-overview-header"><span>Workspace</span><span aria-hidden="true">/</span><strong>{{ workspace_header|default:title }}</strong></div>{% endif %}{% endblock %}
 {% block nav-global %}{% endblock %}
+{% block pretitle %}{% if is_settings_page %}<a class="settings-back" href="{% url 'admin:settings' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Settings</a>{% endif %}{{ block.super }}{% endblock %}
 {% block extrabody %}{{ block.super }}{% if has_permission %}{% if opts.model_name == 'category' or is_product_editor or is_product_list %}{% include "catalog/delete_dialog.html" %}{% endif %}{% endif %}{% endblock %}
 {% block footer %}<div class="retail-footer">{% translate "Shera Store administration" %}</div>{% endblock %}

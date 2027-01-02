@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block bodyclass %}{{ block.super }} retail-management-list coupon-form{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/brands.css' %}?v=25"><link rel="stylesheet" href="{% static 'catalog/admin/coupons.css' %}?v=10"><link rel="stylesheet" href="{% static 'notifications/admin.css' %}?v=1">{% endblock %}
+{% block content_title %}<div class="retail-page-heading"><div><h1>Notifications</h1><p>What happened in your store, and how you hear about it.</p></div></div>{% endblock %}
+{% block content %}
+<div class="alerts-layout">
+  <section class="retail-card" aria-labelledby="alerts-recent">
+    <div class="retail-card-heading"><div><h2 id="alerts-recent">Recent</h2><p>{{ page_obj.paginator.count }} notification{{ page_obj.paginator.count|pluralize }}, newest first</p></div>
+      {% if unread_notifications %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="read"><button class="retail-button secondary" type="submit">Mark all as read</button></form>{% endif %}
+    </div>
+    {% if page_obj %}
+    <ul class="alert-list">
+      {% for item in page_obj %}
+      <li{% if not item.read_at %} class="is-unread"{% endif %}><a href="{% url 'read-notification' item.pk %}"><strong>{{ item.title }}{% if not item.read_at %}<span class="visually-hidden"> (new)</span>{% endif %}</strong><span>{{ item.body }}</span><time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"j M Y, g:i A" }}</time></a></li>
+      {% endfor %}
+    </ul>
+    {% if page_obj.has_other_pages %}<nav class="orders-pagination" aria-label="Notification pages"><span>Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</span><div>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next →</a>{% endif %}</div></nav>{% endif %}
+    {% else %}<p class="alert-empty">Nothing yet. New orders and stock alerts will appear here.</p>{% endif %}
+  </section>
+  <div class="alert-side">
+    <section class="retail-card" aria-labelledby="alerts-device">
+      <div class="retail-card-heading"><div><h2 id="alerts-device">This device</h2><p>Turn this on for each computer or phone you use.</p></div></div>
+      <div class="alert-side-body"{% if push_ready %} data-push-panel{% endif %}>
+        <div class="coupon-active-row"><div><label for="push-switch">Browser notifications</label><p class="brand-field-hint" data-push-status role="status">{% if not push_ready %}Not set up on the server yet. Add PUSH_PRIVATE_KEY as the go-live guide explains.{% endif %}</p></div><input class="coupon-switch" type="checkbox" role="switch" id="push-switch" data-push-toggle disabled></div>
+        <button class="retail-button secondary" type="button" data-push-test hidden>Send a test</button>
+      </div>
+    </section>
+    {% if alerts %}
+    <section class="retail-card" aria-labelledby="alerts-kinds">
+      <div class="retail-card-heading"><div><h2 id="alerts-kinds">My alerts</h2><p>These choices are only for you.</p></div></div>
+      <form class="alert-side-body" method="post">{% csrf_token %}
+        {% for alert in alerts %}
+        <div class="coupon-active-row"><div><label for="alert-{{ alert.kind }}">{{ alert.title }}</label><p class="brand-field-hint" id="alert-{{ alert.kind }}-help">{{ alert.description }}</p></div><input class="coupon-switch" type="checkbox" role="switch" id="alert-{{ alert.kind }}" name="alerts" value="{{ alert.kind }}" aria-describedby="alert-{{ alert.kind }}-help"{% if alert.on %} checked{% endif %}></div>
+        {% endfor %}
+        <button class="button brand-submit" type="submit">Save alerts</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

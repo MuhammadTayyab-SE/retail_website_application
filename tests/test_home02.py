@@ -1,12 +1,16 @@
 from decimal import Decimal
+from uuid import uuid4
 
 from django.core.paginator import Paginator
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 
 from catalog.models import Category, Product
+from checkout.models import DeliveryPolicy, Order
 from tests.catalog_fixtures import create_product
 
 
@@ -251,6 +255,66 @@ class Home02DatabaseTests(TestCase):
         filtered = self.client.get(reverse("home"), {"q": "apple"})
         self.assertEqual(filtered.context["homepage_category_section_urls"], [])
 
+    def section_rows(self, response):
+        return [
+            (row["category"], [product.name for product in row["products"]])
+            for row in response.context["rows"]
+        ]
+
+    def test_category_section_shows_one_unnamed_row_per_child_category(self):
+        rice = Category.objects.create(name="Live rice", parent=self.parent, position=2)
+        oil = Category.objects.create(name="Live oil", parent=self.parent, position=1)
+        Category.objects.create(name="Live empty", parent=self.parent)
+        hidden = Category.objects.create(name="Live hidden", parent=self.parent, is_active=False)
+        create_product(name="Basmati", category=rice)
+        create_product(name="Sunflower", category=oil)
+        olive = Category.objects.create(name="Live olive oil", parent=oil)
+        create_product(name="Extra virgin", category=olive)
+        # Products saved before their category became a parent stay on that parent.
+        gift = create_product(name="Gift box", category=rice)
+        Product.objects.filter(pk=gift.pk).update(category=self.parent)
+        create_product(name="Secret", category=hidden)
+
+        response = self.client.get(reverse("homepage-category-section", args=[self.parent.pk]))
+        self.assertEqual(
+            self.section_rows(response),
+            [
+                (oil, ["Extra virgin", "Sunflower"]),
+                (rice, ["Basmati"]),
+                (self.parent, ["Gift box"]),
+            ],
+        )
+        html = response.content.decode()
+        self.assertEqual(html.count("<h2"), 1)
+        self.assertEqual(html.count("rtsb-carousel-slider"), 3)
+        self.assertInHTML(
+            f'<h2 id="homepage-category-{self.parent.pk}" class="entry-title">Live food</h2>', html
+        )
+        self.assertNotContains(response, "Secret")
+
+    def test_category_section_counts_a_product_with_several_variants_once(self):
+        for index in range(12):
+            product = create_product(name=f"Apple {index:02}", category=self.category)
+            product.variants.create(sku=f"SECOND-{index}", regular_price=Decimal("5"))
+        response = self.client.get(reverse("homepage-category-section", args=[self.parent.pk]))
+        self.assertEqual(
+            self.section_rows(response),
+            [(self.category, [f"Apple {index:02}" for index in range(12)])],
+        )
+
+    def test_category_section_queries_do_not_grow_with_rows(self):
+        url = reverse("homepage-category-section", args=[self.parent.pk])
+        create_product(name="Apple", category=self.category)
+        with CaptureQueriesContext(connection) as one_row:
+            self.client.get(url)
+        for index in range(4):
+            child = Category.objects.create(name=f"Child {index}", parent=self.parent)
+            create_product(name=f"Item {index}", category=child)
+        with CaptureQueriesContext(connection) as five_rows:
+            response = self.client.get(url)
+        self.assertEqual(len(response.context["rows"]), 5)
+        self.assertEqual(len(five_rows), len(one_row))
+
     def test_category_section_limits_visible_descendant_products(self):
         child = Category.objects.create(name="Live citrus", parent=self.category)
         products = [
@@ -262,7 +326,10 @@ class Home02DatabaseTests(TestCase):
 
         url = reverse("homepage-category-section", args=[self.parent.pk])
         response = self.client.get(url)
-        self.assertEqual(response.context["products"], products[:24])
+        self.assertEqual(
+            self.section_rows(response),
+            [(self.category, [product.name for product in products[:12]])],
+        )
         self.assertContains(response, f"/shop/?category={self.parent.pk}")
         self.assertNotContains(response, "swiper-button-next")
         self.assertNotContains(response, "Outside product")
@@ -286,7 +353,7 @@ class Home02DatabaseTests(TestCase):
         self.assertContains(response, "PKR 5.01")
         self.assertContains(response, "PKR 10.01")
         self.assertContains(response, "-49.95%")
-        self.assertNotContains(response, 'aria-label="Add Live sale apple to preview basket"')
+        self.assertNotContains(response, 'aria-label="Add Live sale apple to cart"')
 
     def test_trending_uses_newest_products_and_collections_are_bounded(self):
         products = [
@@ -348,7 +415,7 @@ class Home02DatabaseTests(TestCase):
             self.assertEqual(response.context["featured_products"], [])
             self.assertContains(response, "That category is unavailable.")
 
-    def test_top_rated_uses_bounded_unique_visible_database_products(self):
+    def test_more_to_explore_uses_bounded_unique_visible_database_products(self):
         products = [
             create_product(name=f"Random candidate {i}", category=self.category, unit="each")
             for i in range(8)
@@ -356,13 +423,24 @@ class Home02DatabaseTests(TestCase):
         hidden_category = Category.objects.create(name="Hidden random category", is_active=False)
         create_product(name="Hidden random product", category=hidden_category, unit="each")
         response = self.client.get(reverse("home"))
-        selected = response.context["homepage_top_rated_products"]
+        selected = response.context["homepage_more_products"]
         selected_ids = {product.pk for product in selected}
         self.assertEqual(len(selected), 5)
         self.assertEqual(len(selected_ids), 5)
         self.assertTrue(selected_ids.issubset({product.pk for product in products}))
         filtered = self.client.get(reverse("home"), {"q": "Random candidate 0"})
-        self.assertEqual(filtered.context["homepage_top_rated_products"], [products[0]])
+        self.assertEqual(filtered.context["homepage_more_products"], [products[0]])
+
+    def test_service_promises_follow_the_store_rules(self):
+        DeliveryPolicy.objects.update_or_create(
+            pk=1, defaults={"delivery_enabled": True, "free_delivery_threshold": 5000}
+        )
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Orders of PKR 5,000 or more")
+        for promise in ("$50", "24/7", "24 hours a day", "Any Time Return", "Top Rated"):
+            self.assertNotContains(response, promise)
+        DeliveryPolicy.objects.update(free_delivery_threshold=None)
+        self.assertNotContains(self.client.get(reverse("home")), "Free Delivery")
 
     def test_homepage_top_categories_exclude_parent_groups(self):
         product = create_product(name="Nested product", category=self.category, unit="each")
@@ -382,21 +460,49 @@ class Home02DatabaseTests(TestCase):
         filtered = self.client.get(reverse("home"), {"category": self.parent.pk})
         self.assertEqual(filtered.context["featured_products"], [product])
 
-    def test_best_selling_uses_five_visible_live_products_and_respects_search(self):
+    def test_best_selling_ranks_visible_products_by_real_orders_and_respects_search(self):
         products = [
             create_product(
                 name=f"Best candidate {i}",
                 category=self.category,
                 unit="each",
                 regular_price=100 + i,
+                stock=5,
             )
             for i in range(7)
         ]
-        create_product(
+        hidden = create_product(
             name="Hidden candidate", category=self.category, unit="each", is_active=False
         )
+        self.assertNotContains(self.client.get(reverse("home")), "Best Selling")
+
+        def sell(product, orders, status="delivered"):
+            for _ in range(orders):
+                order = Order.objects.create(
+                    idempotency_key=uuid4(),
+                    browser_owner=uuid4(),
+                    request_fingerprint="test",
+                    contact={},
+                    address={},
+                    payment_method="cod",
+                    status=status,
+                )
+                order.items.create(
+                    product=product,
+                    name=product.name,
+                    quantity=1,
+                    regular_price=100,
+                    unit_price=100,
+                    line_total=100,
+                )
+
+        for number in range(1, 7):
+            sell(products[number], number)
+        sell(products[0], 8, status="returned")
+        sell(hidden, 9)
         response = self.client.get(reverse("home"))
-        self.assertEqual(response.context["best_selling_products"], products[:5])
+        self.assertEqual(response.context["best_selling_products"], products[6:1:-1])
+        self.assertContains(response, "Best Selling")
         self.assertContains(response, 'data-id="live-')
         best_selling_html = render_to_string(
             "catalog/home02/dynamic/best-selling.html",
@@ -409,6 +515,55 @@ class Home02DatabaseTests(TestCase):
         empty = self.client.get(reverse("home"), {"category": "999999"})
         self.assertEqual(empty.context["best_selling_products"], [])
 
+    def test_home_orders_parents_then_their_categories_by_number_then_name(self):
+        self.parent.position = 2
+        self.parent.save()
+        first = Category.objects.create(name="Zebra goods", is_parent_category=True, position=1)
+        tied = Category.objects.create(name="Bakery", is_parent_category=True, position=2)
+        # Created out of order; "apple" proves that tied names ignore letter case.
+        for name, parent, position in (
+            ("Third", first, 3),
+            ("Walnut", first, 2),
+            ("apple", first, 2),
+            ("Last by letter", first, 1),
+            ("Bread", tied, 1),
+        ):
+            category = Category.objects.create(name=name, parent=parent, position=position)
+            if name != "Third":
+                create_product(name=f"{name} item", category=category)
+        create_product(name="Live apple", category=self.category)
+
+        home = self.client.get(reverse("home"))
+        self.assertEqual(
+            home.context["homepage_category_section_urls"],
+            [
+                reverse("homepage-category-section", args=[parent.pk])
+                for parent in (first, tied, self.parent)
+            ],
+        )
+        expected = ["Last by letter", "apple", "Walnut"]
+        # Six cards fit every category here, so the empty one keeps its numbered place too.
+        self.assertEqual(
+            [entry["category"].name for entry in home.context["homepage_top_categories"]],
+            [*expected, "Third", "Bread", "Live fruit"],
+        )
+        for context_name in ("homepage_categories", "homepage_departments"):
+            self.assertEqual(
+                [entry["category"] for entry in home.context[context_name]],
+                [first, tied, self.parent],
+            )
+        section = self.client.get(reverse("homepage-category-section", args=[first.pk]))
+        self.assertEqual([row["category"].name for row in section.context["rows"]], expected)
+
+    def test_footer_quick_links_follow_the_category_order(self):
+        for index in range(9):
+            Category.objects.create(name=f"Aisle {index}", position=9 - index)
+        home = self.client.get(reverse("home"))
+        order = [entry["category"] for entry in home.context["footer_categories"]]
+        links = home.context["quick_links"]
+        self.assertEqual(len(links), 6)
+        self.assertEqual(links, sorted(links, key=order.index))
+
     def test_top_category_cards_are_bounded_and_prioritize_populated_categories(self):
         for i in range(8):
             Category.objects.create(name=f"Empty category {i}")
@@ -416,6 +571,6 @@ class Home02DatabaseTests(TestCase):
         response = self.client.get(reverse("home"))
         cards = response.context["homepage_top_categories"]
         self.assertEqual(len(cards), 6)
-        self.assertEqual(cards[0]["category"], self.category)
-        self.assertEqual(cards[0]["product_count"], 1)
+        populated = [entry for entry in cards if entry["product_count"]]
+        self.assertEqual([entry["category"] for entry in populated], [self.category])
         self.assertNotIn(self.parent, [entry["category"] for entry in cards])

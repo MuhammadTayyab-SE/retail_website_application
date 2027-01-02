@@ -19,6 +19,7 @@ from catalog.banner_placements import CATEGORY_RAIL, PLACEMENTS
 from catalog.banners import matching_banner_ids
 from catalog.models import Banner, Brand, Category, Product
 from config.admin import site
+from config.admin_lists import list_filter
 
 BANNER_LIST_FILTERS = (
     (
@@ -56,6 +57,7 @@ class BannerAdmin(admin.ModelAdmin):
         "placement_label",
         "target_summary",
         "publication_details",
+        "row_actions",
     )
     list_display_links = ("banner_identity",)
     list_select_related = ("placement_category",)
@@ -197,39 +199,35 @@ class BannerAdmin(admin.ModelAdmin):
             add_url = reverse("admin:catalog_banner_add")
             if add_query:
                 add_url = f"{add_url}?{urlencode(add_query)}"
-            filters = [
-                {
-                    "name": name,
-                    "label": label,
-                    "placeholder": placeholder,
-                    "choices": choices,
-                    "selected": query.get(name, ""),
-                }
-                for name, label, placeholder, choices in BANNER_LIST_FILTERS
-            ]
+            filters = [list_filter(request, *field) for field in BANNER_LIST_FILTERS]
+            if category:
+                filters.append(
+                    list_filter(
+                        request, CATEGORY_SCOPE, "Category", "", [(str(category.pk), category.name)]
+                    )
+                    | {"type": "hidden"}
+                )
+            filters.append(
+                list_filter(
+                    request,
+                    "o",
+                    "Sort by",
+                    "Default order",
+                    [
+                        (f"{prefix}{change_list.list_display.index(name)}", label)
+                        for name, prefix, label in (
+                            ("banner_identity", "", "Banner name A to Z"),
+                            ("banner_identity", "-", "Banner name Z to A"),
+                            ("placement_label", "", "Placement"),
+                            ("publication_details", "", "Publication mode"),
+                        )
+                    ],
+                )
+            )
             response.context_data.update(
-                banner_placement_filter=filters[0],
-                banner_extra_filters=filters[1:],
+                list_filters=filters,
                 banner_filtered=bool(change_list.query or change_list.has_active_filters),
                 banner_add_url=add_url,
-                banner_scope=category,
-                banner_scope_parameter=CATEGORY_SCOPE,
-                banner_remove_scope_url=change_list.get_query_string(remove=[CATEGORY_SCOPE]),
-                banner_active_filters=[
-                    (label, change_list.get_query_string(remove=[field["name"]]))
-                    for field in filters
-                    for value, label in field["choices"]
-                    if value == field["selected"]
-                ],
-                banner_sort_options=[
-                    (f"{prefix}{change_list.list_display.index(name)}", label)
-                    for name, prefix, label in (
-                        ("banner_identity", "", "Banner name A to Z"),
-                        ("banner_identity", "-", "Banner name Z to A"),
-                        ("placement_label", "", "Placement"),
-                        ("publication_details", "", "Publication mode"),
-                    )
-                ],
             )
         return response
 
@@ -249,7 +247,7 @@ class BannerAdmin(admin.ModelAdmin):
         )
         change_list = reverse("admin:catalog_banner_changelist")
         add = reverse("admin:catalog_banner_add") if self.has_add_permission(request) else None
-        term = request.GET.get("q", "").strip()[:100]
+        term = request.GET.get("q", "").replace("\x00", "").strip()[:100]
         counts = {
             (row["placement"], row["placement_category_id"]): row["total"]
             for row in Banner.objects.order_by()
@@ -299,7 +297,7 @@ class BannerAdmin(admin.ModelAdmin):
             and can_lookup_banner_targets(request.user, field)
         ):
             raise PermissionDenied
-        term = request.GET.get("q", "").strip()[:100]
+        term = request.GET.get("q", "").replace("\x00", "").strip()[:100]
         page = request.GET.get("page", "1")
         page = int(page) if page.isascii() and page.isdecimal() and len(page) <= 4 else 1
         offset = (max(1, page) - 1) * 20
@@ -341,7 +339,7 @@ class BannerAdmin(admin.ModelAdmin):
         banner = get_object_or_404(Banner, pk=pk)
         if not self.has_view_permission(request, banner):
             raise PermissionDenied
-        return banner_image_response(banner, device)
+        return banner_image_response(request, banner, device)
 
     @admin.display(description="Banner", ordering="name")
     def banner_identity(self, obj):
@@ -349,6 +347,15 @@ class BannerAdmin(admin.ModelAdmin):
             '<span class="banner-list-identity"><img src="{}" width="64" height="44"'
             ' alt="" loading="lazy"><span>{}</span></span>',
             reverse("admin:catalog_banner_preview", args=[obj.pk, "desktop"]),
+            obj.name,
+        )
+
+    @admin.display(description="Actions")
+    def row_actions(self, obj):
+        return format_html(
+            '<span class="category-row-actions"><a class="management-row-button" href="{}"'
+            ' aria-label="Open {}">Open</a></span>',
+            reverse("admin:catalog_banner_change", args=[obj.pk]),
             obj.name,
         )
 

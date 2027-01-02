@@ -1,0 +1,19 @@
+{% autoescape off %}{{ message.title }}
+
+{{ message.body }}
+{% if order %}
+Order {{ order.number }}
+{% for line in lines %}{{ line.quantity_label }} x {{ line.name }}: PKR {{ line.line_total }}
+{% endfor %}Total: PKR {{ order.total }}
+{% endif %}{% if campaign.coupon %}
+Use code {{ campaign.coupon.code }} at checkout for {{ campaign.coupon.percent_label }} off.
+{% endif %}{% if campaign.offer_ends_at %}
+This offer ends on {{ campaign.offer_ends_at|date:"j M Y, g:i A" }} (Pakistan time).
+{% endif %}
+{{ message.button_label }}: {{ button_url }}
+
+Shera Store
+{% if unsubscribe_url %}
+You get this email because you asked for offers in your account.
+Stop these emails: {{ unsubscribe_url }}
+{% endif %}{% endautoescape %}

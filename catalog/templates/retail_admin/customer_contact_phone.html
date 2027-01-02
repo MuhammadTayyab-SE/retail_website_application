@@ -1,14 +1,20 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/customers.css' %}?v=1">{% endblock %}
 {% block extrahead %}{{ block.super }}{{ form.media }}{% endblock %}
+{% block bodyclass %}{{ block.super }} customer-page customer-phone-page{% endblock %}
+{% block nav-breadcrumbs %}<div class="retail-overview-header"><span>Workspace</span><span aria-hidden="true">/</span><a href="{% url 'admin:access_customerprofile_changelist' %}">Customers</a><span aria-hidden="true">/</span><a href="{{ detail_url }}">{{ customer }}</a><span aria-hidden="true">/</span><strong>Contact phone</strong></div>{% endblock %}
+{% block content_title %}<div class="retail-page-heading customer-heading"><div><h1>Contact phone</h1><p>{{ customer }}</p></div><div class="customer-actions"><a class="retail-button secondary" href="{{ detail_url }}">Back to customer</a></div></div>{% endblock %}
 {% block content %}
-<form method="post">
+<form method="post" class="retail-card customer-phone-form">
   {% csrf_token %}
-  <fieldset class="module aligned">
-    <div class="form-row">{{ form.phone.as_field_group }}</div>
-  </fieldset>
-  <div class="submit-row">
-    <a href="{{ detail_url }}">Back to customer</a>
-    <button class="button default" type="submit">Save contact phone</button>
+  {{ form.non_field_errors }}
+  <div class="customer-phone-field">
+    <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+    {{ form.phone }}
+    {{ form.phone.errors }}
+    <p>A new number shows as not verified until the customer confirms it.</p>
   </div>
+  <div class="customer-phone-actions"><button class="button default" type="submit">Save contact phone</button></div>
 </form>
 {% endblock %}

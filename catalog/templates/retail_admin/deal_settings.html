@@ -2,15 +2,14 @@
 {% load static %}
 {% block extrastyle %}
   {{ block.super }}
-  <link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=2">
-  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'catalog/admin/orders.css' %}?v=12">
+  <link rel="stylesheet" href="{% static 'catalog/admin/deals.css' %}?v=9">
 {% endblock %}
 {% block content_title %}{% endblock %}
 {% block content %}
 <div class="deal-settings">
-  {% include "retail_admin/settings_tabs.html" %}
   <div class="retail-page-heading">
-    <div><h1>Deal of the Week</h1><p>Choose how bundle deals appear on your storefront.</p></div>
+    <div><p class="retail-eyebrow">Store settings</p><h1>Deal of the Week</h1><p>Choose how bundle deals appear on your storefront.</p></div>
     {% if can_view_deals %}<a class="retail-button" href="{% url 'admin:catalog_deal_changelist' %}">Manage bundle deals</a>{% endif %}
   </div>
   <form method="post" enctype="multipart/form-data" class="retail-card orders-settings-form">

@@ -1,0 +1,9 @@
+<form method="post" action="{{ action }}" class="customer-form customer-list-form" data-live-form>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div>{{ form.name.as_field_group }}</div>
+  <div class="customer-list-form-actions">
+    <a class="customer-account-button customer-account-button--outline" data-live-shop data-list-close href="{{ cancel }}">Cancel</a>
+    <button type="submit" data-live-shop>{{ submit }}</button>
+  </div>
+</form>

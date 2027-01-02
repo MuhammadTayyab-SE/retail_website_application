@@ -243,10 +243,12 @@ class ShopTests(TestCase):
         self.assertContains(response, f"category={self.other.pk}")
         self.assertContains(response, "page=2")
         self.assertContains(response, 'aria-controls="shop-mobile-filters"')
-        self.assertContains(response, 'id="shop-mobile-query"')
-        self.assertEqual(
-            response.context["search_parameters"],
-            [("category", str(self.other.pk)), ("unit", "each")],
+        # The header search is the only one; the filters carry its text along.
+        self.assertNotContains(response, 'id="shop-mobile-query"')
+        self.assertContains(response, '<input type="hidden" name="q" value="Item">', html=True)
+        self.assertIn(
+            ("Search: Item", f"category={self.other.pk}&unit=each"),
+            response.context["applied_filters"],
         )
         second_page = self.client.get(
             reverse("shop"),

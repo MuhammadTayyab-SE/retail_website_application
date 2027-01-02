@@ -54,7 +54,7 @@ $localPassword = Read-Host 'Local database password' -AsSecureString
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', $localPassword).Password
 ```
 
-Lock pins Django 5.2.18 and dependencies. `.env.example` contains placeholders only; `manage.py` loads the checkout-local `.env` when present, without overriding process variables. Missing/blank/placeholder required values and malformed settings fail without echoing values. Secret keys need 50 characters; DEBUG is explicitly true/false; hosts exclude wildcards/ports; ports use ASCII integers 1–65535. Database names use lowercase ASCII letters/digits/underscores, begin with a letter, and have <=63 characters; system databases are rejected. Test name starts test_ and differs from development. Use synthetic local data, never production credentials/data.
+Lock pins Django 5.2.20 and dependencies. `.env.example` contains placeholders only; `manage.py` loads the checkout-local `.env` when present, without overriding process variables. Missing/blank/placeholder required values and malformed settings fail without echoing values. Secret keys need 50 characters; DEBUG is explicitly true/false; hosts exclude wildcards/ports; ports use ASCII integers 1–65535. Database names use lowercase ASCII letters/digits/underscores, begin with a letter, and have <=63 characters; system databases are rejected. Test name starts test_ and differs from development. Use synthetic local data, never production credentials/data.
 
 ## Initialize local PostgreSQL
 
@@ -221,9 +221,11 @@ and synthetic identities.
 Schedule `python manage.py send_customer_account_email` at least once a minute.
 
 Registration, verification resends and password resets queue delivery requests
-without contacting SMTP from the web request. Verification codes are then sent at
-once from a background thread, so shoppers do not wait for the worker. The worker
-sends everything else, retries failed codes and discards expired or stale requests.
+without contacting SMTP from the web request. Verification codes, password reset
+links, email change links and notices, and guest order claim links are then sent
+at once from a background thread, so shoppers do not wait for the worker. The
+worker retries failed sends and discards expired or stale requests, so schedule it
+on every server even though most emails do not need it.
 Codes and links are generated at send time, so the queue stores no plaintext
 verification or reset secrets.
 
@@ -235,8 +237,8 @@ serving this version.
 
 Existing verified customers can always sign in with their password. Keep recovery
 email available whenever customer accounts exist. The registration switch controls
-new accounts. Run `python manage.py purge_customer_auth_throttles` periodically to
-remove expired rate-limit rows. When using an HTTP proxy, configure client-IP
+new accounts. Run `python manage.py clean_up` every night to remove expired
+rate-limit rows, old sessions and sign-ups not confirmed within seven days. When using an HTTP proxy, configure client-IP
 handling at the trusted proxy/server boundary. The application uses REMOTE_ADDR
 and does not accept forwarded client addresses from arbitrary requests.
 
@@ -261,14 +263,14 @@ Run `uv sync --frozen` and apply migrations before serving the updated forms.
 The locked `phonenumberslite` package supplies international numbering metadata.
 Set **Default phone country** in **Settings Overview ? Customer authentication**.
 It starts at Pakistan. Existing international numbers keep their numbering country.
-Registration phone entry is optional. Checkout requires a valid contact number.
+Registration verifies the customer's email with a six-digit code. Checkout requires a valid contact number.
 The application stores valid submitted numbers in E.164 format. Editing a number
 does not modify historical order contacts. Existing verification history is retained.
 
 ### Guest order tracking and claims
 
 Apply checkout migration 0008. The existing `send_customer_account_email`
-worker also delivers guest tracking and claim links. Redact the token suffix on
+worker also retries guest order claim links. Redact the token suffix on
 `/track-order/confirm/` in request logs. The same scheduled cleanup command
 removes expired order challenges.
 
@@ -283,5 +285,12 @@ request through support.
 Apply checkout migration 0009. The store transfers the current browser cart
 when a verified shopper signs in, and saves the combined cart to the account.
 An expired or unavailable line is reported during transfer or reordering.
+Buy Again, for one item or a whole order, adds the items and opens checkout. Checkout
+lists anything that differs from the original order: skipped items, changed prices, or
+items that were already in the cart. If nothing can be added, the order page explains why.
 The storefront uses current prices and stock, and checkout verifies them again
 before placing the order.
+
+## Behind an HTTPS proxy
+
+Set `DJANGO_BEHIND_HTTPS_PROXY=true` only when one trusted proxy handles HTTPS. It must overwrite `X-Forwarded-Proto` on every request and add the visitor address as the last entry of `X-Forwarded-For`. Django then redirects to HTTPS, sends a one-hour HSTS header and limits sign-ins by the real visitor address. Raise `DJANGO_HSTS_SECONDS` once HTTPS is proven. Follow [the going live checklist](docs/go-live.md).

@@ -1,0 +1,6 @@
+<div class="team-field{% if wide %} team-field-wide{% endif %}{% if field.errors %} has-error{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ label|default:field.label }}{% if not field.field.required %} <span>Optional</span>{% endif %}</label>
+  {{ field }}
+  {{ field.errors }}
+  {% if field.help_text %}<div class="team-help" id="{{ field.id_for_label }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+</div>

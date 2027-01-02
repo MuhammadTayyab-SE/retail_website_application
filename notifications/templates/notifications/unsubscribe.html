@@ -1,0 +1,10 @@
+{% extends "catalog/storefront/information_page.html" %}
+{% block page_content %}
+{% if done %}
+<p>You will not get any more offers by email. We still email you about your own orders.</p>
+<p>You can turn offers on again in your account, under Notifications.</p>
+{% else %}
+<p>Do you want to stop getting offers from Shera Store by email? We will still email you about your own orders.</p>
+<form method="post" class="customer-form" data-live-form><button type="submit" data-live-shop>Stop offer emails</button></form>
+{% endif %}
+{% endblock %}

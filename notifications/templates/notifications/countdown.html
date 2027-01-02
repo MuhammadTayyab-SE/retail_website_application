@@ -1,0 +1,1 @@
+{% if ends_at %}<p class="offer-countdown" role="timer" data-ends="{{ ends_at|date:'c' }}" data-now="{% now 'c' %}">Ends <time datetime="{{ ends_at|date:'c' }}">{{ ends_at|date:"j M, g:i A" }}</time></p>{% endif %}
