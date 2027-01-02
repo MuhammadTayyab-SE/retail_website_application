@@ -70,6 +70,9 @@
     const body = element('div', 'campaign-popup-body');
     const title = element('h2', '', campaign.title);
     title.id = 'campaign-popup-title';
+    // Start reading at the message instead of at the close button.
+    title.tabIndex = -1;
+    title.autofocus = true;
     body.append(title, element('p', '', campaign.message));
     if (campaign.code) {
       const coupon = element('div', 'campaign-popup-coupon');

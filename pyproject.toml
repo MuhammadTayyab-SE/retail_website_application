@@ -5,6 +5,7 @@ description = "Reusable grocery ecommerce foundation"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "authlib>=1.7,<2",
+    "cryptography>=45",
     "Django>=5.2.20,<5.3",
     "phonenumberslite>=9,<10",
     "pillow>=13,<14",

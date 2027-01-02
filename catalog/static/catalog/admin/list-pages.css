@@ -151,6 +151,10 @@
   .list-cards tbody tr:has([data-label=Status],.field-active_status) > :is([data-card=title],.field-name) { margin-right:112px; }
   .retail-admin #content .list-cards tbody tr:has([data-card=title],.field-name) > :is([data-label=Status],.field-active_status) { position:absolute; top:22px; right:14px; max-width:130px; text-align:right; }
   .list-cards tbody tr:has([data-card=title],.field-name) > :is([data-label=Status],.field-active_status)::before { content:none!important; }
+  /* A start or end time needs more room than the corner has. */
+  .list-cards tbody tr:has(.offer-window) > [data-card=title] { margin-right:0; }
+  .retail-admin #content .list-cards tbody tr:has([data-card=title]):has(.offer-window) > [data-label=Status] { position:static; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; grid-column:1/-1; max-width:none; text-align:left; }
+  .retail-admin #content .list-cards tbody tr [data-label=Status]:has(.offer-window) small { margin-top:0; }
   .list-cards tbody :is([data-card=actions],.field-edit_category) { grid-column:1/-1; grid-row:auto; border-top:1px solid #eef1f4!important; padding-top:10px!important; }
   .retail-admin #content .list-cards :is(.management-row-button:not([data-icon]),.stock-action-link:not([data-icon]),.orders-row-actions a) { height:40px; min-height:40px; padding:0 13px; }
   .retail-admin #content .list-cards :is([data-icon],#changelist #result_list .field-edit_category .category-icon-button) { width:42px; min-width:42px; height:40px; min-height:40px; }

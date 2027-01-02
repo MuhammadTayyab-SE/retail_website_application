@@ -226,8 +226,8 @@ class DealAdmin(admin.ModelAdmin):
                 "fields": (
                     ("name", "slug"),
                     "description",
-                    "display_order",
                     ("starts_at", "ends_at"),
+                    "display_order",
                     "is_active",
                     "show_on_homepage",
                 )

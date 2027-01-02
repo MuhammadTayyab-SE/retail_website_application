@@ -193,6 +193,12 @@ class DeviceTests(TestCase):
         self.assertEqual(self.post("push-test").status_code, 200)
         self.assertEqual(OutgoingMessage.objects.get().user, worker)
 
+    def test_the_account_page_works_without_any_notification(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("customer:notifications"), secure=True)
+        self.assertContains(response, "data-push-toggle")
+        self.assertContains(response, "Updates about your orders will appear here.")
+
     def test_service_worker_and_manifests(self):
         response = self.client.get("/service-worker.js", secure=True)
         self.assertEqual(response["Content-Type"], "text/javascript")

@@ -1,6 +1,6 @@
 {% extends "admin/change_form.html" %}
 {% load admin_urls static %}
-{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=6"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1"><link rel="stylesheet" href="{% static 'catalog/admin/customers.css' %}?v=1">{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'catalog/admin/list-pages.css' %}?v=7"><link rel="stylesheet" href="{% static 'catalog/order-status.css' %}?v=1"><link rel="stylesheet" href="{% static 'catalog/admin/customers.css' %}?v=1">{% endblock %}
 {% block bodyclass %}{{ block.super }} customer-page{% endblock %}
 {% block nav-breadcrumbs %}{% url 'admin:access_customerprofile_changelist' as list_url %}<div class="retail-overview-header"><span>Workspace</span><span aria-hidden="true">/</span><a href="{% add_preserved_filters list_url %}">Customers</a><span aria-hidden="true">/</span><strong>{{ customer }}</strong></div>{% endblock %}
 {% block content_title %}{% url 'admin:access_customerprofile_changelist' as list_url %}

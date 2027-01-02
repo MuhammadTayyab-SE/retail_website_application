@@ -9,13 +9,13 @@
 .campaign-popup::backdrop { background:rgb(15 30 26 / 55%); }
 .campaign-popup-image { display:block; width:100%; height:200px; object-fit:contain; background:#f4f8f6; }
 .campaign-popup-body { padding:30px 28px 28px; text-align:center; }
-.campaign-popup h2 { margin:0 24px 10px; font-size:25px; line-height:1.25; overflow-wrap:anywhere; }
+.campaign-popup h2 { margin:0 34px 10px; outline:0; font-size:25px; line-height:1.25; overflow-wrap:anywhere; }
 .campaign-popup p { margin:0 0 18px; font-size:16px; line-height:1.55; overflow-wrap:anywhere; }
 .campaign-popup button.campaign-popup-close { position:absolute; top:8px; right:8px; z-index:1; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:rgb(255 255 255 / 90%); color:#33444f; font-size:26px; line-height:1; }
 .campaign-popup button.campaign-popup-close:hover { background:#e8efec; color:#1d2b36; }
 .campaign-popup-coupon { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 18px; padding:12px 14px; border:2px dashed #1b8057; border-radius:12px; background:#f1f9f5; text-align:left; }
 .campaign-popup-coupon strong { display:block; font-size:19px; letter-spacing:.04em; overflow-wrap:anywhere; }
-.campaign-popup-coupon small { display:block; margin-top:2px; color:#42545f; font-size:13px; }
+.campaign-popup-coupon small { display:block; margin-top:2px; color:#42545f; font-size:13px; line-height:1.45; }
 .campaign-popup button.campaign-popup-copy { flex:none; min-height:44px; padding:0 14px; border:1px solid #1b8057; border-radius:8px; background:#fff; color:#14633f; font-size:14px; font-weight:700; }
 .campaign-popup button.campaign-popup-copy:hover { background:#dff2e9; color:#14633f; }
 .campaign-popup a.campaign-popup-link { display:flex; align-items:center; justify-content:center; min-height:50px; padding:0 18px; border-radius:10px; background:#1b8057; color:#fff; font-size:16px; font-weight:700; text-decoration:none; }

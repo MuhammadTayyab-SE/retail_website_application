@@ -17,7 +17,7 @@
 .coupon-active-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 16px; border:1px solid var(--border); border-radius:9px; }
 .coupon-active-row label { padding:0; color:var(--text); font-size:13px; font-weight:650; }
 .coupon-active-row p { margin:4px 0 0; }
-.coupon-schedule { margin-top:18px; }
+.coupon-form .coupon-schedule { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); margin-top:18px; }
 @media(prefers-reduced-motion:reduce){ .retail-admin .coupon-switch,.retail-admin .coupon-switch::before { transition:none; } }
 @media(max-width:760px){
   .coupon-form .brand-editor-body { grid-template-columns:minmax(0,1fr); gap:24px; padding:20px; }

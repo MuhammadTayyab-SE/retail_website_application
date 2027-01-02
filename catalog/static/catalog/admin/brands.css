@@ -9,6 +9,7 @@
 .brand-field > label,.brand-field-label { display:block; margin-bottom:9px; color:#344a60; font-size:12px; font-weight:650; }
 .retail-admin .brand-field input:not([type=checkbox]),.retail-admin .brand-field :is(select,textarea) { width:100%; max-width:none; min-height:44px; padding:12px 13px; border:1px solid var(--border); border-radius:9px; background:var(--card-bg); color:var(--text); }
 .brand-field textarea { resize:vertical; }
+.retail-admin .brand-field select { height:46px; padding-block:0; }
 .brand-field .errorlist { margin:8px 0 0; padding:0; list-style:none; font-size:12px; }
 .retail-admin .brand-field-error input:not([type=checkbox]),.retail-admin .brand-field-error :is(select,textarea) { border-color:var(--error); }
 .brand-field-hint,.brand-upload-note { color:var(--muted); font-size:11px; line-height:1.6; margin:8px 0 0; }
