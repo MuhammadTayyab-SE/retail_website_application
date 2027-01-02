@@ -6,7 +6,7 @@
                 <div class="elementor-widget-container">
                     {% include 'catalog/home02/dynamic/banner.html' with banner=banners.home_featured_sidebar.0 frame="retail-banner-feature" %}              </div>
                 </div>
-                <div class="elementor-element elementor-element-7fe13bc homepage-desktop-product-list elementor-invisible elementor-widget elementor-widget-rt-title" data-id="7fe13bc" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
+                {% if best_selling_products or query or selected %}<div class="elementor-element elementor-element-7fe13bc homepage-desktop-product-list elementor-invisible elementor-widget elementor-widget-rt-title" data-id="7fe13bc" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">
                 <div class="elementor-widget-container">
                     <div class="rt-section-title style1">
     <div class="title-holder">
@@ -21,6 +21,7 @@
 {% include 'catalog/home02/dynamic/best-selling.html' %}
 </div><!-- .rtsb-row --><div class="rtsb-elements-loading rtsb-ball-clip-rotate"><div></div></div></div><!-- .rtsb-elementor-container -->              </div>
                 </div>
+                {% endif %}
                 </div>
         <div class="elementor-element elementor-element-dd67aff e-con-full e-flex e-con e-child" data-id="dd67aff" data-element_type="container" data-e-type="container">
                 <div class="elementor-element elementor-element-aff6cad elementor-invisible elementor-widget elementor-widget-rt-title" data-id="aff6cad" data-element_type="widget" data-e-type="widget" data-widget_type="rt-title.default">

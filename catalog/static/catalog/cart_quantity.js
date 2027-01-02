@@ -13,7 +13,7 @@
   const step = unit => unit === 'kg' ? 1 : ticksPerUnit;
   const number = ticks => ticks / ticksPerUnit;
   const text = ticks => String(number(ticks));
-  const label = (value, unit) => unit === 'kg' ? `${value} kg` : String(value);
+  const label = (value, unit) => unit === 'kg' ? `${value} kg` : `${value} each`;
   const limit = (value, unit) => Math.min(ticks(value, unit) ?? maximum, maximum);
   function weightLabel(amount) {
     const kilograms = Math.floor(amount / ticksPerUnit);

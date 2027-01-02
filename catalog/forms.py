@@ -81,9 +81,18 @@ class BrandForm(forms.ModelForm):
         fields = ["name", "description", "is_active", "logo"]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
+            "is_active": forms.CheckboxInput(
+                attrs={"role": "switch", "class": "category-boolean-switch"}
+            ),
             "logo": BrandLogoInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
         }
-        help_texts = {"logo": "Optional JPEG, PNG or WebP, up to 8 MB."}
+        help_texts = {
+            "is_active": (
+                "Allow this brand to be chosen for new products. "
+                "Products that already use it keep it."
+            ),
+            "logo": "Optional JPEG, PNG or WebP, up to 8 MB.",
+        }
 
     def clean_logo(self):
         return validate_photo_upload(self.cleaned_data.get("logo"))
@@ -305,6 +314,11 @@ class ProductForm(StockSettingsForm):
             self.fields["inventory_type"].initial = Product.InventoryType.EACH
             if not self._creating:
                 self.fields["inventory_type"].disabled = True
+                if not self.instance.inventory_type:
+                    # Older products have no saved type; show how they are sold.
+                    self.fields["inventory_type"].choices = [
+                        ("", self.variant.get_inventory_unit_display().capitalize())
+                    ]
         if "unit" in self.fields and (
             self.instance.inventory_type
             or (self._creating and self.data.get("inventory_type") in Product.InventoryType.values)

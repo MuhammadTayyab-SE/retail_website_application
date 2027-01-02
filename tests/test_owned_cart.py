@@ -89,6 +89,45 @@ class OwnedCartTests(TestCase):
         self.assertContains(response, "original option is unavailable")
         self.assertEqual(CustomerCart.objects.get().items[0]["quantity"], "1")
 
+    def buy_again(self, order):
+        url = reverse("customer:buy-again", args=[order.public_id])
+        redirect_response = self.client.post(url, secure=True)
+        location = redirect_response["Location"]
+        return location, self.client.get(location, secure=True)
+
+    def test_buy_again_opens_checkout_without_a_notice_when_nothing_changed(self):
+        location, response = self.buy_again(self.make_order(quantity=2))
+        self.assertEqual(location, reverse("checkout"))
+        self.assertNotContains(response, "checkout-messages")
+        self.assertEqual(CustomerCart.objects.get().items, [{"id": self.line_id, "quantity": "2"}])
+
+    def test_buy_again_reports_changed_price_and_existing_cart_items_at_checkout(self):
+        order = self.make_order()
+        self.post_cart({"version": 0, "items": [{"id": self.line_id, "quantity": "2"}]})
+        ProductVariant.objects.filter(pk=self.variant.pk).update(sale_price="65.00")
+        location, response = self.buy_again(order)
+        self.assertEqual(location, reverse("checkout"))
+        self.assertContains(response, "has changed from PKR 75.00 to PKR 65.00.")
+        self.assertContains(response, "Your cart already had items in it.")
+        self.assertEqual(CustomerCart.objects.get().items, [{"id": self.line_id, "quantity": "3"}])
+
+    def test_buy_again_reports_skipped_items_at_checkout(self):
+        order = self.make_order()
+        item = order.items.get()
+        item.pk, item.variant, item.name, item.sku = None, None, "Retired milk", "RETIRED"
+        item.save()
+        location, response = self.buy_again(order)
+        self.assertEqual(location, reverse("checkout"))
+        self.assertContains(response, "Retired milk could not be added.")
+        self.assertNotContains(response, "Your cart already had items in it.")
+
+    def test_buy_again_stays_on_the_order_when_nothing_can_be_added(self):
+        order = self.make_order(quantity=8)
+        location, response = self.buy_again(order)
+        self.assertEqual(location, reverse("customer:order-detail", args=[order.public_id]))
+        self.assertContains(response, "Checkout milk could not be added.")
+        self.assertEqual(CustomerCart.objects.get().items, [])
+
     def test_checkout_removes_only_purchased_quantity_from_owned_cart(self):
         self.post_cart({"version": 0, "items": [{"id": self.line_id, "quantity": "3"}]})
         self.make_order(quantity=2)

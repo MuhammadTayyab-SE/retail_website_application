@@ -1,0 +1,45 @@
+{% with variant=entry.variant product=entry.product return_url=request.get_full_path %}
+<article class="customer-list-item">
+  {% include 'catalog/storefront/account_list_photo.html' with variant=entry.display_option only %}
+  <div class="customer-list-item-text">
+    <h3>{% if entry.visible %}<a data-live-shop href="{% url 'product-detail' product.pk %}">{{ product.name }}</a>{% else %}{{ product.name }}{% endif %}</h3>
+    {% if not entry.visible or variant and not variant.is_active %}
+      <span class="customer-account-badge customer-list-badge--red">Unavailable</span>
+    {% elif variant %}
+      <p>{{ variant.label }} &middot; PKR {{ variant.selling_price|floatformat:2 }}</p>
+      {% if not variant.available_stock %}<span class="customer-account-badge customer-list-badge--red">Out of stock</span>{% endif %}
+      {% if product.available_options|length > 1 %}<a class="customer-list-link" data-live-shop href="{% url 'customer:list-item-edit' shopping_list.pk entry.pk %}">Change option</a>{% endif %}
+    {% else %}
+      <p>No option chosen yet</p>
+    {% endif %}
+  </div>
+  <div class="customer-list-item-controls">
+    {% if entry.visible %}
+      {% if variant and variant.is_active %}
+        <form method="post" action="{% url 'customer:list-item-quantity' shopping_list.pk entry.pk %}" class="customer-list-quantity" data-live-form data-list-quantity>
+          {% csrf_token %}<input type="hidden" name="next" value="{{ return_url }}">
+          {# The first submit button handles Enter, so it must not change the quantity. #}
+          <button type="submit" data-live-shop hidden></button>
+          <button type="submit" name="step" value="down" data-live-shop aria-label="Decrease quantity of {{ product.name }}">&minus;</button>
+          <input type="number" name="quantity" value="{{ entry.quantity_text }}" min="{% if variant.inventory_unit == 'kg' %}0.01{% else %}1{% endif %}" step="{% if variant.inventory_unit == 'kg' %}0.01{% else %}1{% endif %}" required aria-label="Quantity of {{ product.name }}">
+          {% if variant.inventory_unit == 'kg' %}<span>kg</span>{% endif %}
+          <button type="submit" name="step" value="up" data-live-shop aria-label="Increase quantity of {{ product.name }}">+</button>
+        </form>
+        {% if variant.available_stock %}
+          <form method="post" action="{% url 'customer:list-item-to-cart' shopping_list.pk entry.pk %}" class="customer-form" data-live-form>
+            {% csrf_token %}<input type="hidden" name="next" value="{{ return_url }}">
+            <button type="submit" class="customer-list-secondary" data-live-shop aria-label="Add {{ product.name }} to cart">Add to cart</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <a class="customer-account-button customer-account-button--outline" data-live-shop href="{% url 'customer:list-item-edit' shopping_list.pk entry.pk %}">Choose option</a>
+      {% endif %}
+    {% endif %}
+  </div>
+  <form method="post" action="{% url 'customer:list-item-remove' shopping_list.pk entry.pk %}" class="customer-list-remove" data-live-form>
+    {% csrf_token %}<input type="hidden" name="next" value="{{ return_url }}">
+    <button type="submit" data-live-shop title="Remove" aria-label="Remove {{ product.name }}">{% include 'catalog/storefront/account_icon.html' with icon='close' only %}</button>
+  </form>
+  <p class="customer-list-item-error" role="alert" hidden></p>
+</article>
+{% endwith %}

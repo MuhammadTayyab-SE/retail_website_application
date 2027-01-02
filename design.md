@@ -25,7 +25,7 @@ Use green for the primary action, a bordered treatment for secondary actions, an
 
 ## Retail Admin
 
-- Keep the shared sidebar, top bar, breadcrumbs, and mobile navigation. Use the existing collapsible menu groups. Storefront banners and announcements belong under **Settings**.
+- Keep the shared sidebar, top bar, breadcrumbs, and mobile navigation. Group menu links by category in `config/admin_menu.py`: **Catalog**, **Inventory**, **Orders**, **Marketing** (banners, announcements, Deal of the Week, bundle deals and coupons), **Customers**, **Reports**, and **Team & security**. The Settings page repeats the links that change how the store works, grouped in panels.
 - Use one page heading and a short description when it helps someone complete the task. Put the primary page action near the heading or with the existing save controls. Match existing card styles and field spacing.
 - Place labels above fields in standard forms. Use on/off switches for independent settings such as active status and sale activation. Use checkboxes for selection tasks such as selecting rows for a bulk action. Preserve keyboard focus, accessible labels, Django validation, and submitted values.
 - Keep the four product editor steps in order **Basic Info**, **Variants**, **Photos**, and **Availability**. Stack the live preview below the form on smaller screens. Use the compact option, SKU, and price row for variants, with stock and other configuration in the existing sections.

@@ -1,0 +1,6 @@
+<section class="list-stats" aria-label="{{ label }}">
+  {% for stat in stats %}<{% if stat.url %}a href="{{ stat.url }}"{% if stat.selected %} aria-current="true"{% endif %}{% else %}div{% endif %} class="list-stat">
+    <svg class="{{ stat.icon }}" aria-hidden="true" viewBox="0 0 24 24">{% if stat.icon == "active" %}<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>{% elif stat.icon == "inactive" %}<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6m4-6v6"/>{% elif stat.icon == "total" %}<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>{% elif stat.icon == "sale" %}<path d="M20 13 13 20 3 10V3h7z"/><circle cx="7.5" cy="7.5" r="1"/>{% elif stat.icon == "home" %}<path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/>{% else %}<path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>{% endif %}</svg>
+    <span>{{ stat.label }}<strong>{{ stat.value }}</strong></span>
+  </{% if stat.url %}a{% else %}div{% endif %}>{% endfor %}
+</section>

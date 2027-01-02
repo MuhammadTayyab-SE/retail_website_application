@@ -2,7 +2,7 @@
 
 {% block page_content %}
   {% if policy_content %}
-  <div class="storefront-policy-page__content">{{ policy_content|linebreaks }}</div>
+  <div class="storefront-policy-page__content">{{ policy_content }}</div>
   {% else %}
   <p class="storefront-policy-page__unpublished" role="status">This policy has not been published yet.</p>
   {% endif %}

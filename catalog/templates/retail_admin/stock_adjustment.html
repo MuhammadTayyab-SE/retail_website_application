@@ -1,17 +1,31 @@
 {% extends "admin/base_site.html" %}
 {% block bodyclass %}{{ block.super }} retail-product-form{% endblock %}
 {% block content_title %}
-<div class="product-form-heading">
-  <div><h1>Adjust stock</h1><p>{{ variant.product.name }} · {{ variant.label }} · {{ variant.sku }} · {{ variant.available_stock|floatformat:"-2" }} {{ variant.stock_unit }} available</p></div>
+<div class="product-form-heading stock-form-heading">
+  <div>
+    <p class="retail-eyebrow">Inventory</p>
+    <h1>Adjust stock</h1>
+    <p>{{ variant.product.name }} · {{ variant.label }} · {{ variant.sku }}</p>
+  </div>
   <a class="product-form-close" href="{% url 'admin:catalog_stock_history' variant.pk %}" aria-label="Back to stock history">&times;</a>
 </div>
 {% endblock %}
 {% block content %}
 <div id="content-main">
-  <form method="post" class="product-stock-form">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <div class="product-form-actions"><a class="retail-button secondary" href="{% url 'admin:catalog_stock_history' variant.pk %}">Cancel</a><button class="retail-button" type="submit">Record adjustment</button></div>
-  </form>
+  <section class="retail-card stock-adjust-card">
+    <div class="stock-adjust-summary">
+      <div><span class="stock-meta-label">Available</span><strong>{{ variant.available_stock|floatformat:"-2" }} {{ variant.stock_unit }}</strong></div>
+      <div><span class="stock-meta-label">On hand</span><strong>{{ variant.inventory_balance.on_hand|default_if_none:0|floatformat:"-2" }} {{ variant.stock_unit }}</strong></div>
+      <div><span class="stock-meta-label">Reserved</span><strong>{{ variant.inventory_balance.reserved|default_if_none:0|floatformat:"-2" }} {{ variant.stock_unit }}</strong></div>
+    </div>
+    <form method="post" class="product-stock-form stock-adjust-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="product-form-actions">
+        <a class="retail-button secondary" href="{% url 'admin:catalog_stock_history' variant.pk %}">Cancel</a>
+        <button class="retail-button" type="submit">Record adjustment</button>
+      </div>
+    </form>
+  </section>
 </div>
 {% endblock %}

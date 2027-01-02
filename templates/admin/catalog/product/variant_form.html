@@ -55,4 +55,4 @@
   </section>
 </form>
 {% endblock %}
-{% block extrabody %}{{ block.super }}<script>{% include 'catalog/product_photo_script.html' %}</script>{% endblock %}
+{% block extrabody %}{{ block.super }}<script nonce="{{ request.csp_nonce }}">{% include 'catalog/product_photo_script.html' %}</script>{% endblock %}

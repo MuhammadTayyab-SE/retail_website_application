@@ -1,6 +1,7 @@
 """Order tracking inside the existing retailer administration workspace."""
 
 import csv
+import re
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 from io import StringIO
@@ -20,6 +21,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -28,6 +30,7 @@ from access.models import AuditEvent
 from catalog.models import StorefrontSettings
 from checkout.fulfilment import (
     FAILED_ORDER_STATUSES,
+    NOT_SOLD_STATUSES,
     ORDER_STATUSES,
     PRE_DISPATCH_CANCELLATION_STATUSES,
     STATUS_PATHS,
@@ -59,7 +62,6 @@ DISTANCE_REVIEW = Q(status="delivery_review") | Q(
     policy_snapshot__distance_verification="manual",
     policy_snapshot__delivery_radius_km__isnull=False,
 ) & ~Q(policy_snapshot__delivery_radius_km=None)
-CASH_COLLECTION_CLOSED_STATUSES = {"cancelled", "rejected", "returned"}
 QUEUE_FILTERS = {
     "fulfillment": Q(
         status__in=["placed", "confirmed", "processing", "ready_for_dispatch", "ready_for_pickup"]
@@ -75,7 +77,7 @@ QUEUE_FILTERS = {
             *FAILED_ORDER_STATUSES,
         ]
     ),
-    "payments": Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
+    "payments": Q(payment_status="unpaid") & ~Q(status__in=NOT_SOLD_STATUSES),
     "attention": DISTANCE_REVIEW | Q(status__in=FAILED_ORDER_STATUSES | {"cancelled", "rejected"}),
 }
 STORE_TIMEZONE = ZoneInfo("Asia/Karachi")
@@ -240,7 +242,7 @@ class OrderStatusForm(forms.Form):
 
 class CashCollectionForm(forms.Form):
     expected_payment_status = forms.CharField(widget=forms.HiddenInput, initial="unpaid")
-    confirmed = forms.BooleanField(label="I confirm this cash payment was received.")
+    confirmed = forms.BooleanField(label="I confirm this payment was received.")
 
 
 class InternalNoteForm(forms.Form):
@@ -264,6 +266,12 @@ class OrderSettingsForm(forms.ModelForm):
         fields = [
             "enabled",
             "cash_on_delivery",
+            "bank_transfer_enabled",
+            "bank_name",
+            "bank_account_title",
+            "bank_account_number",
+            "bank_iban",
+            "bank_instructions",
             "minimum_order",
             "delivery_fee",
             "free_delivery_threshold",
@@ -281,6 +289,12 @@ class OrderSettingsForm(forms.ModelForm):
         labels = {
             "enabled": "Enable checkout",
             "cash_on_delivery": "Allow cash on delivery / pickup",
+            "bank_transfer_enabled": "Allow bank transfer",
+            "bank_name": "Bank name",
+            "bank_account_title": "Account title",
+            "bank_account_number": "Account number",
+            "bank_iban": "IBAN (optional)",
+            "bank_instructions": "Transfer instructions (optional)",
             "minimum_order": "Minimum delivery order (PKR)",
             "delivery_fee": "Delivery fee (PKR)",
             "free_delivery_threshold": "Free delivery from (PKR)",
@@ -293,6 +307,14 @@ class OrderSettingsForm(forms.ModelForm):
         }
         help_texts = {
             "free_delivery_threshold": "Leave blank to disable the free-delivery promotion.",
+            "bank_transfer_enabled": (
+                "Customers choosing bank transfer see the bank details below and must "
+                "enter a transaction ID before placing the order."
+            ),
+            "bank_instructions": (
+                "Shown below the bank details on checkout, for example payment steps "
+                "or cut-off times."
+            ),
             "delivery_radius_km": (
                 "Driving-distance limit in km. Addresses are checked manually "
                 "until a routing provider is configured."
@@ -303,7 +325,10 @@ class OrderSettingsForm(forms.ModelForm):
                 "Saved labels keep their own return address for reprints."
             ),
         }
-        widgets = {"return_address": forms.Textarea(attrs={"rows": 3})}
+        widgets = {
+            "return_address": forms.Textarea(attrs={"rows": 3}),
+            "bank_instructions": forms.Textarea(attrs={"rows": 3}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -314,6 +339,12 @@ class OrderSettingsForm(forms.ModelForm):
         for name in ("delivery_fee", "minimum_order", "free_delivery_threshold"):
             self.fields[name].validators.append(MinValueValidator(0))
             self.fields[name].widget.attrs["min"] = 0
+        for name, field in self.fields.items():
+            if isinstance(field, forms.BooleanField):
+                field.widget.attrs.update({"role": "switch", "class": "orders-boolean-switch"})
+            if field.help_text and self.auto_id:
+                help_id = f"{self.auto_id % name}_helptext"
+                field.widget.attrs.setdefault("aria-describedby", help_id)
 
     def clean_allowed_cities(self):
         cities = list(
@@ -370,7 +401,10 @@ def _filtered_orders(request, section):
                 KT("contact__last_name"),
                 output_field=CharField(),
             ),
-        ).filter(
+        )
+        # Phones are stored like +923011112222, but staff type them like 0301 1112222.
+        phone = re.sub(r"[ ().+-]", "", term).lstrip("0")
+        orders = orders.filter(
             Q(
                 reference__icontains=term.upper()
                 .removeprefix("SHR-")
@@ -379,8 +413,9 @@ def _filtered_orders(request, section):
             )
             | Q(customer_name__icontains=term)
             | Q(contact__email__icontains=term)
-            | Q(contact__phone__icontains=term)
+            | (Q(contact__phone__icontains=phone) if phone.isdecimal() else Q())
             | Q(address__city__icontains=term)
+            | Q(coupon_snapshot__code__icontains=term)
         )
     for field, name in (
         ("status", "status"),
@@ -404,16 +439,19 @@ def _order_summary(orders):
         paid=Count("pk", filter=Q(payment_status="paid")),
         unpaid=Count(
             "pk",
-            filter=Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
+            filter=Q(payment_status="unpaid") & ~Q(status__in=NOT_SOLD_STATUSES),
         ),
         review=Count("pk", filter=DISTANCE_REVIEW),
         failed=Count("pk", filter=Q(status__in=FAILED_ORDER_STATUSES)),
         cancelled=Count("pk", filter=Q(status="cancelled")),
         cod=Count("pk", filter=Q(payment_method="cod")),
-        amount=Sum("total", filter=~Q(status="cancelled"), default=Decimal("0.00")),
+        amount=Sum("total", filter=~Q(status__in=NOT_SOLD_STATUSES), default=Decimal("0.00")),
+        coupon_discount=Sum(
+            "coupon_discount", filter=~Q(status__in=NOT_SOLD_STATUSES), default=Decimal("0.00")
+        ),
         unpaid_amount=Sum(
             "total",
-            filter=Q(payment_status="unpaid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES),
+            filter=Q(payment_status="unpaid") & ~Q(status__in=NOT_SOLD_STATUSES),
             default=Decimal("0.00"),
         ),
         paid_amount=Sum("total", filter=Q(payment_status="paid"), default=Decimal("0.00")),
@@ -425,7 +463,7 @@ def _order_summary(orders):
 def _order_queue(orders, section, payment):
     queue = QUEUE_FILTERS.get(section, Q())
     if section == "payments" and payment == "paid":
-        queue = Q(payment_status="paid") & ~Q(status__in=CASH_COLLECTION_CLOSED_STATUSES)
+        queue = Q(payment_status="paid") & ~Q(status__in=NOT_SOLD_STATUSES)
     return orders.filter(queue)
 
 
@@ -455,22 +493,52 @@ def orders_dashboard(request, section="all"):
     params.pop("page", None)
     params.pop("order", None)
     params.pop("section", None)
+    export_params = params.copy()
+    export_params["section"] = section
+    presets = {"all": "All time", "today": "Today", "7": "Last 7 days", "30": "Last 30 days"}
+    quick = params.get("quick")
+    if quick not in presets:
+        dated = any(params.get(name) for name in ("start", "end", "on"))
+        quick = "custom" if dated else "all"
     quick_ranges = []
-    for value, label in [
-        ("all", "All time"),
-        ("today", "Today"),
-        ("7", "Last 7 days"),
-        ("30", "Last 30 days"),
-    ]:
+    for value, label in presets.items():
         quick_params = params.copy()
         quick_params["quick"] = value
         quick_ranges.append(
             {
                 "label": label,
                 "query": quick_params.urlencode(),
-                "active": request.GET.get("quick", "all" if not request.GET else "custom") == value,
+                "active": quick == value,
             }
         )
+    filter_chips = []
+    if form.is_valid():
+        values = form.cleaned_data
+        dates = ""
+        if quick == "custom":
+            start, end = (
+                date_format(values[name], "j M Y") if values[name] else ""
+                for name in ("start", "end")
+            )
+            if start and end:
+                dates = start if start == end else f"{start} to {end}"
+            else:
+                dates = f"From {start}" if start else f"Until {end}"
+        elif quick != "all":
+            dates = presets[quick]
+        for names, label in (
+            (("q",), values["q"] and f"Search: {values['q']}"),
+            (("quick", "date_mode", "start", "end", "on"), dates),
+            *(
+                ((name,), values[name] and dict(form.fields[name].choices)[values[name]])
+                for name in ("status", "fulfillment", "payment")
+            ),
+        ):
+            if label:
+                others = params.copy()
+                for name in names:
+                    others.pop(name, None)
+                filter_chips.append({"label": label, "url": f"{request.path}?{others.urlencode()}"})
     activity = []
     if section in {"overview", "reports"}:
         end = form.cleaned_data.get("end") if form.is_valid() else None
@@ -529,6 +597,9 @@ def orders_dashboard(request, section="all"):
             "filters": form,
             "order_page": page,
             "filter_query": params.urlencode(),
+            "export_query": export_params.urlencode(),
+            "filter_chips": filter_chips,
+            "filter_count": len(filter_chips) - bool(params.get("q")) if filter_chips else 0,
             "order_counts": counts,
             "quick_ranges": quick_ranges,
             "activity": activity,
@@ -574,6 +645,11 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
             revision = _latest_order_status_event(order)
         status_form.fields["expected_status_event"].initial = revision
     for event in events:
+        if event.action == "order_placed" or (order.user_id and event.actor_id == order.user_id):
+            name = f"{order.contact.get('first_name', '')} {order.contact.get('last_name', '')}"
+            event.actor_label = f"{name.strip()} ({'customer' if event.actor_id else 'guest'})"
+        else:
+            event.actor_label = event.actor_name or "Store staff"
         event.summary = (
             (
                 "Status: "
@@ -582,6 +658,8 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
             if event.action in {"status_change", "order_placed"}
             else "Cash payment collected"
             if event.action == "cash_collected"
+            else "Payment confirmed"
+            if event.action == "payment_confirmed"
             else (
                 "Delivery address corrected"
                 if event.details.get("delivery_address")
@@ -611,9 +689,9 @@ def _detail_context(request, order, form=None, payment_form=None, note_form=None
         "note_form": note_form if note_form is not None else InternalNoteForm(),
         "can_change_orders": request.user.has_perm("checkout.change_order"),
         "can_collect_cash": request.user.has_perm("checkout.change_order")
-        and order.payment_method == "cod"
+        and order.payment_method in {"cod", "bank_transfer"}
         and order.payment_status == "unpaid"
-        and order.status not in CASH_COLLECTION_CLOSED_STATUSES,
+        and order.status not in NOT_SOLD_STATUSES,
         "order_activity": events,
         "can_update_order": request.user.has_perm("checkout.change_order")
         and bool(status_form.fields["status"].choices),
@@ -734,22 +812,28 @@ def order_payment(request, object_id):
     if stale:
         form.add_error(None, "Payment changed since you opened this order. Reload its details.")
     if (
-        order.payment_method != "cod"
+        order.payment_method not in {"cod", "bank_transfer"}
         or order.payment_status != "unpaid"
-        or order.status in CASH_COLLECTION_CLOSED_STATUSES
+        or order.status in NOT_SOLD_STATUSES
     ):
-        form.add_error(None, "Only an unpaid cash order can be marked collected here.")
+        form.add_error(None, "Only an unpaid order can be marked as paid here.")
     if valid and not form.errors:
         order.payment_status = "paid"
         order.save(update_fields=["payment_status"])
+        action = "cash_collected" if order.payment_method == "cod" else "payment_confirmed"
         record(
-            "cash_collected",
+            action,
             "checkout.order",
             order.pk,
-            details={"from": "unpaid", "to": "paid", "amount": str(order.total)},
+            details={
+                "from": "unpaid",
+                "to": "paid",
+                "amount": str(order.total),
+                "payment_method": order.payment_method,
+            },
             request=request,
         )
-        messages.success(request, f"Cash collection recorded for {order.number}.")
+        messages.success(request, f"Payment recorded for {order.number}.")
         return redirect("admin:order-detail", object_id=order.public_id)
     return TemplateResponse(
         request,
@@ -809,6 +893,8 @@ def orders_export(request):
                 "Method",
                 "Fulfillment",
                 "Total (PKR)",
+                "Coupon",
+                "Coupon discount (PKR)",
             ]
         )
         yield output.getvalue()
@@ -824,6 +910,8 @@ def orders_export(request):
                 order.payment_method,
                 order.delivery_method,
                 str(order.total),
+                order.coupon_snapshot.get("code", ""),
+                str(order.coupon_discount),
             ]
             # Prefix formula-like user input so spreadsheet software treats it as text.
             writer.writerow(

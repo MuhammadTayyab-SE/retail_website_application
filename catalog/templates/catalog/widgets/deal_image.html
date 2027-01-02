@@ -1,0 +1,2 @@
+{% if widget.is_initial %}<a class="deal-image-preview" href="{{ preview_url }}" target="_blank" rel="noopener"><img src="{{ preview_url }}" alt="Current image" width="96"></a>{% if not widget.required %}<span class="deal-image-remove"><input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}><label for="{{ widget.checkbox_id }}">Remove image</label></span>{% endif %}{% endif %}
+<input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>

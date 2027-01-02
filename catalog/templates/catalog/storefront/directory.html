@@ -1,16 +1,9 @@
 {% extends "catalog/storefront/information_page.html" %}
+{% load static %}
 {% block extra_head %}
   {{ block.super }}
   {% if page_title == "About Us" or page_title == "Contact Us" %}
-    <style>
-      #page.site {
-        display: flex;
-        flex-direction: column;
-        min-height: 100vh;
-        min-height: 100dvh;
-      }
-      #page.site > .storefront-policy-page { flex: 1 0 auto; }
-    </style>
+    <link rel="stylesheet" href="{% static 'catalog/storefront/store-information.css' %}">
   {% endif %}
 {% endblock %}
 {% block page_content %}
@@ -22,17 +15,41 @@
       {% empty %}<li>No brands are available yet.</li>{% endfor %}
     </ul>
     {% include 'catalog/storefront/account_list_pagination.html' with page=brands nav_class='storefront-directory-pages' label='Brand pages' only %}
+  {% elif page_title == "About Us" %}
+    <section class="store-introduction">
+      <h2>{{ storefront.store_slogan|default:"Welcome to Shera Store" }}</h2>
+      <p>Browse groceries by category or brand, check pack sizes and prices, and save favourites to your wishlist for your next shop.</p>
+      <a class="store-shop-link" href="{% url 'shop' %}" data-live-shop>Shop Shera Store</a>
+    </section>
+    <nav class="store-discovery" aria-label="Explore the store">
+      <a href="{% url 'storefront-brands' %}" data-live-shop>Browse brands</a>
+      <a href="{% url 'deals' %}" data-live-shop>Explore bundle deals</a>
+      <a href="{% url 'storefront-contact' %}" data-live-shop>Contact the store</a>
+    </nav>
   {% else %}
-    {% if storefront.store_slogan %}<p>{{ storefront.store_slogan }}</p>{% endif %}
-    {% if storefront.store_address %}
-      <p>{% if storefront.google_maps_url %}<a href="{{ storefront.google_maps_url }}" data-live-shop>{{ storefront.store_address }}</a>{% else %}{{ storefront.store_address }}{% endif %}</p>
-    {% endif %}
-    {% if storefront.store_phone %}<p><a href="tel:{{ storefront.store_phone|cut:' ' }}" data-live-shop>{{ storefront.store_phone }}</a></p>{% endif %}
-    {% if page_title == "About Us" %}
-      <p><a href="{% url 'shop' %}" data-live-shop>Shop Shera Store</a></p>
-    {% else %}
-      <p><a href="{% url 'track-order' %}" data-live-shop>Track Order</a></p>
-      <p><a href="{% url 'legal-page' 'delivery-terms' %}" data-live-shop>Delivery Terms</a></p>
-    {% endif %}
+    <div class="store-contact-grid">
+      {% if storefront.store_phone or storefront.store_address or storefront.google_maps_url %}
+        <section>
+          <h2>Reach the store</h2>
+          {% if storefront.store_phone %}
+            <h3>Phone</h3>
+            <a href="tel:{{ storefront.store_phone|cut:' ' }}">{{ storefront.store_phone }}</a>
+          {% endif %}
+          {% if storefront.store_address or storefront.google_maps_url %}
+            <h3>Location</h3>
+            {% if storefront.google_maps_url %}<a href="{{ storefront.google_maps_url }}">{{ storefront.store_address|default:"Open in Google Maps"|linebreaksbr }}</a>{% else %}<address>{{ storefront.store_address|linebreaksbr }}</address>{% endif %}
+          {% endif %}
+        </section>
+      {% endif %}
+      <section>
+        <h2>Help with an order</h2>
+        <p>Check your order status or look up delivery and return information.</p>
+        <nav aria-label="Order help">
+          <a href="{% url 'track-order' %}" data-live-shop>Track your order</a>
+          <a href="{% url 'legal-page' 'delivery-terms' %}" data-live-shop>Delivery terms</a>
+          <a href="{% url 'legal-page' 'returns-and-exchanges' %}" data-live-shop>Returns and exchanges</a>
+        </nav>
+      </section>
+    </div>
   {% endif %}
 {% endblock %}

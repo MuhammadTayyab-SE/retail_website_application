@@ -1,0 +1,8 @@
+<form method="post" action="{% url 'customer:list-delete' shopping_list.pk %}" class="customer-form customer-list-form" data-live-form>
+  {% csrf_token %}
+  <p>Delete <strong>{{ shopping_list.name }}</strong> and its saved items? This cannot be undone.</p>
+  <div class="customer-list-form-actions">
+    <a class="customer-account-button customer-account-button--outline" data-live-shop data-list-close href="{% url 'customer:list-detail' shopping_list.pk %}">Cancel</a>
+    <button type="submit" class="customer-list-danger" data-live-shop>Delete list</button>
+  </div>
+</form>

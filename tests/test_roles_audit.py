@@ -357,7 +357,7 @@ class RolesAndAuditTests(TestCase):
     def test_audit_is_immutable_and_survives_target_deletion(self):
         self.sign_in(self.owner)
         self.client.get(reverse("admin:index"))
-        event = AuditEvent.objects.first()
+        event = AuditEvent.objects.create(action="create", module="catalog.product")
         for url in [
             reverse("admin:access_auditevent_add"),
             reverse("admin:access_auditevent_change", args=[event.pk]),

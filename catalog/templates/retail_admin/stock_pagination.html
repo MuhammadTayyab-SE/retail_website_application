@@ -1,7 +1,7 @@
 {% if page.has_other_pages %}
-<nav aria-label="Stock pages" class="paginator">
-  {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
-  <span aria-current="page">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-  {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+<nav aria-label="{{ label|default:'Stock pages' }}" class="paginator stock-paginator">
+  {% if page.has_previous %}<a class="stock-page-link" href="{% querystring page=page.previous_page_number %}">Previous</a>{% else %}<span class="stock-page-link is-disabled" aria-disabled="true">Previous</span>{% endif %}
+  <span aria-current="page" class="stock-page-status">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="stock-page-link" href="{% querystring page=page.next_page_number %}">Next</a>{% else %}<span class="stock-page-link is-disabled" aria-disabled="true">Next</span>{% endif %}
 </nav>
 {% endif %}

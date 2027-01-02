@@ -9,7 +9,14 @@
       Your wishlist is saved in this browser. <a href="{% url 'customer:login' %}?next={% url 'storefront-wishlist' %}" data-live-shop>Sign in</a> to save it to your account.
     {% endif %}
   </p>{% endif %}
-  <div class="storefront-wishlist-grid" data-wishlist-grid="{% url 'wishlist-products' %}" aria-busy="true"></div>
+  <div class="storefront-wishlist-grid" data-wishlist-grid="{% url 'wishlist-products' %}" data-page-size="{{ page_size }}" aria-busy="true"></div>
+  <div data-wishlist-pages hidden>
+    <nav class="storefront-directory-pages" aria-label="Wishlist pages">
+      <a data-live-shop data-wishlist-previous>Previous</a>
+      <span data-wishlist-page></span>
+      <a data-live-shop data-wishlist-next>Next</a>
+    </nav>
+  </div>
   <p data-wishlist-empty tabindex="-1" hidden>Tap a heart on a product to save it here. <a href="{% url 'shop' %}" data-live-shop>Explore products</a></p>
   <p data-wishlist-error hidden>Could not load your wishlist. Refresh the page to try again.</p>
   <noscript><p>Enable JavaScript to view and update your wishlist.</p></noscript>

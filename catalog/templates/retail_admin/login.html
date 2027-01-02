@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>{% translate "Sign in" %} | {{ site_title }}</title>
   <style>{% include "retail_admin/login_styles.html" %}</style>
+  <link rel="icon" type="image/png" href="{% static 'catalog/favicon.png' %}">
   {{ form.media }}
 </head>
 <body>
@@ -42,6 +43,19 @@
         <p class="error-message" role="alert">{% blocktranslate %}You are signed in as {{ username }}. Use an authorized administrator account to continue.{% endblocktranslate %}</p>
         {% endif %}
 
+        {% if code_form %}
+        <p class="form-intro">{% translate "We emailed you a 6-digit code. It works for 10 minutes." %}</p>
+        <form method="post" id="login-form">
+          {% csrf_token %}
+          <div class="field{% if code_form.code.errors %} field-error{% endif %}">
+            {{ code_form.code.label_tag }}
+            {{ code_form.code }}
+            {{ code_form.code.errors }}
+          </div>
+          <a class="reset-link" href="{% url 'admin:login' %}">{% translate "Start again" %}</a>
+          <button class="submit-button" type="submit">{% translate "Sign in" %}<span aria-hidden="true">→</span></button>
+        </form>
+        {% else %}
         <form action="{{ app_path }}" method="post" id="login-form">
           {% csrf_token %}
           <div class="field{% if form.username.errors %} field-error{% endif %}">
@@ -59,6 +73,7 @@
           {% if password_reset_url %}<a class="reset-link" href="{{ password_reset_url }}">{% translate "Forgot password?" %}</a>{% endif %}
           <button class="submit-button" type="submit">{% translate "Sign in" %}<span aria-hidden="true">→</span></button>
         </form>
+        {% endif %}
         <div class="access-note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m12 3 7 3v5c0 5-7 10-7 10S5 16 5 11V6l7-3Z" stroke="currentColor" stroke-width="1.6"/><path d="m9 11 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>{% translate "For authorized store administrators only." %}</span></div>
         <p class="help-note">{% translate "Need access? Contact your store owner." %}</p>
       </div>
@@ -66,7 +81,7 @@
     </section>
   </main>
   <footer class="page-footer"><span>© {% now "Y" %} {% translate "Shera Store. All rights reserved." %}</span><span>{% translate "Made for your everyday essentials." %}</span></footer>
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     (() => {
       const password = document.getElementById('id_password');
       const toggle = document.querySelector('.password-toggle');

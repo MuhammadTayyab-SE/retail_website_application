@@ -1,4 +1,4 @@
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (() => {
   document.addEventListener('click', event => {
     const close = event.target.closest('.retail-message-close');

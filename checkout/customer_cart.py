@@ -185,16 +185,35 @@ def buy_again(request, profile, public_id, item_id=None):
                 request, f"{item.name} could not be added. Its original option is unavailable."
             )
             continue
-        requested.append((item.name, {"id": item_key, "quantity": quantity_text(item.quantity)}))
+        requested.append((item, {"id": item_key, "quantity": quantity_text(item.quantity)}))
+    added = {}
     if requested:
         with transaction.atomic():
             cart, _ = CustomerCart.objects.select_for_update().get_or_create(customer=profile)
             results, unavailable = add_to_cart(cart, (line for _, line in requested))
         if unavailable:
             messages.warning(request, "Some items already in your cart are no longer available.")
-        for (name, _), error in zip(requested, results, strict=True):
+        for (item, line), error in zip(requested, results, strict=True):
             if error:
-                messages.warning(request, f"{name} could not be added. {error}")
+                messages.warning(request, f"{item.name} could not be added. {error}")
             else:
-                messages.success(request, f"{name} was added to your cart.")
-    return redirect("customer:order-detail", public_id=public_id)
+                added[line["id"]] = item
+    if not added:
+        return redirect("customer:order-detail", public_id=public_id)
+    has_other_items = False
+    for line in available_lines(cart.items)[0]:
+        item = added.get(priced_item_id(line))
+        if not item or line["quantity"] != item.quantity:
+            has_other_items = True
+        if item and line["unit_price"] != item.unit_price:
+            messages.info(
+                request,
+                f"The price of {item.name} has changed from PKR {item.unit_price:.2f} "
+                f"to PKR {line['unit_price']:.2f}.",
+            )
+    if has_other_items:
+        messages.info(
+            request,
+            "Your cart already had items in it. Check the items and quantities before you order.",
+        )
+    return redirect("checkout")

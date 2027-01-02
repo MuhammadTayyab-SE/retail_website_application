@@ -5,11 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ product.name }} — Shera Store</title>
+  {% include 'catalog/storefront/page_meta.html' with description=product.name|add:' at Shera Store. See pack sizes, price and stock, and order online.' %}
   {% include 'catalog/home02/snapshot/styles.html' %}
-  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=112">
-  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=11">
-  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=2"></script>
-  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=72"></script>
+  <link rel="stylesheet" href="{% static 'catalog/home02/snapshot.css' %}?v=120">
+  <link rel="stylesheet" href="{% static 'catalog/product/product.css' %}?v=12">
+  <script defer src="{% static 'catalog/cart_quantity.js' %}?v=3"></script>
+  <script defer src="{% static 'catalog/home02/snapshot.js' %}?v=76"></script>
   <script defer src="{% static 'catalog/product/product.js' %}?v=6"></script>
   <script defer src="{% static 'catalog/product/similar_products.js' %}?v=1"></script>
 </head>
@@ -18,11 +19,14 @@
   <div class="product-breadcrumb"><div class="container"><nav aria-label="Breadcrumb"><a href="{% url 'home' %}" data-live-catalogue>Home</a><span>›</span><a href="{% url 'shop' %}" data-live-shop>Shop</a><span>›</span><span>{{ product.name }}</span></nav></div></div>
   <div class="container product-layout">
     <section class="product-gallery" aria-label="Product images">
+      <div class="product-image-frame">
       <button type="button" class="product-main-image" id="product-zoom" aria-label="Enlarge product image" {% if not selected_photos %}disabled{% endif %}>
         <img id="product-image" {% if selected_photos %}src="{{ selected_photos.0.src }}" alt="{{ selected_photos.0.alt }}"{% else %}hidden alt=""{% endif %}>
         <span id="product-no-image" {% if selected_photos %}hidden{% endif %}>No photo available</span>
         <span class="product-zoom-hint" aria-hidden="true"><i class="icon-zilly-search"></i></span>
       </button>
+      {% include 'catalog/storefront/product-image-actions.html' %}
+      </div>
       <div class="product-gallery-controls"><button type="button" data-gallery-step="-1" aria-label="Previous image">‹</button><span id="product-image-count" role="status"></span><button type="button" data-gallery-step="1" aria-label="Next image">›</button></div>
       <div id="product-thumbnails" class="product-thumbnails">{% for photo in selected_photos %}<a href="{{ photo.src }}"><img src="{{ photo.src }}" alt="{{ photo.alt }}" width="80" height="80"></a>{% endfor %}</div>
     </section>
@@ -63,8 +67,6 @@
         <button type="button" id="product-add" {% if not selected_option.in_stock %}disabled{% endif %}><span id="product-add-label">{% if selected_option.in_stock or has_available_variants %}Add to cart{% else %}Out of stock{% endif %}</span></button>
       </div>
       <dl class="product-meta"><div><dt>SKU:</dt><dd id="product-sku">{{ selected_option.sku|default:'—' }}</dd></div></dl>
-      {% include 'catalog/storefront/wishlist-button.html' with detail=True %}
-      <p><a href="{% url 'customer:save-product' product.pk %}" data-live-shop>Save to a list</a></p>
       <a href="{% url 'shop' %}" class="product-back" data-live-shop>← Continue shopping</a>
     </section>
   </div>
@@ -79,7 +81,7 @@
 {% include 'catalog/home02/snapshot/overlays.html' %}
 {{ product_data|json_script:'product-data' }}
 <dialog id="product-lightbox" aria-label="Enlarged product image"><button type="button" id="product-lightbox-close" aria-label="Close image viewer">×</button><img id="product-lightbox-image" alt=""><div><button type="button" data-gallery-step="-1" aria-label="Previous enlarged image">‹</button><span id="product-lightbox-count"></span><button type="button" data-gallery-step="1" aria-label="Next enlarged image">›</button></div></dialog>
-<dialog id="snapshot-dialog" aria-labelledby="snapshot-dialog-title"><button class="snapshot-dialog-close" aria-label="Close">×</button><h2 id="snapshot-dialog-title"></h2><p id="snapshot-dialog-message"></p><p class="snapshot-preview-note">Basket preview. Checkout will be connected later.</p></dialog>
+<dialog id="snapshot-dialog" aria-labelledby="snapshot-dialog-title"><button class="snapshot-dialog-close" aria-label="Close">×</button><h2 id="snapshot-dialog-title"></h2><p id="snapshot-dialog-message"></p></dialog>
 <div id="snapshot-status" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

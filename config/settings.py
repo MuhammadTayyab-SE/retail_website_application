@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "django.contrib.sitemaps",
     "django.contrib.staticfiles",
     "catalog",
     "checkout",
@@ -25,6 +26,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.security_headers.SecurityHeadersMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -75,17 +77,42 @@ SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG and CUSTOMER_ACCOUNT_ORIG
     "https://"
 )
 SESSION_COOKIE_HTTPONLY = True
+BEHIND_HTTPS_PROXY = _configuration["BEHIND_HTTPS_PROXY"]
+if BEHIND_HTTPS_PROXY:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    # Hosting checks call the app directly, without the proxy's header.
+    SECURE_REDIRECT_EXEMPT = [r"^health/$"]
+    SECURE_HSTS_SECONDS = _configuration["HSTS_SECONDS"]
 SESSION_COOKIE_SAMESITE = "Lax"
+ADMIN_SIGN_IN_CODES = _configuration["ADMIN_SIGN_IN_CODES"]
+# Django only prints errors in debug mode. The hosting service keeps what is printed here.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"line": {"format": "{asctime} {levelname} {name} {message}", "style": "{"}},
+    "filters": {"live": {"()": "django.utils.log.RequireDebugFalse"}},
+    "handlers": {
+        "live": {"class": "logging.StreamHandler", "formatter": "line", "filters": ["live"]}
+    },
+    "root": {"handlers": ["live"], "level": "WARNING"},
+    # Missing pages are ordinary on the internet and would hide real errors.
+    "loggers": {"django.request": {"level": "ERROR"}},
+}
 ROOT_URLCONF = "config.urls"
 AUTHENTICATION_BACKENDS = ["access.backends.RoleBackend"]
 LOGIN_REDIRECT_URL = reverse_lazy("admin:index")
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 USE_TZ = True
-TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Karachi"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 MEDIA_ROOT = os.environ.get(
     "MEDIA_ROOT", os.path.join(os.path.dirname(os.path.dirname(__file__)), "media")
 )
 MEDIA_URL = "/media/"
+STORAGES = {
+    "default": {"BACKEND": "catalog.image_files.PhotoStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}

@@ -1,6 +1,7 @@
 import logging
 import secrets
 from datetime import timedelta
+from ipaddress import ip_address, ip_network
 from smtplib import SMTPException
 from threading import Thread
 from uuid import uuid4
@@ -21,6 +22,7 @@ from access.models import (
     CustomerAuthThrottle,
     CustomerEmailCode,
     CustomerEmailRequest,
+    CustomerGoogleIdentity,
     CustomerProfile,
 )
 
@@ -28,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 EMAIL_CODE_MINUTES = 10
 EMAIL_CODE_MAX_ATTEMPTS = 5
+ACCOUNT_EMAILS_PER_DAY = 20
 EMAIL_CHANGE_SALT = "customer-email-change"
 EMAIL_CHANGE_SECONDS = 3600
 
@@ -67,49 +70,115 @@ def google_available():
     )
 
 
-def can_reset_password(profile):
-    return profile.user.has_usable_password() or hasattr(profile, "google_identity")
+def visitor_address(request):
+    if settings.BEHIND_HTTPS_PROXY:
+        # Only the last entry comes from our proxy. Visitors can invent the earlier ones.
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").rsplit(",", 1)[-1].strip()
+        if forwarded:
+            return shared_address(forwarded)
+    return shared_address(request.META.get("REMOTE_ADDR", ""))
+
+
+def shared_address(value):
+    """One IPv6 visitor controls a whole /64 network, so count that network as one visitor."""
+    try:
+        address = ip_address(value)
+    except ValueError:
+        return value
+    if address.version == 4:
+        return value
+    if address.ipv4_mapped:
+        return str(address.ipv4_mapped)
+    return str(ip_network((address, 64), strict=False))
+
+
+def throttle_key(action, scope, identity):
+    return salted_hmac(
+        "customer-auth-throttle", f"{action}:{scope}:{identity}", algorithm="sha256"
+    ).hexdigest()
 
 
 def allowed_attempt(request, action, subject, *, subject_limit, ip_limit, minutes=15):
     now = timezone.now()
     for scope, identity, ceiling in (
-        ("ip", request.META.get("REMOTE_ADDR", ""), ip_limit),
+        ("ip", visitor_address(request), ip_limit),
         ("subject", subject, subject_limit),
     ):
-        key = salted_hmac(
-            "customer-auth-throttle", f"{action}:{scope}:{identity}", algorithm="sha256"
-        ).hexdigest()
-        with transaction.atomic():
-            bucket, _ = CustomerAuthThrottle.objects.select_for_update().get_or_create(
-                key=key, defaults={"expires_at": now + timedelta(minutes=minutes)}
-            )
-            if bucket.expires_at <= now:
-                bucket.attempts = 0
-                bucket.expires_at = now + timedelta(minutes=minutes)
-            if bucket.attempts >= ceiling:
-                return False
-            bucket.attempts += 1
-            bucket.save(update_fields=("attempts", "expires_at"))
+        if not count_attempt(throttle_key(action, scope, identity), ceiling, minutes, now):
+            return False
     return True
 
 
-def register_customer(name, email, password, phone=""):
+def count_attempt(key, ceiling, minutes, now):
+    with transaction.atomic():
+        bucket, _ = CustomerAuthThrottle.objects.select_for_update().get_or_create(
+            key=key, defaults={"expires_at": now + timedelta(minutes=minutes)}
+        )
+        if bucket.expires_at <= now:
+            bucket.attempts = 0
+            bucket.expires_at = now + timedelta(minutes=minutes)
+        if bucket.attempts >= ceiling:
+            return False
+        bucket.attempts += 1
+        bucket.save(update_fields=("attempts", "expires_at"))
+    return True
+
+
+def count_visitor_attempt(request, action, limit, minutes=15):
+    key = throttle_key(action, "ip", visitor_address(request))
+    return count_attempt(key, limit, minutes, timezone.now())
+
+
+def too_many_attempts(request, action, limit):
+    """Whether this visitor already used up an action's attempts, without counting one."""
+    return CustomerAuthThrottle.objects.filter(
+        key=throttle_key(action, "ip", visitor_address(request)),
+        expires_at__gt=timezone.now(),
+        attempts__gte=limit,
+    ).exists()
+
+
+def sign_in_allowed(request, action, account):
+    """Stop one visitor guessing, without letting a stranger easily lock the owner out."""
+    return allowed_attempt(
+        request,
+        action,
+        f"{visitor_address(request)}:{account}",
+        subject_limit=8,
+        ip_limit=100,
+    ) and allowed_attempt(request, f"{action}-account", account, subject_limit=100, ip_limit=100)
+
+
+def clear_sign_in_attempts(request, action, account):
+    """Forget wrong guesses after a correct password, so ordinary sign-ins never add up."""
+    CustomerAuthThrottle.objects.filter(
+        key__in=(
+            throttle_key(action, "subject", f"{visitor_address(request)}:{account}"),
+            throttle_key(f"{action}-account", "subject", account),
+        )
+    ).delete()
+
+
+def register_customer(name, email, password):
+    """Return the password hash, which this browser brings back when it confirms the email."""
     user = get_user_model()(username=f"customer-{uuid4().hex}", email=email, first_name=name)
     # Password hashing takes the same work for new and existing addresses.
     user.set_password(password)
-    if CustomerProfile.objects.filter(email=email).exists():
-        return
+    existing = CustomerProfile.objects.filter(email=email).first()
+    if existing:
+        if not existing.email_verified_at:
+            queue_account_email(existing, verify=True)
+        return user.password
     try:
         with transaction.atomic():
             user.save(force_insert=True)
-            profile = CustomerProfile.objects.create(user=user, email=email, phone=phone)
+            profile = CustomerProfile.objects.create(user=user, email=email)
             queue_account_email(profile, verify=True)
             record("customer_registered", "access.customerprofile", profile.pk)
     except IntegrityError:
-        if CustomerProfile.objects.filter(email=email).exists():
-            return
-        raise
+        if not CustomerProfile.objects.filter(email=email).exists():
+            raise
+    return user.password
 
 
 def email_code_verifier(profile, code):
@@ -118,7 +187,12 @@ def email_code_verifier(profile, code):
     ).hexdigest()
 
 
-def verify_email_code(email, code):
+def verify_email_code(email, code, signup=None):
+    """Confirm the address and keep only the details chosen by whoever received the code.
+
+    signup holds what this browser entered: a name and password hash, or its Google account.
+    Anything else stored before this moment may have come from a stranger, so it is dropped.
+    """
     with transaction.atomic():
         # Locking the customer makes concurrent guesses count one at a time.
         profile = (
@@ -133,16 +207,26 @@ def verify_email_code(email, code):
             or current.expires_at <= timezone.now()
             or current.attempts >= EMAIL_CODE_MAX_ATTEMPTS
         ):
-            return False
+            return None
         if not constant_time_compare(current.verifier, email_code_verifier(profile, code)):
             current.attempts += 1
             current.save(update_fields=("attempts",))
-            return False
+            return None
+        user = profile.user
+        signup = signup or {}
+        if "password" in signup:
+            user.first_name, user.password = signup["name"], signup["password"]
+        else:
+            user.set_unusable_password()
+        CustomerGoogleIdentity.objects.filter(customer=profile).exclude(
+            subject=signup.get("google", "")
+        ).delete()
+        user.save(update_fields=("first_name", "password"))
         profile.email_verified_at = timezone.now()
         profile.save(update_fields=("email_verified_at",))
         current.delete()
         record("customer_email_verified", "access.customerprofile", profile.pk)
-    return True
+    return profile
 
 
 def email_key(email):
@@ -150,27 +234,36 @@ def email_key(email):
 
 
 def queue_account_email(profile, *, verify):
+    # Whoever asks, and from wherever, one mailbox gets a limited number of these a day.
+    key = throttle_key("account-email", "subject", email_key(profile.email))
+    if not count_attempt(key, ACCOUNT_EMAILS_PER_DAY, 24 * 60, timezone.now()):
+        return
     job = CustomerEmailRequest.objects.create(
         customer=profile, email_key=email_key(profile.email), verify=verify
     )
-    if verify:
-        # Shoppers wait for the code, but sending it in the request would reveal by its
-        # duration which addresses have accounts. The scheduled command retries failures.
-        transaction.on_commit(
-            lambda: Thread(target=deliver_in_background, args=(job.pk,), daemon=True).start()
-        )
+    deliver_soon(deliver_account_email, job.pk)
 
 
-def deliver_in_background(job_id):
+def deliver_soon(deliver, request_id):
+    # Customers wait for these emails, but sending them in the request would reveal by its
+    # duration which addresses have accounts. The scheduled command retries failures.
+    transaction.on_commit(
+        lambda: Thread(
+            target=deliver_in_background, args=(deliver, request_id), daemon=True
+        ).start()
+    )
+
+
+def deliver_in_background(deliver, request_id):
     try:
-        deliver_account_email(job_id)
+        deliver(request_id)
     finally:
         connection.close()
 
 
 def queue_email_change(profile, *, previous_email=""):
     purpose = CustomerEmailRequest.Purpose
-    CustomerEmailRequest.objects.create(
+    job = CustomerEmailRequest.objects.create(
         customer=profile,
         email_key=email_key(profile.email),
         verify=False,
@@ -178,6 +271,7 @@ def queue_email_change(profile, *, previous_email=""):
         recipient=previous_email,
         change_id=profile.email_change_id,
     )
+    deliver_soon(deliver_account_email, job.pk)
 
 
 def email_change_proof(profile):
@@ -259,9 +353,7 @@ def account_email_delivery(job, profile):
         return send_customer_email(
             profile, profile.pending_email, "Confirm your new email", path=path
         )
-    if bool(profile.email_verified_at) == job.verify or (
-        not job.verify and not can_reset_password(profile)
-    ):
+    if bool(profile.email_verified_at) == job.verify:
         return True
     return send_verification_code(profile) if job.verify else send_password_reset(profile)
 

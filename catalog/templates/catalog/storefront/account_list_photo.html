@@ -1,0 +1,4 @@
+<span class="customer-list-photo" aria-hidden="true">
+  {% if variant.primary_photo %}<img src="{% url 'public-product-photo' variant.primary_photo.pk %}" alt="" width="56" height="56" loading="lazy">
+  {% else %}{% include 'catalog/storefront/account_icon.html' with icon='bag' only %}{% endif %}
+</span>

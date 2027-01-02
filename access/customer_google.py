@@ -27,6 +27,7 @@ from access.customer_auth import (
 )
 from access.customer_forms import CurrentPasswordForm
 from access.customer_views import (
+    SIGNUP_DETAILS,
     VERIFICATION_EMAIL,
     account_form,
     account_page,
@@ -219,6 +220,7 @@ def complete_sign_in(request, flow, claims, account_settings):
             return redirect(flow["next"] or "customer:home")
         queue_account_email(profile, verify=True)
         request.session[VERIFICATION_EMAIL] = email
+        request.session[SIGNUP_DETAILS] = {"email": email, "google": subject}
         messages.info(request, "Verify your email address, then sign in with Google.")
         return redirect("customer:check-email")
     else:

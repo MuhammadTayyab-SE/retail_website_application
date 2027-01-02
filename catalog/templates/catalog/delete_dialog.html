@@ -4,4 +4,4 @@
   <p role="status" aria-live="polite" data-delete-status></p>
   <button type="button" class="retail-button secondary" data-delete-cancel>Cancel</button>
 </dialog>
-<script>{% include "catalog/delete_dialog_script.html" %}</script>
+<script nonce="{{ request.csp_nonce }}">{% include "catalog/delete_dialog_script.html" %}</script>
