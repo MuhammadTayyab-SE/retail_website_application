@@ -17,7 +17,7 @@ from tests.catalog_fixtures import create_product
 PASSWORD = "Synthetic-password-129!"
 
 
-@override_settings(ALLOWED_HOSTS=["testserver"])
+@override_settings(ALLOWED_HOSTS=["testserver"], CUSTOMER_ACCOUNT_ORIGIN="https://testserver")
 class SiteProtectionTests(TestCase):
     @classmethod
     def setUpTestData(cls):

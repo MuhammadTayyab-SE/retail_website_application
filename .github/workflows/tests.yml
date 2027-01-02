@@ -20,7 +20,9 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DJANGO_SECRET_KEY: synthetic-key-for-automatic-tests-only-0123456789abcdef
-      DJANGO_DEBUG: "false"
+      # Tests always run with debug off. This only stops database connections being kept open,
+      # which would block removing the test database.
+      DJANGO_DEBUG: "true"
       DJANGO_ALLOWED_HOSTS: localhost
       DB_NAME: retail_ci
       DB_TEST_NAME: test_retail_ci
