@@ -78,7 +78,7 @@ class CustomerFoundationTests(TestCase):
         )
         self.client.force_login(self.owner)
         role_editor = self.client.get(reverse("admin:access_role_change", args=[self.role.pk]))
-        self.assertContains(role_editor, "Can view customer")
+        self.assertContains(role_editor, 'aria-label="Customer list"')
         self.assertEqual(
             self.client.post(detail, {"email": "changed@example.test"}).status_code, 403
         )

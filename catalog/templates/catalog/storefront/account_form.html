@@ -33,7 +33,12 @@
     .auth-field-row { display: flex; justify-content: space-between; font-weight: 600; }
     .auth-pw { position: relative; }
     .auth-pw input { padding-right: 56px; }
-    .auth-pw-toggle { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #4A655A; cursor: pointer; }
+    .auth-pw-toggle { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 10px; background: transparent; color: #4A655A; cursor: pointer; }
+    /* The theme paints every hovered button black, so each button here sets its own colours. */
+    .auth-page .auth-pw-toggle:is(:hover, :focus, :active) { background: transparent; color: #4A655A; }
+    .auth-page .auth-pw-toggle:is(:hover, :active) { background: #E8F0EC; color: #14684A; }
+    .auth-page .auth-submit:is(:hover, :focus, :active) { background: #0F4D36; color: #fff; }
+    .auth-page .auth-link:is(:hover, :focus, :active) { background: transparent; color: #0B3D2B; }
     .auth-error { color: #B3261E; font-size: 14px; font-weight: 600; }
     .auth-submit { height: 54px; border: 0; border-radius: 12px; background: #176B4C; color: #fff; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; width: 100%; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
     .auth-note { margin: 0; text-align: center; font-size: 15px; }

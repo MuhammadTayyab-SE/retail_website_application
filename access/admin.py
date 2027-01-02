@@ -20,6 +20,7 @@ from access.customer_auth import customers, email_ready, google_ready
 from access.customer_forms import CustomerPhoneForm
 from access.models import AuditEvent, CustomerAuthSettings, CustomerProfile, Role, WorkerProfile
 from access.phone_numbers import phone_countries
+from access.role_permissions import ACTIONS, permission_groups, permission_summary
 from config.admin import site
 from config.admin_lists import drop_blank_filters
 
@@ -89,15 +90,52 @@ class RoleForm(forms.ModelForm):
             | Q(content_type__app_label="checkout", content_type__model="coupon")
         )
         .exclude(content_type__model__in=["productphoto", "productvariant"])
+        .select_related("content_type")
         .order_by("codename"),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "permission-grid"}),
+        widget=forms.CheckboxSelectMultiple,
         required=False,
-        help_text="Select the actions this role can perform. Changes apply on the next request.",
+        help_text="Turn on what this role can do. Changes apply on the worker's next page.",
     )
 
     class Meta:
         model = Role
         fields = ["name", "permissions"]
+
+    def permission_switches(self):
+        """The permission choices as switches, grouped for the role page."""
+        switches = []
+        for choice in self["permissions"].subwidgets:
+            data = choice.data
+            permission = data["value"].instance
+            switches.append(
+                (
+                    permission,
+                    {
+                        "id": data["attrs"]["id"],
+                        "name": data["name"],
+                        "value": permission.pk,
+                        "checked": data["selected"],
+                    },
+                )
+            )
+        return [
+            {
+                "title": title,
+                "modules": [
+                    {
+                        "name": name,
+                        "actions": [
+                            {"key": key, "label": label, **actions[key]}
+                            for key, label in ACTIONS.items()
+                            if key in actions
+                        ],
+                        "extras": [{"label": label, **switch} for label, switch in extras],
+                    }
+                    for name, actions, extras in rows
+                ],
+            }
+            for title, rows in permission_groups(switches)
+        ]
 
 
 class SuperAdminOnly:
@@ -123,8 +161,13 @@ class WorkerFormMixin:
         self.fields["role"] = forms.ModelChoiceField(
             queryset=Role.objects.all(),
             required=False,
-            help_text="No role means no module access. Super Admins always have full access.",
+            empty_label="No role",
+            help_text="Without a role this person can't open the admin. "
+            "Super Admins always have full access.",
         )
+        self.fields[
+            "is_active"
+        ].help_text = "Turn off to stop this person signing in. Their past activity is kept."
         if self.instance.pk:
             self.fields["role"].initial = (
                 WorkerProfile.objects.filter(user=self.instance)
@@ -165,6 +208,7 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
     list_max_show_all = 25
     change_list_template = "admin/access/management_list.html"
     change_form_template = "admin/access/management_form.html"
+    add_form_template = None
     form = WorkerChangeForm
     add_form = WorkerCreationForm
     list_display = ["username", "email", "role_name", "is_active"]
@@ -245,6 +289,10 @@ class WorkerAdmin(SuperAdminOnly, UserAdmin):
         WorkerProfile.objects.update_or_create(
             user=obj, defaults={"role": form.cleaned_data["role"]}
         )
+
+    def response_add(self, request, obj, post_url_continue=None):
+        # UserAdmin reopens the new account because its add form is incomplete. Ours is not.
+        return admin.ModelAdmin.response_add(self, request, obj, post_url_continue)
 
     def has_delete_permission(self, request, obj=None):
         # Deactivate accounts to retain authorship and prevent accidental owner removal.
@@ -538,8 +586,12 @@ class RoleAdmin(SuperAdminOnly, admin.ModelAdmin):
             .prefetch_related("permissions__content_type")
         )
 
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        context = {"title": "Edit role" if object_id else "Add role", **(extra_context or {})}
+        return super().changeform_view(request, object_id, form_url, context)
+
     def changelist_view(self, request, extra_context=None):
-        return super().changelist_view(
+        response = super().changelist_view(
             request,
             {
                 **management_context(
@@ -555,6 +607,10 @@ class RoleAdmin(SuperAdminOnly, admin.ModelAdmin):
                 **(extra_context or {}),
             },
         )
+        if change_list := (getattr(response, "context_data", None) or {}).get("cl"):
+            for role in change_list.result_list:
+                role.access_summary = permission_summary(role.permissions.all())
+        return response
 
 
 @admin.register(AuditEvent, site=site)

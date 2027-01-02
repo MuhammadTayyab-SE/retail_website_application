@@ -334,7 +334,11 @@ class CouponAdminTests(TestCase):
 
         self.client.force_login(self.owner)
         role_page = self.client.get(f"/admin/access/role/{role.pk}/change/")
-        self.assertContains(role_page, "Can add coupon")
+        self.assertContains(role_page, 'aria-label="Coupons"')
+        add_coupon = permissions.get(codename="add_coupon")
+        self.assertRegex(
+            role_page.content.decode(), rf'value="{add_coupon.pk}" id="\w+" checked>Add<'
+        )
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"], CUSTOMER_ACCOUNT_ORIGIN="https://testserver")

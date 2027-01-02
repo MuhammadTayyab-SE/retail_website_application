@@ -1,0 +1,20 @@
+<section class="management-form-card" aria-labelledby="role-details-title">
+  <header class="team-card-heading"><h2 id="role-details-title">Role details</h2><p>Use a name your team will recognise, such as Order packer.</p></header>
+  <div class="team-fields">{% include "admin/access/form_field.html" with field=form.name label="Role name" wide=True only %}</div>
+</section>
+<div class="team-access-heading"><h2>What this role can do</h2><p>{{ form.permissions.help_text }}</p>{{ form.permissions.errors }}</div>
+{% for group in form.permission_switches %}
+<section class="management-form-card" data-permission-group aria-labelledby="role-group-{{ forloop.counter }}">
+  <header class="team-card-heading team-group-heading">
+    <div><h2 id="role-group-{{ forloop.counter }}">{{ group.title }}</h2><p data-group-count aria-live="polite"></p></div>
+    <button type="button" class="team-group-toggle" data-group-toggle aria-describedby="role-group-{{ forloop.counter }}" hidden>Turn all on</button>
+  </header>
+  {% for module in group.modules %}
+  <div class="team-module" role="group" aria-label="{{ module.name }}">
+    <strong>{{ module.name }}</strong>
+    {% for switch in module.actions %}<label class="team-permission is-{{ switch.key }}" for="{{ switch.id }}"><input type="checkbox" role="switch" class="team-switch" name="{{ switch.name }}" value="{{ switch.value }}" id="{{ switch.id }}"{% if switch.checked %} checked{% endif %}>{{ switch.label }}</label>{% endfor %}
+    {% for switch in module.extras %}<label class="team-permission is-extra" for="{{ switch.id }}"><input type="checkbox" role="switch" class="team-switch" name="{{ switch.name }}" value="{{ switch.value }}" id="{{ switch.id }}"{% if switch.checked %} checked{% endif %}>{{ switch.label }}</label>{% endfor %}
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
